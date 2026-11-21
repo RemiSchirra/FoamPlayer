@@ -35,6 +35,21 @@ import kotlin.math.pow
  */
 const val DEFAULT_ICON_PACK_ID = "default"
 
+/** Pack id of the hardcoded Coolicons pack, before it became a built-in plugin. */
+private const val LEGACY_COOLICONS_PACK_ID = "coolicons"
+
+/**
+ * Pack id of the built-in Coolicons icon plugin: icon plugins resolve their
+ * pack id to their plugin namespace (`builtin.<manifest id>`).
+ */
+const val BUILTIN_COOLICONS_PACK_ID = "builtin.coolicons"
+
+/** Maps icon pack ids persisted by older app versions to their current ids. */
+fun normalizeIconPackId(id: String): String = when (id) {
+    LEGACY_COOLICONS_PACK_ID -> BUILTIN_COOLICONS_PACK_ID
+    else -> id
+}
+
 /** The complete, validated set of user-configurable application preferences. */
 enum class FoamIconStyle(val label: String) {
     SOLID("Solid"),

@@ -26,6 +26,7 @@ import com.foamplayer.app.data.settings.DEFAULT_ICON_PACK_ID
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
 import com.foamplayer.app.data.settings.MarqueeMode
+import com.foamplayer.app.data.settings.normalizeIconPackId
 import com.foamplayer.app.data.settings.NotificationExtraButton
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
@@ -160,7 +161,7 @@ object BackupJson {
         pauseOnFocusLoss = json.optBoolean("pauseOnFocusLoss", true),
         resumeOnFocusRegain = json.optBoolean("resumeOnFocusRegain", true),
         iconStyles = decodeIconStyleMap(json.optJSONObject("iconStyles")),
-  iconPackId = json.optString("iconPackId", DEFAULT_ICON_PACK_ID),
+        iconPackId = normalizeIconPackId(json.optString("iconPackId", DEFAULT_ICON_PACK_ID)),
         dynamicNavIcons = json.optBoolean("dynamicNavIcons", true),
         navIconActiveVariant = decodeEnum(
             json.optString("navIconActiveVariant"),
@@ -456,7 +457,7 @@ object BackupJson {
         val result = mutableMapOf<String, FoamIconStyle>()
         for (packId in obj.keys()) {
             runCatching { FoamIconStyle.valueOf(obj.optString(packId)) }.getOrNull()
-                ?.let { result[packId] = it }
+                ?.let { result[normalizeIconPackId(packId)] = it }
         }
         return result
     }

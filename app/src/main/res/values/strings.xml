@@ -826,9 +826,6 @@
     <string name="plugin_use_icons">Use this pack</string>
     <string name="plugin_use_font">Use this font</string>
     <string name="plugin_live_preview">Live preview</string>
-    <string name="plugin_coverage">Coverage</string>
-    <string name="plugin_coverage_value">%1$d of %2$d icon roles</string>
-    <string name="plugin_missing_roles">Fallback roles: %1$s</string>
     <string name="plugin_parameters">Parameters</string>
     <string name="plugin_info">Plugin info</string>
     <string name="plugin_kind">Kind: %1$s</string>

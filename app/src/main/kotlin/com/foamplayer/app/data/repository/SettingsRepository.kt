@@ -47,6 +47,7 @@ import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
 import com.foamplayer.app.data.settings.IconCorner
 import com.foamplayer.app.data.settings.MarqueeMode
+import com.foamplayer.app.data.settings.normalizeIconPackId
 import com.foamplayer.app.data.settings.NotificationExtraButton
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
@@ -447,6 +448,7 @@ class SettingsRepository @Inject constructor(
     private fun decodeIconStyles(encoded: String?): Map<String, FoamIconStyle> =
         encoded?.split(",")?.mapNotNull { entry ->
             val packId = entry.substringBefore(":", "").takeIf { it.isNotEmpty() }
+                ?.let(::normalizeIconPackId)
             val style = runCatching { FoamIconStyle.valueOf(entry.substringAfter(":", "")) }.getOrNull()
             if (packId != null && style != null) packId to style else null
         }?.toMap() ?: emptyMap()
@@ -470,7 +472,7 @@ class SettingsRepository @Inject constructor(
         libraryFolders = this[Keys.SELECTED_FOLDERS] ?: emptySet(),
         distantServers = DistantServersCodec.decode(this[Keys.DISTANT_SERVERS]),
         iconStyles = decodeIconStyles(this[Keys.ICON_STYLES]),
-        iconPackId = this[Keys.ICON_PACK] ?: AppSettings().iconPackId,
+        iconPackId = this[Keys.ICON_PACK]?.let(::normalizeIconPackId) ?: AppSettings().iconPackId,
         iconTint = this[Keys.ICON_TINT] ?: AppSettings().iconTint,
         iconSize = this[Keys.ICON_SIZE] ?: AppSettings().iconSize,
         iconStroke = this[Keys.ICON_STROKE] ?: AppSettings().iconStroke,

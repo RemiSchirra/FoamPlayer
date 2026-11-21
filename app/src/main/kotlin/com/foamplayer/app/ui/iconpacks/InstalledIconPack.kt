@@ -29,9 +29,6 @@ class InstalledIconPack(
     override fun vectorFor(style: FoamIconStyle, role: FoamIconRole): ImageVector? =
         vectors[style]?.get(role)
 
-    /** How many of the app's roles this pack draws in [style]. */
-    fun coverage(style: FoamIconStyle): Int = vectors[style]?.size ?: 0
-
     companion object {
         fun styleForVariant(name: String): FoamIconStyle? = when (name.lowercase()) {
             "solid" -> FoamIconStyle.SOLID

@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +54,7 @@ import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamIconRole
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.rememberFoamIcons
+import com.foamplayer.app.ui.theme.rememberPackRoleIcon
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.InstalledPlugin
 import com.foamplayer.plugins.PluginFonts
@@ -62,10 +64,13 @@ import com.foamplayer.plugins.PluginSetting
 import com.foamplayer.plugins.PluginSettingType
 import kotlinx.coroutines.launch
 
+/** Alpha of fallback icons (roles the pack does not draw) in the preview grid. */
+private const val FallbackIconAlpha = 0.45f
+
 /**
- * One plugin's page: identity, live preview, author parameters, coverage,
- * license, update check and removal. Selection always writes the normal
- * setting (`iconPack` / `appFont`) plus the plugin's secondary values.
+ * One plugin's page: identity, live preview, author parameters, license,
+ * update check and removal. Selection always writes the normal setting
+ * (`iconPack` / `appFont`) plus the plugin's secondary values.
  */
 @Composable
 fun PluginDetailScreen(
@@ -134,7 +139,7 @@ fun PluginDetailScreen(
             )
         ) {
             item {
-                PluginHero(plugin, inUse, iconPack, fontFamily, fontWarnings, toggleEnabled)
+                PluginHero(plugin, iconPack, fontFamily, fontWarnings, toggleEnabled)
                 Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
 
@@ -163,30 +168,34 @@ fun PluginDetailScreen(
 
             if (plugin.kind == PluginKind.ICONS && iconPack is InstalledIconPack) {
                 item {
+                    val preferredStyle = settings.iconStyleFor(plugin.namespace)
+                    val effective = iconPack.effectiveVariant(preferredStyle)
                     BasicText(
                         text = stringResource(R.string.plugin_live_preview),
                         style = FoamTheme.typography.titleMedium
                     )
-                    Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                    IconPreviewCard(iconPack, settings.iconStyleFor(plugin.namespace))
-                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
-                }
-                item {
-                    val style = settings.iconStyleFor(plugin.namespace)
-                    val covered = iconPack.coverage(style)
-                    val total = FoamIconRole.entries.size
-                    val missing = FoamIconRole.entries
-                        .filter { iconPack.vectorFor(style, it) == null }
-                        .map { it.label }
-                    PluginInfoCard(
-                        title = stringResource(R.string.plugin_coverage),
-                        lines = buildList {
-                            add(stringResource(R.string.plugin_coverage_value, covered, total))
-                            if (missing.isNotEmpty()) {
-                                add(stringResource(R.string.plugin_missing_roles, missing.joinToString(", ")))
+                    if (iconPack.variants.size > 1) {
+                        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingTiny)
+                        ) {
+                            iconPack.variants.forEach { variant ->
+                                PackVariantPill(
+                                    variant = variant,
+                                    icon = rememberPackRoleIcon(iconPack, variant, FoamIconRole.PLAY),
+                                    isSelected = variant == effective,
+                                    onSelected = {
+                                        scope.launch {
+                                            viewModel.setIconStyleFor(plugin.namespace, variant)
+                                        }
+                                    }
+                                )
                             }
                         }
-                    )
+                    }
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                    IconPreviewCard(iconPack, effective)
                     Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
                 }
             }
@@ -365,7 +374,6 @@ fun PluginDetailScreen(
 @Composable
 private fun PluginHero(
     plugin: InstalledPlugin,
-    inUse: Boolean,
     iconPack: com.foamplayer.app.ui.iconpacks.FoamIconPack?,
     fontFamily: androidx.compose.ui.text.font.FontFamily?,
     fontWarnings: List<String>,
@@ -433,13 +441,6 @@ private fun PluginHero(
                     Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
                     BasicText(text = plugin.manifest.description, style = FoamTheme.typography.body)
                 }
-                if (inUse) {
-                    Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-                    BasicText(
-                        text = stringResource(R.string.plugin_in_use),
-                        style = FoamTheme.typography.caption.copy(color = FoamTheme.accentColor)
-                    )
-                }
                 fontWarnings.forEach { warning ->
                     Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
                     BasicText(
@@ -465,29 +466,67 @@ private fun PluginInfoChip(text: String) {
     }
 }
 
+/**
+ * Every [FoamIconRole] of [pack] resolved in [style], chunked into rows of 6
+ * (Row + weight cells), like the icon settings screen's role grid. Roles the
+ * pack does not draw keep the default icon, rendered semi-transparent to show
+ * what the pack actually covers.
+ */
 @Composable
 private fun IconPreviewCard(pack: InstalledIconPack, style: FoamIconStyle) {
-    val icons = rememberFoamIcons(pack, pack.effectiveVariant(style)).current
-    val roles = listOf(
-        FoamIconRole.PLAY, FoamIconRole.PAUSE, FoamIconRole.NEXT, FoamIconRole.PREVIOUS,
-        FoamIconRole.SEARCH, FoamIconRole.HOME, FoamIconRole.LIBRARY, FoamIconRole.SETTINGS
-    )
+    val effective = pack.effectiveVariant(style)
+    val icons = rememberFoamIcons(pack, effective).current
     FoamCard(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(FoamDimens.paddingMedium),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            roles.forEach { role ->
-                Icon(
-                    imageVector = icons[role],
-                    contentDescription = role.label,
-                    tint = FoamTheme.colors.textPrimary,
-                    modifier = Modifier.size(24.dp)
-                )
+        Column(modifier = Modifier.padding(FoamDimens.paddingMedium)) {
+            FoamIconRole.entries.chunked(6).forEachIndexed { index, row ->
+                if (index > 0) Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingTiny)
+                ) {
+                    row.forEach { role ->
+                        IconPreviewCell(
+                            label = role.label,
+                            icon = icons[role],
+                            isFallback = pack.vectorFor(effective, role) == null,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    // Pad the last row so the cells keep their 1/6 width.
+                    repeat(6 - row.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
+    }
+}
+
+/** One grid cell: the role's icon over a tiny role-name caption. */
+@Composable
+private fun IconPreviewCell(
+    label: String,
+    icon: ImageVector,
+    isFallback: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (isFallback) FoamTheme.colors.textPrimary.copy(alpha = FallbackIconAlpha)
+            else FoamTheme.colors.textPrimary,
+            modifier = Modifier.size(FoamDimens.iconMedium)
+        )
+        Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
+        BasicText(
+            text = label,
+            style = FoamTheme.typography.caption.copy(textAlign = TextAlign.Center),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

@@ -17,9 +17,11 @@ import org.xmlpull.v1.XmlPullParser
  *
  * Role icons are usually SVGs. The parser covers the subset icon packs use:
  * `path` elements (plus circles, rectangles, lines and polygons), viewBox,
- * fill/stroke flags and fill rules. Colors are discarded because the app tints
- * icons itself. Raster role icons are not representable as an ImageVector and
- * fall back to the default pack; they still work as plugin banners/previews.
+ * fill/stroke flags, opacities and fill rules. Colors are discarded because
+ * the app tints icons itself, but fill/stroke opacities are kept so shapes
+ * like translucent badges still read correctly under the tint. Raster role
+ * icons are not representable as an ImageVector and fall back to the default
+ * pack; they still work as plugin banners/previews.
  */
 object PluginIconLoader {
     fun load(context: Context, plugin: InstalledPlugin, relativePath: String): ImageVector? {
@@ -144,7 +146,9 @@ object PluginIconLoader {
                                 fill = fill == null || !fill.equals("none", ignoreCase = true),
                                 stroke = stroke != null && !stroke.equals("none", ignoreCase = true),
                                 strokeWidth = strokeWidth,
-                                evenOdd = evenOdd
+                                evenOdd = evenOdd,
+                                fillAlpha = androidAttr(parser, "fillAlpha")?.toFloatOrNull() ?: 1f,
+                                strokeAlpha = androidAttr(parser, "strokeAlpha")?.toFloatOrNull() ?: 1f
                             )
                         }
                     }
@@ -181,7 +185,9 @@ object PluginIconLoader {
             fill = fill == null || !fill.equals("none", ignoreCase = true),
             stroke = stroke != null && !stroke.equals("none", ignoreCase = true),
             strokeWidth = strokeWidth,
-            evenOdd = evenOdd
+            evenOdd = evenOdd,
+            fillAlpha = number(parser.getAttributeValue(null, "fill-opacity")) ?: 1f,
+            strokeAlpha = number(parser.getAttributeValue(null, "stroke-opacity")) ?: 1f
         )
     }
 
@@ -190,7 +196,9 @@ object PluginIconLoader {
         val fill: Boolean,
         val stroke: Boolean,
         val strokeWidth: Float,
-        val evenOdd: Boolean
+        val evenOdd: Boolean,
+        val fillAlpha: Float = 1f,
+        val strokeAlpha: Float = 1f
     ) {
         fun addTo(builder: ImageVector.Builder) {
             val nodes = runCatching {
@@ -204,8 +212,16 @@ object PluginIconLoader {
                 } else {
                     androidx.compose.ui.graphics.PathFillType.NonZero
                 },
-                fill = if (fill) SolidColor(Color.Black) else null,
-                stroke = if (stroke) SolidColor(Color.Black) else null,
+                fill = if (fill) {
+                    SolidColor(Color.Black.copy(alpha = fillAlpha.coerceIn(0f, 1f)))
+                } else {
+                    null
+                },
+                stroke = if (stroke) {
+                    SolidColor(Color.Black.copy(alpha = strokeAlpha.coerceIn(0f, 1f)))
+                } else {
+                    null
+                },
                 strokeLineWidth = strokeWidth.coerceIn(0.1f, 24f),
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round

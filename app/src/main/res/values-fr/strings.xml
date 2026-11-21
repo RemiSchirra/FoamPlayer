@@ -824,9 +824,6 @@
     <string name="plugin_use_icons">Utiliser ce pack</string>
     <string name="plugin_use_font">Utiliser cette police</string>
     <string name="plugin_live_preview">Aperçu en direct</string>
-    <string name="plugin_coverage">Couverture</string>
-    <string name="plugin_coverage_value">%1$d rôles d\'icônes sur %2$d</string>
-    <string name="plugin_missing_roles">Rôles de repli : %1$s</string>
     <string name="plugin_parameters">Paramètres</string>
     <string name="plugin_info">Infos du plugin</string>
     <string name="plugin_kind">Type : %1$s</string>

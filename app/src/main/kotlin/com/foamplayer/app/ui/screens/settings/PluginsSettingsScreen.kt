@@ -48,9 +48,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Settings > Plugins: every installed plugin grouped by kind, with its
- * version, whether it is in use and an update pill. "+ Add a plugin" opens
- * the link / GitHub / zip flow; a package is only shown in a preview sheet
- * until the user confirms.
+ * version and an update pill. "+ Add a plugin" opens the link / GitHub / zip
+ * flow; a package is only shown in a preview sheet until the user confirms.
  */
 @Composable
 fun PluginsSettingsScreen(
@@ -58,7 +57,6 @@ fun PluginsSettingsScreen(
     onOpenPlugin: (String) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val settings by viewModel.settings.collectAsState()
     val plugins by viewModel.plugins.collectAsState()
     val scope = rememberCoroutineScope()
 
@@ -142,7 +140,6 @@ fun PluginsSettingsScreen(
                             ofKind.forEach { plugin ->
                                 PluginCard(
                                     plugin = plugin,
-                                    inUse = pluginInUse(plugin, kind, settings.iconPackId, settings.appFont),
                                     onClick = { onOpenPlugin(plugin.namespace) }
                                 )
                             }
@@ -247,11 +244,9 @@ internal fun kindSectionTitle(kind: PluginKind): String = when (kind) {
 @Composable
 private fun PluginCard(
     plugin: InstalledPlugin,
-    inUse: Boolean,
     onClick: () -> Unit
 ) {
     val author = plugin.manifest.author.ifEmpty { stringResource(R.string.plugin_unknown_author) }
-    val inUseLabel = stringResource(R.string.plugin_in_use)
     FoamCard(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(FoamDimens.paddingMedium),
@@ -291,10 +286,7 @@ private fun PluginCard(
                     }
                 }
                 Spacer(modifier = Modifier.height(2.dp))
-                BasicText(
-                    text = if (inUse) "$author · $inUseLabel" else author,
-                    style = FoamTheme.typography.caption
-                )
+                BasicText(text = author, style = FoamTheme.typography.caption)
             }
             Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
             Icon(
