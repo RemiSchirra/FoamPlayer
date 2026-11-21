@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
@@ -45,12 +47,17 @@ import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.ThemeMode
 import com.foamplayer.app.ui.components.LocalDefaultCollectionHeroLayout
 import com.foamplayer.app.ui.navigation.FoamNavHost
+import com.foamplayer.app.ui.navigation.LocalNavBarBackdrop
+import com.foamplayer.app.ui.navigation.LocalNavBarShader
+import com.foamplayer.app.ui.navigation.NavBarBackdropWorlds
+import com.foamplayer.app.ui.navigation.rememberNavBarShaderState
 import com.foamplayer.app.ui.screens.player.PlayerViewModel
 import com.foamplayer.app.ui.screens.settings.SettingsViewModel
 import com.foamplayer.app.ui.iconpacks.rememberInstalledIconPacks
 import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.InstalledPlugin
+import com.foamplayer.plugins.PluginKind
 import com.foamplayer.app.ui.theme.DarkFoamColors
 import com.foamplayer.app.ui.theme.FoamBackdropHost
 import com.foamplayer.app.ui.theme.FoamMotion
@@ -479,7 +486,7 @@ class MainActivity : AppCompatActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val volumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+                event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
         if (volumeKey) {
             if (event.action == KeyEvent.ACTION_UP && volumeKeyHandled) {
                 volumeKeyHandled = false
@@ -615,9 +622,26 @@ private fun FoamApp(
         ThemeMode.LIGHT -> false
     }
 
+    // Navbar shader look: the selected plugin's compiled shader plus the two
+    // backdrop worlds its `chrome` sampler reads. Both are null/inactive when
+    // no navbar plugin is selected (the default solid look renders instead).
+    val navbarPlugin = plugins.firstOrNull {
+        it.kind == PluginKind.NAVBAR && it.enabled && it.namespace == settings.navbarPlugin
+    }
+    val navbarShader = rememberNavBarShaderState(navbarPlugin)
+    val navbarBaseLayer = rememberGraphicsLayer()
+    val navbarBackdropLayer = rememberGraphicsLayer()
+    val navbarScreensLayer = rememberGraphicsLayer()
+    val navbarBackdropWorlds = remember(navbarBaseLayer, navbarBackdropLayer, navbarScreensLayer) {
+        NavBarBackdropWorlds(navbarBaseLayer, navbarBackdropLayer, navbarScreensLayer)
+    }
+    SideEffect { navbarBackdropWorlds.isEnabled = navbarShader != null }
+
     CompositionLocalProvider(
         LocalAutomaticColorEnabled provides settings.automaticColorEnabled,
-        LocalDefaultCollectionHeroLayout provides settings.collectionHeroLayout(CollectionHeroTarget.Default)
+        LocalDefaultCollectionHeroLayout provides settings.collectionHeroLayout(CollectionHeroTarget.Default),
+        LocalNavBarShader provides navbarShader,
+        LocalNavBarBackdrop provides navbarBackdropWorlds
     ) {
         AccentThemedApp(
             darkTheme = darkTheme,

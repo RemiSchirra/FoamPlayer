@@ -23,8 +23,8 @@ provides a singleton `PluginManager`.
 |--------------|-------------|------------------------------------------------------|
 | `icons`      | **shipped** | Settings > Appearance > Icons > Icon pack             |
 | `font`       | **shipped** | Settings > Appearance > Font > App font               |
+| `navbar`     | **shipped** | Settings > User interface > Navigation bar > Navbar shader |
 | `player`     | reserved    | Settings > Appearance > Player > Style                |
-| `navbar`     | reserved    | Settings > Appearance > Navigation bar > Style        |
 | `background` | reserved    | Settings > Appearance > Background > Style            |
 
 Reserved kinds are valid `kind` values in the format so manifests stay
@@ -234,7 +234,57 @@ Variant names map to the app's icon styles; role names map to the app's
 
 ---
 
-## 8. Install, select, remove, update
+## 8. Navigation bar shaders
+
+```json
+"kind": "navbar",
+"shader": "frosted.agsl",
+"settings": [
+  { "key": "blur", "label": "Blur", "type": "range", "min": 0, "max": 30, "step": 1, "default": 14 }
+]
+```
+
+- A navbar plugin **must** declare `shader`: a relative path to an AGSL file
+  (Android Graphics Shading Language, `half4 main(float2 coord)`), compiled at
+  runtime by `android.graphics.RuntimeShader`. Shaders need Android 13+; on
+  older devices every navbar plugin renders the default solid look.
+- The shader replaces the bar's solid background entirely. With bubble mode
+  on, the same shader (a second shader instance) renders the selection pill.
+- The selection lives in Settings > User interface > Navigation bar, in an
+  enum listing **Default** plus every installed navbar plugin.
+
+**Uniform contract** — every navbar shader can rely on:
+
+| uniform                        | meaning                                                     |
+|--------------------------------|--------------------------------------------------------------|
+| `uniform shader chrome;`       | the pixels behind the element: the app's backdrop layers plus the screen content, cropped to the element's rect (the navbar itself is excluded, so a shader never samples itself) |
+| `uniform float2 size;`         | the element's size in px (the bar surface, including its extension under the system inset / over the mini player) |
+| `uniform float radius;`        | corner radius in px (0 for the docked bar)                  |
+| `uniform float4 accentColor;`  | the app's current accent color (straight alpha, 0–1)        |
+| `uniform float4 surfaceColor;` | the app's surface color, not tinted                         |
+
+The `chrome` sampler is only valid in `0..size`; clamp sample coordinates
+(`clamp(p, 0, size - 1)`). The element's shape is **not** pre-masked: the
+shader must return transparent outside the silhouette it wants, using
+`radius` to match the bar's corners — see
+`builtin/navbar-glass/glass.agsl`.
+
+**Custom uniforms** — every `settings` entry becomes a uniform named by its
+`key`, fed live from the plugin page's controls:
+
+| setting type | uniform                                        |
+|--------------|------------------------------------------------|
+| `range`      | `uniform float <key>`                          |
+| `color`      | `uniform float4 <key>` (straight alpha, 0–1)   |
+| `toggle`     | `uniform float <key>` (0 or 1)                 |
+| `select`     | `uniform float <key>` (option index)           |
+
+Names the shader does not declare — or that the compiler strips as unused —
+are skipped silently, so a shader can use any subset of the contract.
+
+---
+
+## 9. Install, select, remove, update
 
 1. **Add** — a link, a zip, or a GitHub repo. The app reads `manifest.json`
    and shows a preview sheet: name, kind, version, author, description, file
@@ -270,7 +320,7 @@ Variant names map to the app's icon styles; role names map to the app's
 
 ---
 
-## 9. Built-in plugins
+## 10. Built-in plugins
 
 Plugins can ship inside the APK under `src/main/assets/builtin/<folder>/`,
 each with a `manifest.json`. They are parsed by `BuiltinPlugins`, listed first
@@ -287,7 +337,7 @@ it in `BuiltinPlugins.BuiltinFolders`.
 
 ---
 
-## 10. Screens (app side)
+## 11. Screens (app side)
 
 - **Settings > Plugins** (`PluginsSettingsScreen`): every installed plugin
   grouped by kind, with version, in-use state and an update pill.
@@ -307,7 +357,7 @@ behave exactly like the built-in styles do today.
 
 ---
 
-## 11. Distribution
+## 12. Distribution
 
 ```
 github.com/you/neon-icons
@@ -323,7 +373,7 @@ release process.
 
 ---
 
-## 12. Module map
+## 13. Module map
 
 | file                | responsibility                                                       |
 |---------------------|----------------------------------------------------------------------|

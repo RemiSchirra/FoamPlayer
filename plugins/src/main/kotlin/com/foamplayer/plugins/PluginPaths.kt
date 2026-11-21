@@ -6,7 +6,7 @@ package com.foamplayer.plugins
  * resolved.
  */
 object PluginPaths {
-    val AllowedExtensions = setOf("svg", "xml", "png", "jpg", "jpeg", "webp", "ttf", "otf")
+    val AllowedExtensions = setOf("svg", "xml", "png", "jpg", "jpeg", "webp", "ttf", "otf", "agsl")
 
     /** Normalizes a manifest path; returns null when nothing usable remains. */
     fun normalize(raw: String): String? {

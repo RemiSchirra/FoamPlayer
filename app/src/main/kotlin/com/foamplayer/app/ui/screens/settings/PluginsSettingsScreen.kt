@@ -222,10 +222,12 @@ internal fun pluginInUse(
     plugin: InstalledPlugin,
     kind: PluginKind,
     iconPackId: String,
-    appFont: String?
+    appFont: String?,
+    navbarPlugin: String
 ): Boolean = when (kind) {
     PluginKind.ICONS -> iconPackId == plugin.namespace
     PluginKind.FONT -> appFont == plugin.namespace
+    PluginKind.NAVBAR -> navbarPlugin == plugin.namespace
     else -> false
 }
 

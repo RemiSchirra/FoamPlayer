@@ -44,6 +44,7 @@ object PluginParser {
 
         val icon = PluginJson.string(root, "icon")?.let(::normalizeOrThrow)
         val banner = PluginJson.string(root, "banner")?.let(::normalizeOrThrow)
+        val shader = PluginJson.string(root, "shader")?.let(::normalizeOrThrow)
 
         val settings = (root["settings"] as? kotlinx.serialization.json.JsonArray)
             ?.mapNotNull { element -> parseSetting(element as? kotlinx.serialization.json.JsonObject) }
@@ -63,6 +64,9 @@ object PluginParser {
         if (kind == PluginKind.FONT && fontAssets["regular"] == null) {
             throw PluginException("A font plugin must declare a regular font file")
         }
+        if (kind == PluginKind.NAVBAR && shader == null) {
+            throw PluginException("A navigation bar plugin must declare a shader file")
+        }
 
         return PluginManifest(
             apiVersion = apiVersion,
@@ -73,6 +77,7 @@ object PluginParser {
             description = PluginJson.string(root, "description")?.trim().orEmpty(),
             icon = icon,
             banner = banner,
+            shader = shader,
             kind = kind,
             settings = settings,
             icons = icons,

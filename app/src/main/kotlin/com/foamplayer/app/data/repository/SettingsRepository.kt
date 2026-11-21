@@ -306,6 +306,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setNavBarBubbleMode(enabled: Boolean) = update { it.copy(navBarBubbleMode = enabled) }
 
+    /** Selects the navbar shader plugin by namespace, or the default solid look. */
+    suspend fun setNavBarPlugin(namespace: String) = update { it.copy(navbarPlugin = namespace) }
+
     suspend fun setNavBarPrimaryOrder(order: List<NavBarItem>) = update {
         it.copy(navBarPrimaryOrder = order)
     }
@@ -556,6 +559,7 @@ class SettingsRepository @Inject constructor(
             ?: AppSettings().navigationBarMode,
         navBarTransparentWhenPlayerOpen = this[Keys.NAVBAR_TRANSPARENT_PLAYER_OPEN] ?: AppSettings().navBarTransparentWhenPlayerOpen,
         navBarBubbleMode = this[Keys.NAVBAR_BUBBLE_MODE] ?: AppSettings().navBarBubbleMode,
+        navbarPlugin = this[Keys.NAVBAR_PLUGIN] ?: AppSettings().navbarPlugin,
         navBarPrimaryOrder = deserializeNavBarItemOrder(this[Keys.NAVBAR_PRIMARY_ORDER], DefaultNavBarPrimaryOrder),
         navBarPrimaryEnabled = this[Keys.NAVBAR_PRIMARY_ENABLED]
             ?.mapNotNull { name -> NavBarItem.entries.find { it.name == name } }
@@ -677,6 +681,7 @@ class SettingsRepository @Inject constructor(
         this[Keys.NAVIGATION_BAR_MODE] = settings.navigationBarMode.name
         this[Keys.NAVBAR_TRANSPARENT_PLAYER_OPEN] = settings.navBarTransparentWhenPlayerOpen
         this[Keys.NAVBAR_BUBBLE_MODE] = settings.navBarBubbleMode
+        this[Keys.NAVBAR_PLUGIN] = settings.navbarPlugin
         this[Keys.NAVBAR_PRIMARY_ORDER] = settings.navBarPrimaryOrder.joinToString(",") { it.name }
         this[Keys.NAVBAR_PRIMARY_ENABLED] = settings.navBarPrimaryEnabled.map { it.name }.toSet()
         this[Keys.NAVBAR_SECONDARY_ORDER] = settings.navBarSecondaryOrder.joinToString(",") { it.name }
@@ -781,6 +786,7 @@ class SettingsRepository @Inject constructor(
         val NAVIGATION_BAR_MODE = stringPreferencesKey("navigation_bar_mode")
         val NAVBAR_TRANSPARENT_PLAYER_OPEN = booleanPreferencesKey("navbar_transparent_player_open")
     val NAVBAR_BUBBLE_MODE = booleanPreferencesKey("navbar_bubble_mode")
+    val NAVBAR_PLUGIN = stringPreferencesKey("navbar_plugin")
         val NAVBAR_PRIMARY_ORDER = stringPreferencesKey("navbar_primary_order")
         val NAVBAR_PRIMARY_ENABLED = stringSetPreferencesKey("navbar_primary_enabled")
         val NAVBAR_SECONDARY_ORDER = stringPreferencesKey("navbar_secondary_order")

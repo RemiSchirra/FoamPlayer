@@ -150,6 +150,9 @@
     <string name="navbar_mode_docked">Docked</string>
     <string name="navbar_mode_floating">Floating</string>
     <string name="navbar_mode_attached">Attached</string>
+    <string name="navbar_plugin">Navbar Shader</string>
+    <string name="navbar_plugin_desc">Render the bar with a shader plugin; Default keeps the solid look</string>
+    <string name="navbar_plugin_default">Default</string>
     <string name="transparent_when_player_open">Transparent when player open</string>
     <string name="bubble_mode">Bubble mode</string>
     <string name="navbar_main_bar">Main Bar</string>
@@ -825,6 +828,7 @@
     <string name="plugin_missing">This plugin is no longer installed.</string>
     <string name="plugin_use_icons">Use this pack</string>
     <string name="plugin_use_font">Use this font</string>
+    <string name="plugin_use_navbar">Use this navbar</string>
     <string name="plugin_live_preview">Live preview</string>
     <string name="plugin_parameters">Parameters</string>
     <string name="plugin_info">Plugin info</string>
@@ -838,6 +842,7 @@
     <string name="plugin_remove_desc">Its files and parameters are deleted. If it is in use, the app falls back to the default look.</string>
     <string name="plugin_kind_icons">Icon packs</string>
     <string name="plugin_kind_fonts">Fonts</string>
+    <string name="plugin_kind_navbars">Navigation bar shaders</string>
 
     <!-- Icons / fonts -->
     <string name="font">Font</string>

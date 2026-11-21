@@ -51,6 +51,33 @@ fun <T : Enum<T>> FoamEnumItem(
     getIcon: ((T) -> ImageVector)? = null,
     inactiveChipColor: Color? = null,
     modifier: Modifier = Modifier
+) = FoamEnumItem(
+    title = title,
+    description = description,
+    options = options.toList(),
+    selectedOption = selectedOption,
+    onOptionSelected = onOptionSelected,
+    getLabel = getLabel,
+    getIcon = getIcon,
+    inactiveChipColor = inactiveChipColor,
+    modifier = modifier
+)
+
+/**
+ * Same row for non-enum options — e.g. the installed look plugins of one kind,
+ * which are dynamic. Selection compares by equality.
+ */
+@Composable
+fun <T> FoamEnumItem(
+    title: String,
+    description: String? = null,
+    options: List<T>,
+    selectedOption: T,
+    onOptionSelected: (T) -> Unit,
+    getLabel: @Composable (T) -> String,
+    getIcon: ((T) -> ImageVector)? = null,
+    inactiveChipColor: Color? = null,
+    modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {

@@ -149,6 +149,9 @@
     <string name="navbar_mode_docked">Ancrée</string>
     <string name="navbar_mode_floating">Flottante</string>
     <string name="navbar_mode_attached">Attachée</string>
+    <string name="navbar_plugin">Shader de la barre</string>
+    <string name="navbar_plugin_desc">Rendre la barre avec un plugin shader ; Par défaut garde l\'apparence unie</string>
+    <string name="navbar_plugin_default">Par défaut</string>
     <string name="transparent_when_player_open">Transparent quand le lecteur est ouvert</string>
     <string name="bubble_mode">Mode bulle</string>
     <string name="navbar_main_bar">Barre principale</string>
@@ -823,6 +826,7 @@
     <string name="plugin_missing">Ce plugin n\'est plus installé.</string>
     <string name="plugin_use_icons">Utiliser ce pack</string>
     <string name="plugin_use_font">Utiliser cette police</string>
+    <string name="plugin_use_navbar">Utiliser cette barre</string>
     <string name="plugin_live_preview">Aperçu en direct</string>
     <string name="plugin_parameters">Paramètres</string>
     <string name="plugin_info">Infos du plugin</string>
@@ -836,6 +840,7 @@
     <string name="plugin_remove_desc">Ses fichiers et ses paramètres sont supprimés. S\'il est utilisé, l\'application revient à l\'apparence par défaut.</string>
     <string name="plugin_kind_icons">Packs d\'icônes</string>
     <string name="plugin_kind_fonts">Polices</string>
+    <string name="plugin_kind_navbars">Shaders de barre de navigation</string>
 
     <!-- Icônes / polices -->
     <string name="font">Police</string>

@@ -50,6 +50,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.constants.NavBarItem
 import com.foamplayer.app.constants.NavigationBarMode
+import com.foamplayer.app.data.settings.DEFAULT_NAVBAR_PLUGIN_ID
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamEnumItem
@@ -62,9 +63,13 @@ import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceBlend
+import com.foamplayer.plugins.PluginKind
 
 /** Which of the two bars a drag gesture belongs to. */
 private enum class NavBarSection { PRIMARY, SECONDARY }
+
+/** One entry of the navbar shader picker: the default solid look or a plugin. */
+private data class NavBarPluginOption(val id: String, val label: String)
 
 /*
  * LazyColumn layout (kept in sync with the items built below):
@@ -88,7 +93,18 @@ fun NavBarSettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsState()
+    val plugins by viewModel.plugins.collectAsState()
     val lazyListState = rememberLazyListState()
+
+    // Installed navbar shader plugins, plus the built-in solid "Default" look.
+    val navbarPluginOptions = listOf(
+        NavBarPluginOption(DEFAULT_NAVBAR_PLUGIN_ID, stringResource(R.string.navbar_plugin_default))
+    ) + plugins
+        .filter { it.kind == PluginKind.NAVBAR && it.enabled }
+        .map { NavBarPluginOption(it.namespace, it.manifest.name) }
+    val selectedNavbarPluginOption = navbarPluginOptions.firstOrNull {
+        it.id == settings.navbarPlugin
+    } ?: navbarPluginOptions.first()
 
     var displayedPrimaryOrder by remember { mutableStateOf(settings.navBarPrimaryOrder) }
     var displayedSecondaryOrder by remember { mutableStateOf(settings.navBarSecondaryOrder) }
@@ -176,6 +192,15 @@ fun NavBarSettingsScreen(
                             NavigationBarMode.ATTACHED -> stringResource(R.string.navbar_mode_attached)
                         }
                     }
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                FoamEnumItem(
+                    title = stringResource(R.string.navbar_plugin),
+                    description = stringResource(R.string.navbar_plugin_desc),
+                    options = navbarPluginOptions,
+                    selectedOption = selectedNavbarPluginOption,
+                    onOptionSelected = { viewModel.setNavBarPlugin(it.id) },
+                    getLabel = { it.label }
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }

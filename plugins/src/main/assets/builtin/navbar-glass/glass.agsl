@@ -1,0 +1,76 @@
+uniform shader chrome;
+uniform float2 size;
+uniform float radius;
+uniform float4 accentColor;
+uniform float4 surfaceColor;
+
+uniform float tintAlpha;
+uniform float bevel;
+uniform float strength;
+uniform float spread;
+uniform float saturation;
+uniform float rimAlpha;
+uniform float sheen;
+
+// Signed distance to a rounded rectangle (negative inside).
+float sdRoundRect(float2 p, float2 halfSize, float r) {
+    float2 q = abs(p) - halfSize + float2(r);
+    return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Samples the backdrop, clamped so refraction never leaves the recorded region.
+half4 sampleChrome(float2 p) {
+    return chrome.eval(clamp(p, float2(0.0), max(size - float2(1.0), float2(0.0))));
+}
+
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float2 p = coord - halfSize;
+    float r = clamp(radius, 0.0, min(halfSize.x, halfSize.y));
+    float d = sdRoundRect(p, halfSize, r);
+
+    // Outside the silhouette: fully transparent (one pixel of anti-aliasing).
+    float coverage = clamp(0.5 - d, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        return half4(0.0);
+    }
+
+    // Surface normal from the SDF gradient (finite differences): a unit
+    // vector pointing toward the nearest edge.
+    float e = 1.0;
+    float2 n = float2(
+        sdRoundRect(p + float2(e, 0.0), halfSize, r) - sdRoundRect(p - float2(e, 0.0), halfSize, r),
+        sdRoundRect(p + float2(0.0, e), halfSize, r) - sdRoundRect(p - float2(0.0, e), halfSize, r)
+    );
+    float nLen = length(n);
+    n = nLen > 0.0 ? n / nLen : float2(0.0);
+
+    // Rim factor: 1 at the silhouette, fading to 0 toward the interior.
+    float band = max(spread, 0.01) * max(r, 2.0) * 2.0;
+    float edge = clamp(-d / band, 0.0, 1.0);
+
+    // Refraction: bend the backdrop sampling toward the rim, like the edge of
+    // a thick lens. Zero in the interior, strongest at the silhouette.
+    float bend = strength * edge * edge * (1.5 + spread * 16.0);
+    float4 c = float4(sampleChrome(coord + n * bend));
+
+    // Saturation boost of the refracted backdrop.
+    float l = dot(c.rgb, float3(0.2126, 0.7152, 0.0722));
+    c.rgb = clamp(mix(float3(l), c.rgb, saturation), float3(0.0), float3(1.0));
+
+    // Tint with the app's surface color.
+    c.rgb = mix(c.rgb, surfaceColor.rgb, tintAlpha);
+
+    // Bevel: fake 3D edge lighting — bright toward the top-left, dark opposite.
+    float light = 0.5 - 0.5 * dot(n, normalize(float2(0.55, 0.83)));
+    c.rgb += (light - 0.5) * 0.5 * bevel * edge;
+
+    // Rim light: a soft bright line right at the silhouette.
+    c.rgb += rimAlpha * edge * edge * edge * 0.4;
+
+    // Sheen: a soft highlight falling from the top of the element.
+    float top = 0.5 - 0.5 * (p.y / max(halfSize.y, 1.0));
+    c.rgb += sheen * top * top * 0.18;
+
+    return half4(clamp(c, float4(0.0), float4(1.0)) * coverage);
+}

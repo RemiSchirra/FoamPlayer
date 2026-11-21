@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.data.settings.DEFAULT_ICON_PACK_ID
+import com.foamplayer.app.data.settings.DEFAULT_NAVBAR_PLUGIN_ID
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSliderItem
@@ -108,7 +109,13 @@ fun PluginDetailScreen(
             return@SettingsPage
         }
 
-        val inUse = pluginInUse(plugin, plugin.kind, settings.iconPackId, settings.appFont)
+        val inUse = pluginInUse(
+            plugin = plugin,
+            kind = plugin.kind,
+            iconPackId = settings.iconPackId,
+            appFont = settings.appFont,
+            navbarPlugin = settings.navbarPlugin
+        )
         val toggleEnabled: (Boolean) -> Unit = { enabled ->
             scope.launch {
                 // Disabling a selected plugin falls back to the default look first.
@@ -116,6 +123,7 @@ fun PluginDetailScreen(
                     when (plugin.kind) {
                         PluginKind.FONT -> viewModel.useSystemFont()
                         PluginKind.ICONS -> viewModel.setIconPack(DEFAULT_ICON_PACK_ID)
+                        PluginKind.NAVBAR -> viewModel.setNavBarPlugin(DEFAULT_NAVBAR_PLUGIN_ID)
                         else -> Unit
                     }
                 }
@@ -148,6 +156,7 @@ fun PluginDetailScreen(
                     label = when {
                         inUse -> stringResource(R.string.plugin_in_use)
                         plugin.kind == PluginKind.ICONS -> stringResource(R.string.plugin_use_icons)
+                        plugin.kind == PluginKind.NAVBAR -> stringResource(R.string.plugin_use_navbar)
                         else -> stringResource(R.string.plugin_use_font)
                     },
                     enabled = !inUse,
@@ -158,6 +167,7 @@ fun PluginDetailScreen(
                             when (plugin.kind) {
                                 PluginKind.ICONS -> viewModel.useIconPlugin(plugin)
                                 PluginKind.FONT -> viewModel.useFontPlugin(plugin)
+                                PluginKind.NAVBAR -> viewModel.setNavBarPlugin(plugin.namespace)
                                 else -> Unit
                             }
                         }
@@ -337,10 +347,12 @@ fun PluginDetailScreen(
                         showRemove = false
                         val wasIcon = settings.iconPackId == plugin.namespace
                         val wasFont = settings.appFont == plugin.namespace
+                        val wasNavbar = settings.navbarPlugin == plugin.namespace
                         scope.launch {
                             if (viewModel.removePlugin(plugin)) {
                                 if (wasIcon) viewModel.setIconPack(DEFAULT_ICON_PACK_ID)
                                 if (wasFont) viewModel.useSystemFont()
+                                if (wasNavbar) viewModel.setNavBarPlugin(DEFAULT_NAVBAR_PLUGIN_ID)
                                 onBack()
                             }
                         }

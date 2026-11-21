@@ -35,6 +35,9 @@ import kotlin.math.pow
  */
 const val DEFAULT_ICON_PACK_ID = "default"
 
+/** Id of the default (solid) navbar look, shown as "Default" in the navbar shader picker. */
+const val DEFAULT_NAVBAR_PLUGIN_ID = "default"
+
 /** Pack id of the hardcoded Coolicons pack, before it became a built-in plugin. */
 private const val LEGACY_COOLICONS_PACK_ID = "coolicons"
 
@@ -252,6 +255,11 @@ data class AppSettings(
      * dragged to navigate (Settings > User interface > Navigation bar).
      */
     val navBarBubbleMode: Boolean = true,
+    /**
+     * Namespace of the selected navbar shader plugin ([DEFAULT_NAVBAR_PLUGIN_ID]
+     * falls back to the built-in solid look; Settings > User interface > Navigation bar).
+     */
+    val navbarPlugin: String = DEFAULT_NAVBAR_PLUGIN_ID,
     val navBarPrimaryOrder: List<NavBarItem> = DefaultNavBarPrimaryOrder,
     val navBarPrimaryEnabled: Set<NavBarItem> = DefaultNavBarPrimaryEnabled,
     val navBarSecondaryOrder: List<NavBarItem> = DefaultNavBarSecondaryOrder,

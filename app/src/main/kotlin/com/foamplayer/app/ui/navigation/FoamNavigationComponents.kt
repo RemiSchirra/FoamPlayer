@@ -52,6 +52,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -73,6 +75,7 @@ import androidx.navigation.NavBackStackEntry
 import com.foamplayer.app.constants.NavBarItem
 import com.foamplayer.app.constants.NavigationBarMode
 import com.foamplayer.app.data.settings.FoamIconStyle
+import com.foamplayer.app.ui.theme.AccentTintState
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAccentTintState
@@ -1005,6 +1008,24 @@ private class NavBarBubbleController(
     // ---- Geometry & callbacks, refreshed by rememberNavBarBubble on every recomposition ----
     var expandFraction: Float = 0f
     var playerClosedFraction: () -> Float = { 1f }
+
+    /** Resolved navbar shader look, or null for the default solid pill. */
+    var shaderState: NavBarShaderState? = null
+    var worlds: NavBarBackdropWorlds? = null
+
+    /** Records the bubble's backdrop crop, then draws it through the shader. */
+    var bubbleLayer: GraphicsLayer? = null
+
+    /** The bar surface's layout position in root coordinates (the worlds are recorded there). */
+    var rootPosition: Offset = Offset.Zero
+
+    /** Live accent + raw surface color, resolved at draw time. */
+    var accentTintState: AccentTintState? = null
+    var surfaceBaseColor: Color = Color.Unspecified
+
+    /** The recorded chrome composite's base: the theme background color. */
+    var compositeBaseColor: Color = Color.Unspecified
+
     var edgePx = 0f
     var itemHeightPx = 0f
     var minSlotPx = 0f
@@ -1319,6 +1340,7 @@ private class NavBarBubbleController(
             columnWidthPx = it.width.toFloat()
             columnHeightPx = it.height.toFloat()
         }
+        .onGloballyPositioned { rootPosition = it.positionInRoot() }
         .pointerInput(Unit) {
             detectDragGestures(
                 onDragStart = { offset -> onDragStart(offset) },
@@ -1367,12 +1389,38 @@ private class NavBarBubbleController(
         val top = centerY - baseH / 2 - extraH * maxOf(stretchDirY, 0f)
         val bottom = centerY + baseH / 2 + extraH * maxOf(-stretchDirY, 0f)
         val h = bottom - top
+        val w = right - left
+
+        // Plugin look: the shader masks the pill itself via its `radius`
+        // uniform and composites what's behind it. The pill's presence alpha
+        // (player dim, extra-row fade) rides on the layer's alpha.
+        val state = shaderState
+        val backdropWorlds = worlds
+        val layer = bubbleLayer
+        if (state != null && backdropWorlds != null && layer != null) {
+            drawShaderBubble(
+                worlds = backdropWorlds,
+                shaderState = state,
+                bubbleLayer = layer,
+                localLeft = left,
+                localTop = top,
+                width = w,
+                height = h,
+                radiusPx = minOf(h, w) / 2f,
+                alpha = alpha,
+                rootCropOffset = rootPosition + Offset(left, top),
+                accentColor = accentTintState?.color ?: Color.Unspecified,
+                surfaceColor = surfaceBaseColor,
+                compositeBaseColor = compositeBaseColor
+            )
+            return
+        }
 
         drawRoundRect(
             color = color.copy(alpha = color.alpha * alpha),
             topLeft = Offset(left, top),
-            size = Size(right - left, h),
-            cornerRadius = CornerRadius(minOf(h, right - left) / 2)
+            size = Size(w, h),
+            cornerRadius = CornerRadius(minOf(h, w) / 2)
         )
     }
 }
@@ -1401,6 +1449,8 @@ private fun rememberNavBarBubble(
 
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    // The bubble's own recorded layer when a navbar shader plugin is active.
+    val bubbleLayer = rememberGraphicsLayer()
 
     // Same slot layout as FoamNavigationItems / FoamNavExtraRow.
     val effectivePrimaryEnabled =
@@ -1431,6 +1481,12 @@ private fun rememberNavBarBubble(
         )
     }
 
+    controller.bubbleLayer = bubbleLayer
+    controller.shaderState = LocalNavBarShader.current
+    controller.worlds = LocalNavBarBackdrop.current
+    controller.accentTintState = LocalAccentTintState.current
+    controller.surfaceBaseColor = FoamTheme.colors.surface
+    controller.compositeBaseColor = FoamTheme.colors.background
     with(density) {
         controller.expandFraction = expandFraction
         controller.playerClosedFraction = playerClosedFraction
@@ -1543,6 +1599,15 @@ fun FoamNavigationBar(
     )
     val bubbleColor = FoamTheme.accentColor.copy(alpha = NavBarBubbleAlpha)
 
+    // Navbar shader look: when a navbar plugin is selected, the surface (and
+    // the selection bubble) render through the plugin's shader instead.
+    val shaderState = LocalNavBarShader.current
+    val shaderWorlds = LocalNavBarBackdrop.current
+    val surfaceLayer = rememberGraphicsLayer()
+    var surfaceRootPosition by remember { mutableStateOf(Offset.Zero) }
+    // The recorded chrome composite's base: the plain theme background.
+    val compositeBase = FoamTheme.colors.background
+
     // Fixed footprint: the extra row expands upwards as an overlay
     Box(
         modifier = Modifier
@@ -1562,22 +1627,52 @@ fun FoamNavigationBar(
                 // Bubble drag covers both rows
                 .then(bubble?.gestureModifier() ?: Modifier)
                 // clip stays off so the surface drawn below the bounds survives
-                .shadow(elevation = 6.dp, shape = RectangleShape, clip = false)
+                // The shader surface is translucent: an elevation shadow would
+                // ring through it, so the plugin look renders without one.
+                .then(
+                    if (shaderState == null) {
+                        Modifier.shadow(elevation = 6.dp, shape = RectangleShape, clip = false)
+                    } else Modifier
+                )
+                .onGloballyPositioned { surfaceRootPosition = it.positionInRoot() }
                 .drawBehind {
                     // Surface runs down through the bottom margin and system inset
                     val surfaceBottom = size.height +
                             navBarBottomInsetPx +
                             NavBarDimens.DockedBarBottomMargin.toPx()
-                    drawRect(
-                        color = accentTint.resolve(surfaceColor, SurfaceAccentTint),
-                        size = Size(width = size.width, height = surfaceBottom)
-                    )
-                    if (navBarBottomInsetPx > 0) {
-                        drawRect(
-                            color = scrimBase.copy(alpha = scrimBase.alpha * DockedInsetScrimAlpha),
-                            topLeft = Offset(0f, surfaceBottom - navBarBottomInsetPx),
-                            size = Size(width = size.width, height = navBarBottomInsetPx.toFloat())
+                    if (shaderState != null && shaderWorlds != null) {
+                        // Plugin look: the shader composites what's behind the
+                        // bar and replaces the solid surface entirely — the
+                        // inset strip included (size covers it). The elevation
+                        // shadow above is replaced by the shader surface; a
+                        // shadow would ring through the translucent output.
+                        drawShaderSurface(
+                            worlds = shaderWorlds,
+                            shaderState = shaderState,
+                            surfaceLayer = surfaceLayer,
+                            localLeft = 0f,
+                            localTop = 0f,
+                            width = size.width,
+                            height = surfaceBottom,
+                            radiusPx = 0f,
+                            alpha = 1f,
+                            rootCropOffset = surfaceRootPosition,
+                            accentColor = accentTint.color,
+                            surfaceColor = surfaceColor,
+                            compositeBaseColor = compositeBase
                         )
+                    } else {
+                        drawRect(
+                            color = accentTint.resolve(surfaceColor, SurfaceAccentTint),
+                            size = Size(width = size.width, height = surfaceBottom)
+                        )
+                        if (navBarBottomInsetPx > 0) {
+                            drawRect(
+                                color = scrimBase.copy(alpha = scrimBase.alpha * DockedInsetScrimAlpha),
+                                topLeft = Offset(0f, surfaceBottom - navBarBottomInsetPx),
+                                size = Size(width = size.width, height = navBarBottomInsetPx.toFloat())
+                            )
+                        }
                     }
                     // Selection bubble: above the surface, behind the icons
                     bubble?.let { with(it) { drawBubble(bubbleColor) } }
@@ -1676,6 +1771,8 @@ internal fun FloatingNavigationBar(
     // palette color is read here (not tintedSurfaceVariant): that one is
     // already resolved once, so resolving it again would double-tint the pill.
     val surfaceVariantColor = FoamTheme.colors.surfaceVariant
+    // The shader contract's surface color: the app's surface, not tinted.
+    val surfaceBaseColor = FoamTheme.colors.surface
     val accentTint = LocalAccentTintState.current
     // The items' selection tint fades for as long as the screen transition
     // that caused the route change
@@ -1699,6 +1796,15 @@ internal fun FloatingNavigationBar(
 
     // Measured top of the pill, used with the card's top to size the attached extension
     var pillTopPx by remember { mutableStateOf(Float.NaN) }
+
+    // Navbar shader look: when a navbar plugin is selected, the pill surface
+    // (and the selection bubble) render through the plugin's shader instead.
+    val shaderState = LocalNavBarShader.current
+    val shaderWorlds = LocalNavBarBackdrop.current
+    val surfaceLayer = rememberGraphicsLayer()
+    var surfaceRootPosition by remember { mutableStateOf(Offset.Zero) }
+    // The recorded chrome composite's base: the plain theme background.
+    val compositeBase = FoamTheme.colors.background
 
     // Fixed footprint: the pill expands upwards as an overlay
     BoxWithConstraints(
@@ -1758,7 +1864,7 @@ internal fun FloatingNavigationBar(
                 // clip stays off so the attached extension drawn outside the bounds survives
                 .graphicsLayer {
                     shape = RoundedCornerShape(containerRadius)
-                    shadowElevation = if (navBarTransparentWhenPlayerOpen) {
+                    shadowElevation = if (navBarTransparentWhenPlayerOpen || shaderState != null) {
                         0f
                     } else {
                         NavBarShadowElevation.toPx()
@@ -1767,14 +1873,17 @@ internal fun FloatingNavigationBar(
                 // Translucent mode: drawn shadow instead of elevation. Its alpha follows
                 // the surface fade, so there is no pop when switching.
                 .then(
-                    if (navBarTransparentWhenPlayerOpen) {
+                    if (navBarTransparentWhenPlayerOpen && shaderState == null) {
                         Modifier.dropShadow(shape = RoundedCornerShape(containerRadius)) {
                             radius = NavBarShadowRadius.toPx()
                             alpha = NavBarShadowStrength * playerClosedFraction()
                         }
                     } else Modifier
                 )
-                .onGloballyPositioned { pillTopPx = it.positionInRoot().y }
+                .onGloballyPositioned {
+                    pillTopPx = it.positionInRoot().y
+                    surfaceRootPosition = it.positionInRoot()
+                }
                 .drawBehind {
                     val radiusPx = containerRadius.toPx()
                     val greyAlpha = if (navBarTransparentWhenPlayerOpen) {
@@ -1796,13 +1905,34 @@ internal fun FloatingNavigationBar(
                         }
                     } else 0f
 
-                    drawRoundRect(
-                        color = accentTint.resolve(surfaceVariantColor, SurfaceVariantAccentTint),
-                        topLeft = Offset(0f, -extensionPx),
-                        size = Size(size.width, size.height + extensionPx),
-                        cornerRadius = CornerRadius(radiusPx),
-                        alpha = greyAlpha
-                    )
+                    if (shaderState != null && shaderWorlds != null) {
+                        // Plugin look: the shader composites what's behind the
+                        // pill and its attached extension and replaces the
+                        // solid surface entirely.
+                        drawShaderSurface(
+                            worlds = shaderWorlds,
+                            shaderState = shaderState,
+                            surfaceLayer = surfaceLayer,
+                            localLeft = 0f,
+                            localTop = -extensionPx,
+                            width = size.width,
+                            height = size.height + extensionPx,
+                            radiusPx = radiusPx,
+                            alpha = greyAlpha,
+                            rootCropOffset = surfaceRootPosition + Offset(0f, -extensionPx),
+                            accentColor = accentTint.color,
+                            surfaceColor = surfaceBaseColor,
+                            compositeBaseColor = compositeBase
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = accentTint.resolve(surfaceVariantColor, SurfaceVariantAccentTint),
+                            topLeft = Offset(0f, -extensionPx),
+                            size = Size(size.width, size.height + extensionPx),
+                            cornerRadius = CornerRadius(radiusPx),
+                            alpha = greyAlpha
+                        )
+                    }
                     // Selection bubble: above the surface, behind the icons
                     bubble?.let { with(it) { drawBubble(bubbleColor) } }
                 },

@@ -10,7 +10,7 @@ enum class PluginKind(val wire: String, val shipped: Boolean, val label: String)
     ICONS("icons", true, "Icons"),
     FONT("font", true, "Font"),
     PLAYER("player", false, "Player"),
-    NAVBAR("navbar", false, "Navigation bar"),
+    NAVBAR("navbar", true, "Navigation bar"),
     BACKGROUND("background", false, "Background"),
     UNKNOWN("", false, "Unknown");
 

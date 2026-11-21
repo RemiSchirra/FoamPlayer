@@ -1,0 +1,84 @@
+{
+  "apiVersion": 1,
+  "id": "navbar-glass",
+  "name": "Glass",
+  "version": "1.0.0",
+  "author": "FoamPlayer",
+  "description": "A liquid glass navigation bar: refracts what is behind it with edge refraction, a soft rim light and a specular sheen. Shipped with FoamPlayer as a built-in navbar shader.",
+  "kind": "navbar",
+  "shader": "glass.agsl",
+  "settings": [
+    {
+      "key": "tintAlpha",
+      "label": "Tint",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.2,
+      "description": "How strongly the glass tints with the app's surface color"
+    },
+    {
+      "key": "bevel",
+      "label": "Bevel",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.25,
+      "description": "Fake 3D edge lighting around the silhouette"
+    },
+    {
+      "key": "strength",
+      "label": "Strength",
+      "type": "range",
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 0.6,
+      "description": "How strongly the glass refracts the backdrop"
+    },
+    {
+      "key": "spread",
+      "label": "Spread",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.4,
+      "description": "How far the edge refraction reaches toward the center"
+    },
+    {
+      "key": "saturation",
+      "label": "Saturation",
+      "type": "range",
+      "min": 0,
+      "max": 2,
+      "step": 0.05,
+      "default": 1.15,
+      "description": "Saturation boost of the refracted backdrop"
+    },
+    {
+      "key": "rimAlpha",
+      "label": "Rim light",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.35,
+      "description": "Brightness of the light line at the silhouette"
+    },
+    {
+      "key": "sheen",
+      "label": "Sheen",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.3,
+      "description": "Soft highlight falling from the top of the glass"
+    }
+  ],
+  "license": "GPLv3",
+  "licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.html"
+}

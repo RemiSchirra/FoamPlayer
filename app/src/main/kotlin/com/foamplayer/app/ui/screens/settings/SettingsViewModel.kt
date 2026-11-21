@@ -378,6 +378,11 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.setNavBarBubbleMode(enabled)
     }
 
+    /** Selects the navbar shader plugin by namespace, or the default solid look. */
+    fun setNavBarPlugin(namespace: String) = launch {
+        settingsRepository.setNavBarPlugin(namespace)
+    }
+
     fun setNavBarPrimaryOrder(order: List<NavBarItem>) = launch {
         settingsRepository.setNavBarPrimaryOrder(order)
     }

@@ -39,7 +39,9 @@ class BuiltinPlugins(private val context: Context) {
          */
         val BuiltinFolders = listOf(
             "builtin/font-sora",
-            "builtin/icons-coolicons"
+            "builtin/icons-coolicons",
+            "builtin/navbar-frosted",
+            "builtin/navbar-glass"
         )
     }
 }
