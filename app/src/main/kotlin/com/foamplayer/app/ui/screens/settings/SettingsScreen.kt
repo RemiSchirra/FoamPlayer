@@ -125,7 +125,7 @@ fun SettingsScreen(
             item {
                 SettingsCategoryItem(
                     title = stringResource(R.string.plugins),
-                    icon = FoamTheme.icons.current.misc,
+                    icon = FoamTheme.icons.current.plugin,
                     onClick = onNavigateToPlugins
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))

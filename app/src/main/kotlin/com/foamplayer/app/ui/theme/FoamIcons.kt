@@ -49,6 +49,7 @@ enum class FoamIconRole(val label: String) {
     CHEVRON_RIGHT("Chevron right"),
     SHUFFLE("Shuffle"),
     MISC("Misc"),
+    PLUGIN("Plugins"),
     UI("UI"),
     INFO("Info"),
     REPAIR("Repair")
@@ -88,6 +89,7 @@ data class FoamIconSet(private val icons: Map<FoamIconRole, ImageVector>) {
     val chevronRight: ImageVector get() = icons.getValue(FoamIconRole.CHEVRON_RIGHT)
     val shuffle: ImageVector get() = icons.getValue(FoamIconRole.SHUFFLE)
     val misc: ImageVector get() = icons.getValue(FoamIconRole.MISC)
+    val plugin: ImageVector get() = icons.getValue(FoamIconRole.PLUGIN)
     val ui: ImageVector get() = icons.getValue(FoamIconRole.UI)
     val info: ImageVector get() = icons.getValue(FoamIconRole.INFO)
     val repair: ImageVector get() = icons.getValue(FoamIconRole.REPAIR)
@@ -151,7 +153,8 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.ARROW_FORWARD to Icons.AutoMirrored.Filled.ArrowForward,
         FoamIconRole.CHEVRON_RIGHT to Icons.Filled.ChevronRight,
         FoamIconRole.SHUFFLE to Icons.Filled.Shuffle,
-        FoamIconRole.MISC to Icons.Filled.Extension,
+        FoamIconRole.MISC to Icons.Filled.MoreHoriz,
+        FoamIconRole.PLUGIN to Icons.Filled.Extension,
         FoamIconRole.UI to Icons.Filled.Palette,
         FoamIconRole.INFO to Icons.Filled.Info,
         FoamIconRole.REPAIR to Icons.Filled.Build
@@ -181,7 +184,8 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.ARROW_FORWARD to Icons.AutoMirrored.Outlined.ArrowForward,
         FoamIconRole.CHEVRON_RIGHT to Icons.Outlined.ChevronRight,
         FoamIconRole.SHUFFLE to Icons.Outlined.Shuffle,
-        FoamIconRole.MISC to Icons.Outlined.Extension,
+        FoamIconRole.MISC to Icons.Outlined.MoreHoriz,
+        FoamIconRole.PLUGIN to Icons.Outlined.Extension,
         FoamIconRole.UI to Icons.Outlined.Palette,
         FoamIconRole.INFO to Icons.Outlined.Info,
         FoamIconRole.REPAIR to Icons.Outlined.Build
@@ -211,7 +215,8 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.ARROW_FORWARD to Icons.AutoMirrored.Rounded.ArrowForward,
         FoamIconRole.CHEVRON_RIGHT to Icons.Rounded.ChevronRight,
         FoamIconRole.SHUFFLE to Icons.Rounded.Shuffle,
-        FoamIconRole.MISC to Icons.Rounded.Extension,
+        FoamIconRole.MISC to Icons.Rounded.MoreHoriz,
+        FoamIconRole.PLUGIN to Icons.Rounded.Extension,
         FoamIconRole.UI to Icons.Rounded.Palette,
         FoamIconRole.INFO to Icons.Rounded.Info,
         FoamIconRole.REPAIR to Icons.Rounded.Build
