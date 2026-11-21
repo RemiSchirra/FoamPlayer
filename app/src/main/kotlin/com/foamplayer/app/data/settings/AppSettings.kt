@@ -42,6 +42,20 @@ enum class FoamIconStyle(val label: String) {
     FLAT("Flat"),
 }
 
+/** Corner treatment applied to plugin icon previews and icon-pack rows. */
+enum class IconCorner(val label: String) {
+    NONE("None"),
+    SQUARE("Square"),
+    CIRCLE("Circle")
+}
+
+/** The weight a font plugin asks the app to render at. */
+enum class AppFontWeight(val label: String, val weight: Int) {
+    REGULAR("Regular", 400),
+    MEDIUM("Medium", 500),
+    BOLD("Bold", 700)
+}
+
 enum class MarqueeMode(val label: String) {
     PING_PONG("Ping Pong"),
     INFINITE("Infinite")
@@ -149,6 +163,15 @@ data class AppSettings(
     val iconStyles: Map<String, FoamIconStyle> = emptyMap(),
     /** Id of the bundled icon pack whose drawables overlay the default icons (see FoamIconPackRegistry). */
     val iconPackId: String = DEFAULT_ICON_PACK_ID,
+    /** Secondary icon values a plugin may write; manual settings always win. */
+    val iconTint: Boolean = true,
+    val iconSize: Int = DEFAULT_ICON_SIZE,
+    val iconStroke: Float = DEFAULT_ICON_STROKE,
+    val iconCorner: IconCorner = IconCorner.NONE,
+    /** Namespace of the selected font plugin, or null for the system font. The whole app follows it. */
+    val appFont: String? = null,
+    val fontScale: Float = DEFAULT_FONT_SCALE,
+    val fontWeight: AppFontWeight = AppFontWeight.REGULAR,
     /** Swaps navbar icon variants with selection (see navIconActiveVariant/navIconInactiveVariant). */
     val dynamicNavIcons: Boolean = true,
     /** Navbar icon variant of the selected buttons (Settings > User interface > Icons). */
@@ -378,7 +401,15 @@ data class AppSettings(
             navBarPrimaryOrder = completeNavBarItemOrder(navBarPrimaryOrder, DefaultNavBarPrimaryOrder),
             navBarPrimaryEnabled = finalPrimaryEnabled,
             navBarSecondaryOrder = completeNavBarItemOrder(navBarSecondaryOrder, DefaultNavBarSecondaryOrder),
-            navBarSecondaryEnabled = secondaryEnabled
+            navBarSecondaryEnabled = secondaryEnabled,
+            iconSize = iconSize.coerceIn(MIN_ICON_SIZE, MAX_ICON_SIZE),
+            iconStroke = iconStroke.takeIf { it.isFinite() }
+                ?.coerceIn(MIN_ICON_STROKE, MAX_ICON_STROKE)
+                ?: DEFAULT_ICON_STROKE,
+            appFont = appFont?.trim()?.takeIf { it.isNotEmpty() },
+            fontScale = fontScale.takeIf { it.isFinite() }
+                ?.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
+                ?: DEFAULT_FONT_SCALE
         )
     }
 
@@ -396,6 +427,16 @@ data class AppSettings(
         const val MIN_BACKGROUND_BLUR = 0
         const val MAX_BACKGROUND_BLUR = 100
         const val DEFAULT_BACKGROUND_BLUR = 50
+
+        const val MIN_ICON_SIZE = 16
+        const val MAX_ICON_SIZE = 40
+        const val DEFAULT_ICON_SIZE = 24
+        const val MIN_ICON_STROKE = 0.5f
+        const val MAX_ICON_STROKE = 4f
+        const val DEFAULT_ICON_STROKE = 1.5f
+        const val MIN_FONT_SCALE = 0.85f
+        const val MAX_FONT_SCALE = 1.15f
+        const val DEFAULT_FONT_SCALE = 1f
 
         const val BACKGROUND_BLUR_MAX_DP = 100f
 

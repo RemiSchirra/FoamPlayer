@@ -71,6 +71,7 @@ import com.foamplayer.app.ui.screens.queue.QueueScreen
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.LyricsFontProvider
 import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import com.foamplayer.app.ui.utils.pressShrink
@@ -284,10 +285,12 @@ internal fun SharedTransitionScope.SubViewContent(
                 label = "SubViewContent"
             ) { mode ->
                 when (mode) {
-                    SubViewMode.LYRICS -> LyricsScreen(
-                        backgroundColor = Color.Transparent,
-                        dragModifier = modifier
-                    )
+                    SubViewMode.LYRICS -> LyricsFontProvider {
+                        LyricsScreen(
+                            backgroundColor = Color.Transparent,
+                            dragModifier = modifier
+                        )
+                    }
                     SubViewMode.QUEUE -> QueueScreen(viewModel = viewModel, backgroundColor = Color.Transparent)
                 }
             }

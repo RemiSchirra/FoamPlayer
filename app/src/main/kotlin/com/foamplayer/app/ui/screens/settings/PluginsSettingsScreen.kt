@@ -1,0 +1,385 @@
+package com.foamplayer.app.ui.screens.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.foamplayer.app.R
+import com.foamplayer.app.ui.components.FoamCard
+import com.foamplayer.app.ui.modals.FoamBottomModal
+import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
+import com.foamplayer.app.ui.theme.FoamDimens
+import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.plugins.InstalledPlugin
+import com.foamplayer.plugins.PluginKind
+import com.foamplayer.plugins.PluginPreview
+import kotlinx.coroutines.launch
+
+/**
+ * Settings > Plugins: every installed plugin grouped by kind, with its
+ * version, whether it is in use and an update pill. "+ Add a plugin" opens
+ * the link / GitHub / zip flow; a package is only shown in a preview sheet
+ * until the user confirms.
+ */
+@Composable
+fun PluginsSettingsScreen(
+    onBack: () -> Unit,
+    onOpenPlugin: (String) -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel()
+) {
+    val settings by viewModel.settings.collectAsState()
+    val plugins by viewModel.plugins.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    var showAdd by remember { mutableStateOf(false) }
+    var sourceText by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf<PluginPreview?>(null) }
+
+    val zipLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        // The add modal closes as soon as the file is picked and the preview
+        // sheet becomes the confirmation step. A failed validation reopens the
+        // add modal with the error so it stays actionable.
+        showAdd = false
+        loading = true
+        error = null
+        scope.launch {
+            val result = viewModel.preparePluginZip(uri)
+            loading = false
+            result.onSuccess { preview = it }.onFailure {
+                error = it.message
+                showAdd = true
+            }
+        }
+    }
+
+    fun prepareLink(github: Boolean) {
+        val text = sourceText.trim()
+        if (text.isEmpty()) {
+            error = "Enter a link or an owner/repo"
+            return
+        }
+        loading = true
+        error = null
+        scope.launch {
+            val result = if (github) viewModel.preparePluginGitHub(text)
+            else viewModel.preparePluginLink(text)
+            loading = false
+            result.onSuccess { preview = it }.onFailure { error = it.message }
+        }
+    }
+
+    SettingsPage(title = stringResource(R.string.plugins), onBack = onBack) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = FoamDimens.paddingMedium),
+            contentPadding = PaddingValues(
+                top = SettingsHeaderZoneHeight,
+                bottom = LocalBottomBarClearance.current
+            )
+        ) {
+            item {
+                SettingsActionButton(
+                    label = stringResource(R.string.add_plugin),
+                    onClick = {
+                        showAdd = true
+                        error = null
+                    }
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+            }
+
+            PluginKind.entries
+                .filter { it.shipped }
+                .forEach { kind ->
+                    val ofKind = plugins.filter { it.kind == kind }
+                    if (ofKind.isEmpty()) return@forEach
+                    item(key = "header-${kind.name}") {
+                        BasicText(
+                            text = kindSectionTitle(kind),
+                            style = FoamTheme.typography.titleMedium
+                        )
+                        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                    }
+                    item(key = "list-${kind.name}") {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
+                        ) {
+                            ofKind.forEach { plugin ->
+                                PluginCard(
+                                    plugin = plugin,
+                                    inUse = pluginInUse(plugin, kind, settings.iconPackId, settings.appFont),
+                                    onClick = { onOpenPlugin(plugin.namespace) }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                    }
+                }
+        }
+    }
+
+    FoamBottomModal(visible = showAdd, onDismissRequest = { if (!loading) showAdd = false }) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BasicText(
+                text = stringResource(R.string.add_plugin),
+                style = FoamTheme.typography.titleMedium
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+            BasicText(
+                text = stringResource(R.string.add_plugin_desc),
+                style = FoamTheme.typography.body
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            PluginTextField(
+                value = sourceText,
+                onValueChange = { sourceText = it },
+                placeholder = "https://github.com/owner/repo"
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            SettingsActionButton(
+                label = stringResource(R.string.add_from_github),
+                enabled = !loading,
+                onClick = { prepareLink(github = true) }
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+            SettingsActionButton(
+                label = stringResource(R.string.add_from_link),
+                enabled = !loading,
+                onClick = { prepareLink(github = false) }
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+            SettingsActionButton(
+                label = stringResource(R.string.choose_zip),
+                enabled = !loading,
+                onClick = { zipLauncher.launch(arrayOf("application/zip", "application/octet-stream")) }
+            )
+            if (loading) {
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                BasicText(
+                    text = stringResource(R.string.plugin_preparing),
+                    style = FoamTheme.typography.caption
+                )
+            }
+            error?.let {
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                BasicText(
+                    text = it,
+                    style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.noLyrics)
+                )
+            }
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+        }
+    }
+
+    preview?.let { staged ->
+        PluginPreviewSheet(
+            preview = staged,
+            onDismiss = { preview = null },
+            onInstall = {
+                scope.launch {
+                    val result = viewModel.installPlugin(staged)
+                    result.onSuccess { preview = null }
+                        .onFailure { error = it.message }
+                }
+            }
+        )
+    }
+}
+
+internal fun pluginInUse(
+    plugin: InstalledPlugin,
+    kind: PluginKind,
+    iconPackId: String,
+    appFont: String?
+): Boolean = when (kind) {
+    PluginKind.ICONS -> iconPackId == plugin.namespace
+    PluginKind.FONT -> appFont == plugin.namespace
+    else -> false
+}
+
+@Composable
+internal fun kindSectionTitle(kind: PluginKind): String = when (kind) {
+    PluginKind.ICONS -> stringResource(R.string.plugin_kind_icons)
+    PluginKind.FONT -> stringResource(R.string.plugin_kind_fonts)
+    else -> kind.label
+}
+
+/**
+ * One plugin's card. The whole card opens the plugin page, with the ripple
+ * bounded to the card via FoamCard's onClick; the switch toggles availability
+ * independently.
+ */
+@Composable
+private fun PluginCard(
+    plugin: InstalledPlugin,
+    inUse: Boolean,
+    onClick: () -> Unit
+) {
+    val author = plugin.manifest.author.ifEmpty { stringResource(R.string.plugin_unknown_author) }
+    val inUseLabel = stringResource(R.string.plugin_in_use)
+    FoamCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(FoamDimens.paddingMedium),
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(
+                        text = plugin.manifest.name,
+                        style = FoamTheme.typography.body.copy(
+                            color = FoamTheme.colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
+                    BasicText(text = plugin.manifest.version, style = FoamTheme.typography.caption)
+                    if (plugin.update != null) {
+                        Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
+                                .background(FoamTheme.accentColor)
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) {
+                            BasicText(
+                                text = stringResource(R.string.plugin_update),
+                                style = FoamTheme.typography.caption.copy(
+                                    color = FoamTheme.colors.background,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                BasicText(
+                    text = if (inUse) "$author · $inUseLabel" else author,
+                    style = FoamTheme.typography.caption
+                )
+            }
+            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
+            Icon(
+                imageVector = FoamTheme.icons.current.chevronRight,
+                contentDescription = null,
+                tint = FoamTheme.colors.textSecondary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+internal fun PluginPreviewSheet(
+    preview: PluginPreview,
+    onDismiss: () -> Unit,
+    onInstall: () -> Unit
+) {
+    val author = preview.manifest.author.ifEmpty { stringResource(R.string.plugin_unknown_author) }
+    FoamBottomModal(visible = true, onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BasicText(
+                text = preview.manifest.name,
+                style = FoamTheme.typography.titleLarge
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            BasicText(
+                text = "${preview.kind.label} · ${preview.manifest.version} · $author",
+                style = FoamTheme.typography.caption
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            BasicText(text = preview.manifest.description, style = FoamTheme.typography.body)
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            BasicText(
+                text = stringResource(R.string.plugin_files, preview.fileCount),
+                style = FoamTheme.typography.caption
+            )
+            preview.warnings.forEach { warning ->
+                Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
+                BasicText(
+                    text = warning,
+                    style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.bitPerfectInactive)
+                )
+            }
+            Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+            SettingsActionButton(
+                label = if (preview.isUpdate) stringResource(R.string.plugin_update_install)
+                else stringResource(R.string.plugin_install),
+                onClick = onInstall
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+            SettingsActionButton(
+                label = stringResource(R.string.cancel),
+                onClick = onDismiss,
+                accent = false
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+        }
+    }
+}
+
+@Composable
+internal fun PluginTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FoamDimens.searchBarRounding))
+            .background(FoamTheme.tintedSurfaceVariant)
+            .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingMedium)
+    ) {
+        if (value.isEmpty()) {
+            BasicText(text = placeholder, style = FoamTheme.typography.body)
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            textStyle = FoamTheme.typography.body.copy(color = FoamTheme.colors.textPrimary),
+            cursorBrush = SolidColor(FoamTheme.accentColor),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}

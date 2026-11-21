@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,7 @@ fun <T : Enum<T>> FoamEnumItem(
     onOptionSelected: (T) -> Unit,
     getLabel: @Composable (T) -> String,
     getIcon: ((T) -> ImageVector)? = null,
+    inactiveChipColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -74,8 +76,11 @@ fun <T : Enum<T>> FoamEnumItem(
                         .weight(1f, fill = false)
                         .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
                         .background(
-                            if (isSelected) FoamTheme.accentColor
-                            else FoamTheme.tintedSurface
+                            when {
+                                isSelected -> FoamTheme.accentColor
+                                inactiveChipColor != null -> inactiveChipColor
+                                else -> FoamTheme.tintedSurface
+                            }
                         )
                         .clickable(
                             interactionSource = interactionSource,

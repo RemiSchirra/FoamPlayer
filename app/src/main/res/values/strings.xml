@@ -802,4 +802,52 @@
     <!-- Misc UI -->
     <string name="playlist">Playlist</string>
     <string name="max_selection_limit_reached">Max selection limit reached</string>
+
+    <!-- Look plugins -->
+    <string name="plugins">Plugins</string>
+    <string name="add_plugin">+ Add a plugin</string>
+    <string name="add_plugin_desc">Install a look plugin from a link, a GitHub repository, or a local zip. Nothing changes until you select it.</string>
+    <string name="add_from_github">Add from GitHub</string>
+    <string name="add_from_link">Add from a link</string>
+    <string name="choose_zip">Choose a zip file</string>
+    <string name="plugin_preparing">Checking the package…</string>
+    <string name="plugin_update">Update</string>
+    <string name="plugin_update_available">Version %1$s is available</string>
+    <string name="plugin_update_install">Install update</string>
+    <string name="plugin_check_updates">Check for updates</string>
+    <string name="plugin_checking">Checking…</string>
+    <string name="plugin_up_to_date">This plugin is up to date</string>
+    <string name="plugin_built_in">Built in</string>
+    <string name="plugin_unknown_author">Unknown author</string>
+    <string name="plugin_in_use">In use</string>
+    <string name="plugin_files">%1$d files</string>
+    <string name="plugin_install">Install</string>
+    <string name="plugin_missing">This plugin is no longer installed.</string>
+    <string name="plugin_use_icons">Use this pack</string>
+    <string name="plugin_use_font">Use this font</string>
+    <string name="plugin_live_preview">Live preview</string>
+    <string name="plugin_coverage">Coverage</string>
+    <string name="plugin_coverage_value">%1$d of %2$d icon roles</string>
+    <string name="plugin_missing_roles">Fallback roles: %1$s</string>
+    <string name="plugin_parameters">Parameters</string>
+    <string name="plugin_info">Plugin info</string>
+    <string name="plugin_kind">Kind: %1$s</string>
+    <string name="plugin_version">Version: %1$s</string>
+    <string name="plugin_source">Source: %1$s</string>
+    <string name="plugin_installed_files">Assets: %1$d</string>
+    <string name="plugin_license">License: %1$s</string>
+    <string name="plugin_remove">Remove plugin</string>
+    <string name="plugin_remove_title">Remove %1$s?</string>
+    <string name="plugin_remove_desc">Its files and parameters are deleted. If it is in use, the app falls back to the default look.</string>
+    <string name="plugin_kind_icons">Icon packs</string>
+    <string name="plugin_kind_fonts">Fonts</string>
+
+    <!-- Icons / fonts -->
+    <string name="font">Font</string>
+    <string name="system_font">System</string>
+    <string name="system_font_desc">Use the device font</string>
+    <string name="font_behavior">Text</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_desc">Nudges every text style up or down.</string>
+    <string name="font_weight">Weight</string>
 </resources>

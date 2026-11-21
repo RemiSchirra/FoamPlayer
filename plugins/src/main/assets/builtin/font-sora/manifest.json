@@ -1,0 +1,14 @@
+{
+  "apiVersion": 1,
+  "id": "sora",
+  "name": "Sora",
+  "version": "1.0.0",
+  "author": "Google Fonts",
+  "description": "A geometric sans-serif designed for digital products. Shipped with FoamPlayer as the built-in font pack.",
+  "kind": "font",
+  "license": "SIL Open Font License 1.1",
+  "licenseUrl": "https://openfontlicense.org",
+  "assets": {
+    "regular": "Sora.ttf"
+  }
+}

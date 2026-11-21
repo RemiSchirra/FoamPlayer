@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import com.foamplayer.app.data.settings.FoamIconStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.ui.iconpacks.FoamIconPack
 import com.foamplayer.app.ui.iconpacks.FoamIconPackRegistry
 
@@ -88,39 +89,63 @@ data class FoamTypography(
 private fun foamTypography(
     titleColor: Color,
     bodyColor: Color,
-    monoColor: Color
+    monoColor: Color,
+    fontFamily: FontFamily = FontFamily.SansSerif,
+    scale: Float = 1f,
+    bodyWeight: FontWeight = FontWeight.Normal
 ) = FoamTypography(
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
+        fontSize = (24 * scale).sp,
         color = titleColor
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
+        fontSize = (18 * scale).sp,
         color = titleColor
     ),
     body = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
+        fontFamily = fontFamily,
+        fontWeight = bodyWeight,
+        fontSize = (15 * scale).sp,
         color = bodyColor
     ),
     caption = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
+        fontFamily = fontFamily,
+        fontWeight = bodyWeight,
+        fontSize = (12 * scale).sp,
         color = bodyColor
     ),
     monospace = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
+        fontSize = (13 * scale).sp,
         color = monoColor
     )
 )
+
+/** Re-renders a typography set with a plugin font, its scale and body weight. */
+fun FoamTypography.withFontFamily(
+    family: FontFamily?,
+    scale: Float = 1f,
+    weight: FontWeight = FontWeight.Normal
+): FoamTypography {
+    if (family == null && scale == 1f && weight == FontWeight.Normal) return this
+    fun TextStyle.adjusted(): TextStyle = copy(
+        fontFamily = family ?: fontFamily,
+        fontWeight = weight,
+        fontSize = (fontSize.value * scale).sp
+    )
+    return copy(
+        titleLarge = titleLarge.adjusted().copy(fontWeight = FontWeight.Bold),
+        titleMedium = titleMedium.adjusted().copy(fontWeight = FontWeight.SemiBold),
+        body = body.adjusted(),
+        caption = caption.adjusted(),
+        monospace = monospace.copy(fontSize = (monospace.fontSize.value * scale).sp)
+    )
+}
 
 val DefaultFoamTypography = foamTypography(
     titleColor = DarkFoamColors.textPrimary,
@@ -152,6 +177,35 @@ val DefaultFoamShapes = FoamShapes(
 val LocalFoamTypography = staticCompositionLocalOf { DefaultFoamTypography }
 val LocalFoamShapes = staticCompositionLocalOf { DefaultFoamShapes }
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
+
+/**
+ * The selected plugin font when it is scoped to the player or lyrics instead
+ * of the whole app. Those screens wrap their content with the matching
+ * provider to pick it up.
+ */
+val LocalPlayerFontFamily = staticCompositionLocalOf<FontFamily?> { null }
+val LocalLyricsFontFamily = staticCompositionLocalOf<FontFamily?> { null }
+
+/** Applies the player-scoped plugin font to [FoamTheme.typography]. */
+@Composable
+fun PlayerFontProvider(content: @Composable () -> Unit) {
+    ScopedTypographyProvider(LocalPlayerFontFamily.current, content)
+}
+
+/** Applies the lyrics-scoped plugin font to [FoamTheme.typography]. */
+@Composable
+fun LyricsFontProvider(content: @Composable () -> Unit) {
+    ScopedTypographyProvider(LocalLyricsFontFamily.current, content)
+}
+
+@Composable
+private fun ScopedTypographyProvider(family: FontFamily?, content: @Composable () -> Unit) {
+    val typography = LocalFoamTypography.current
+    val scoped = remember(typography, family) {
+        if (family == null) typography else typography.withFontFamily(family)
+    }
+    CompositionLocalProvider(LocalFoamTypography provides scoped, content = content)
+}
 
 // The palette is the untouched static base: the accent tint on container
 // backgrounds is applied at draw time (see the foam* container modifiers in
@@ -305,12 +359,11 @@ internal fun rememberFoamIcons(pack: FoamIconPack, style: FoamIconStyle): FoamIc
     return remember(pack, style, context) {
         val resolved = FoamIconStyle.entries.associateWith { s ->
             FoamIconRole.entries.fold(DefaultFoamIcons.setFor(s)) { set, role ->
-                pack.resFor(s, role)?.let { res ->
-                    set.with(
-                        role,
+                val vector = pack.vectorFor(s, role)
+                    ?: pack.resFor(s, role)?.let { res ->
                         ImageVector.vectorResource(context.theme, context.resources, res)
-                    )
-                } ?: set
+                    }
+                if (vector != null) set.with(role, vector) else set
             }
         }
         FoamIcons(
@@ -333,7 +386,8 @@ internal fun rememberPackRoleIcon(
     pack: FoamIconPack,
     style: FoamIconStyle,
     role: FoamIconRole
-): ImageVector = pack.resFor(style, role)?.let { ImageVector.vectorResource(it) }
+): ImageVector = pack.vectorFor(style, role)
+    ?: pack.resFor(style, role)?.let { ImageVector.vectorResource(it) }
     ?: DefaultFoamIcons.setFor(style)[role]
 
 /** Provides the app's theme: colors, typography, icon pack + style, shapes and accent. */
@@ -344,6 +398,14 @@ fun FoamTheme(
     iconStyle: FoamIconStyle? = null,
     /** Id of the bundled icon pack overlaying the default icons (Settings > User interface > Icons). */
     iconPackId: String = FoamIconPackRegistry.DEFAULT_ID,
+    /** Installed icon plugins; they take precedence over the bundled registry by id. */
+    extraIconPacks: List<FoamIconPack> = emptyList(),
+    /** The selected plugin font, or null for the system font. The whole app follows it. */
+    appFontFamily: FontFamily? = null,
+    /** Global text-size nudge from the selected font plugin (0.85..1.15). */
+    fontScale: Float = 1f,
+    /** Body text weight from the selected font plugin. */
+    appFontWeight: AppFontWeight = AppFontWeight.REGULAR,
     miniPlayerRounding: Float = 0.4f,
     fullPlayerRounding: Float = 0.4f,
     accentColor: Color? = null,
@@ -359,7 +421,8 @@ fun FoamTheme(
 ) {
     // Remembered per input so the static locals' consumers skip when only the
     // accent (per-frame) changes.
-    val pack = FoamIconPackRegistry.byId(iconPackId)
+    val pack = extraIconPacks.firstOrNull { it.id == iconPackId }
+        ?: FoamIconPackRegistry.byId(iconPackId)
     // The style is a per-pack preference: packs not drawing it render their
     // first variant instead (see FoamIconPack.effectiveVariant).
     val icons = rememberFoamIcons(pack, pack.effectiveVariant(iconStyle ?: FoamIconStyle.FLAT))
@@ -370,7 +433,14 @@ fun FoamTheme(
         )
     }
     val baseColors = remember(darkTheme) { if (darkTheme) DarkFoamColors else LightFoamColors }
-    val typography = remember(darkTheme) { if (darkTheme) DefaultFoamTypography else LightFoamTypography }
+    val typography = remember(darkTheme, appFontFamily, fontScale, appFontWeight) {
+        val base = if (darkTheme) DefaultFoamTypography else LightFoamTypography
+        base.withFontFamily(
+            family = appFontFamily,
+            scale = fontScale,
+            weight = FontWeight(appFontWeight.weight)
+        )
+    }
 
     val targetAccentColor = remember(accentColor, darkTheme) {
         (accentColor ?: DefaultPrimaryAccent).adaptAccentForTheme(darkTheme)
@@ -401,6 +471,8 @@ fun FoamTheme(
         LocalIsDarkTheme provides darkTheme,
         LocalFoamIcons provides icons,
         LocalFoamShapes provides shapes,
+        LocalPlayerFontFamily provides appFontFamily,
+        LocalLyricsFontFamily provides appFontFamily,
         LocalMiniPlayerRoundingPreview provides roundingPreview,
         LocalAccentTintState provides accentTint,
         content = content

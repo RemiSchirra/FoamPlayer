@@ -64,13 +64,18 @@ internal fun SettingsExpandVisibility(
     )
 }
 
-/** Filled accent button used for account and permission actions in settings. */
+/**
+ * Filled button used for actions in settings. With [accent] (default) the
+ * button is filled with the theme accent; without it the button stays on a
+ * neutral surface — for secondary actions such as cancel.
+ */
 @Composable
 internal fun SettingsActionButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    accent: Boolean = true
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
@@ -78,7 +83,11 @@ internal fun SettingsActionButton(
             .fillMaxWidth()
             .clip(RoundedCornerShape(FoamDimens.buttonRounding))
             .background(
-                if (enabled) FoamTheme.accentColor else FoamTheme.tintedSurfaceVariant
+                when {
+                    enabled && accent -> FoamTheme.accentColor
+                    enabled -> FoamTheme.tintedSurface
+                    else -> FoamTheme.tintedSurfaceVariant
+                }
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -92,7 +101,7 @@ internal fun SettingsActionButton(
         BasicText(
             text = label,
             style = FoamTheme.typography.titleMedium.copy(
-                color = if (enabled) FoamTheme.colors.background else FoamTheme.colors.textPrimary,
+                color = if (enabled && accent) FoamTheme.colors.background else FoamTheme.colors.textPrimary,
                 fontWeight = FontWeight.Bold
             )
         )

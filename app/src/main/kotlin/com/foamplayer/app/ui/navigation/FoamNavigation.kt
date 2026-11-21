@@ -72,6 +72,7 @@ import com.foamplayer.app.ui.screens.player.progress
 import com.foamplayer.app.ui.screens.playlists.PlaylistsViewModel
 import com.foamplayer.app.update.UpdateManager
 import com.foamplayer.app.ui.theme.FoamMotion
+import com.foamplayer.app.ui.theme.PlayerFontProvider
 import com.foamplayer.app.ui.theme.foamBackdropScale
 import com.foamplayer.app.ui.theme.foamPlayerOpenScale
 import com.foamplayer.app.ui.utils.AlbumArtPaletteCache
@@ -706,6 +707,7 @@ fun FoamNavHost(
                             modifier = Modifier.fillMaxSize().padding(bottom = playerBottomPadding)
                         ) {
                             BackHandler { playerTransition.animate(open = false) }
+                            PlayerFontProvider {
                             FullPlayerScreen(
                                 viewModel = playerViewModel,
                                 onDismiss = { velocity ->
@@ -748,6 +750,7 @@ fun FoamNavHost(
                                 },
                                 onOpenRadio = { track -> trackRadioViewModel.openRadioFor(track) }
                             )
+                            }
                         }
                     }
                 }

@@ -47,6 +47,10 @@ import com.foamplayer.app.ui.components.LocalDefaultCollectionHeroLayout
 import com.foamplayer.app.ui.navigation.FoamNavHost
 import com.foamplayer.app.ui.screens.player.PlayerViewModel
 import com.foamplayer.app.ui.screens.settings.SettingsViewModel
+import com.foamplayer.app.ui.iconpacks.rememberInstalledIconPacks
+import com.foamplayer.app.data.settings.AppFontWeight
+import com.foamplayer.app.ui.theme.rememberPluginFontFamily
+import com.foamplayer.plugins.InstalledPlugin
 import com.foamplayer.app.ui.theme.DarkFoamColors
 import com.foamplayer.app.ui.theme.FoamBackdropHost
 import com.foamplayer.app.ui.theme.FoamMotion
@@ -601,6 +605,7 @@ private fun FoamApp(
 ) {
     val settings by settingsViewModel.settings.collectAsState()
     val onboardingCompleted by settingsViewModel.onboardingCompleted.collectAsState()
+    val plugins by settingsViewModel.plugins.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val settingsLoaded = onboardingCompleted != null
     val themeMode = if (settingsLoaded) settings.themeMode else seededThemeMode
@@ -618,6 +623,10 @@ private fun FoamApp(
             darkTheme = darkTheme,
             iconStyleForPack = settings::iconStyleFor,
             iconPackId = settings.iconPackId,
+            plugins = plugins,
+            appFontNamespace = settings.appFont,
+            fontScale = settings.fontScale,
+            appFontWeight = settings.fontWeight,
             miniPlayerRounding = settings.miniPlayerRounding / 100f,
             fullPlayerRounding = settings.fullPlayerRounding / 100f,
             accentTintEnabled = settings.accentTintEnabled,
@@ -655,6 +664,10 @@ private fun AccentThemedApp(
     darkTheme: Boolean,
     iconStyleForPack: (String) -> FoamIconStyle,
     iconPackId: String,
+    plugins: List<InstalledPlugin>,
+    appFontNamespace: String?,
+    fontScale: Float,
+    appFontWeight: AppFontWeight,
     miniPlayerRounding: Float,
     fullPlayerRounding: Float,
     accentTintEnabled: Boolean,
@@ -686,6 +699,12 @@ private fun AccentThemedApp(
         darkTheme = darkTheme,
         iconStyle = iconStyleForPack(iconPackId),
         iconPackId = iconPackId,
+        extraIconPacks = rememberInstalledIconPacks(plugins),
+        appFontFamily = rememberPluginFontFamily(
+            plugins.firstOrNull { it.namespace == appFontNamespace && it.enabled }
+        ),
+        fontScale = fontScale,
+        appFontWeight = appFontWeight,
         miniPlayerRounding = miniPlayerRounding,
         fullPlayerRounding = fullPlayerRounding,
         accentColor = accentColor,

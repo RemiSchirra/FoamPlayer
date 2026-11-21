@@ -56,6 +56,7 @@ fun SettingsScreen(
     onNavigateToLibrary: () -> Unit,
     onNavigateToLyrics: () -> Unit,
     onNavigateToMisc: () -> Unit,
+    onNavigateToPlugins: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onNavigateToTest: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel()
@@ -117,6 +118,15 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_misc),
                     icon = FoamTheme.icons.current.misc,
                     onClick = onNavigateToMisc
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            }
+
+            item {
+                SettingsCategoryItem(
+                    title = stringResource(R.string.plugins),
+                    icon = FoamTheme.icons.current.misc,
+                    onClick = onNavigateToPlugins
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             }

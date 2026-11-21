@@ -800,4 +800,52 @@
     <!-- Divers -->
     <string name="playlist">Playlist</string>
     <string name="max_selection_limit_reached">Limite de sélection atteinte</string>
+
+    <!-- Plugins d'apparence -->
+    <string name="plugins">Plugins</string>
+    <string name="add_plugin">+ Ajouter un plugin</string>
+    <string name="add_plugin_desc">Installez un plugin d\'apparence depuis un lien, un dépôt GitHub ou un fichier zip local. Rien ne change tant que vous ne le sélectionnez pas.</string>
+    <string name="add_from_github">Ajouter depuis GitHub</string>
+    <string name="add_from_link">Ajouter depuis un lien</string>
+    <string name="choose_zip">Choisir un fichier zip</string>
+    <string name="plugin_preparing">Vérification du paquet…</string>
+    <string name="plugin_update">Mise à jour</string>
+    <string name="plugin_update_available">La version %1$s est disponible</string>
+    <string name="plugin_update_install">Installer la mise à jour</string>
+    <string name="plugin_check_updates">Rechercher des mises à jour</string>
+    <string name="plugin_checking">Recherche…</string>
+    <string name="plugin_up_to_date">Ce plugin est à jour</string>
+    <string name="plugin_built_in">Intégré</string>
+    <string name="plugin_unknown_author">Auteur inconnu</string>
+    <string name="plugin_in_use">Utilisé</string>
+    <string name="plugin_files">%1$d fichiers</string>
+    <string name="plugin_install">Installer</string>
+    <string name="plugin_missing">Ce plugin n\'est plus installé.</string>
+    <string name="plugin_use_icons">Utiliser ce pack</string>
+    <string name="plugin_use_font">Utiliser cette police</string>
+    <string name="plugin_live_preview">Aperçu en direct</string>
+    <string name="plugin_coverage">Couverture</string>
+    <string name="plugin_coverage_value">%1$d rôles d\'icônes sur %2$d</string>
+    <string name="plugin_missing_roles">Rôles de repli : %1$s</string>
+    <string name="plugin_parameters">Paramètres</string>
+    <string name="plugin_info">Infos du plugin</string>
+    <string name="plugin_kind">Type : %1$s</string>
+    <string name="plugin_version">Version : %1$s</string>
+    <string name="plugin_source">Source : %1$s</string>
+    <string name="plugin_installed_files">Assets : %1$d</string>
+    <string name="plugin_license">Licence : %1$s</string>
+    <string name="plugin_remove">Supprimer le plugin</string>
+    <string name="plugin_remove_title">Supprimer %1$s ?</string>
+    <string name="plugin_remove_desc">Ses fichiers et ses paramètres sont supprimés. S\'il est utilisé, l\'application revient à l\'apparence par défaut.</string>
+    <string name="plugin_kind_icons">Packs d\'icônes</string>
+    <string name="plugin_kind_fonts">Polices</string>
+
+    <!-- Icônes / polices -->
+    <string name="font">Police</string>
+    <string name="system_font">Système</string>
+    <string name="system_font_desc">Utiliser la police de l\'appareil</string>
+    <string name="font_behavior">Texte</string>
+    <string name="text_size">Taille du texte</string>
+    <string name="text_size_desc">Ajuste tous les styles de texte à la hausse ou à la baisse.</string>
+    <string name="font_weight">Épaisseur</string>
 </resources>

@@ -188,6 +188,7 @@ dependencies {
     testImplementation(libs.mockito.kotlin)
 
     implementation(project(":spotify"))
+    implementation(project(":plugins"))
     implementation(project(":discord"))
     implementation(project(":lastfm"))
     implementation(project(":canvas:apple"))

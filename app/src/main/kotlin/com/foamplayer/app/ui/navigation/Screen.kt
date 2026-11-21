@@ -23,6 +23,11 @@ sealed class Screen(val route: String, val title: String) {
     object SettingsUI : Screen("settings/ui", "UI Settings")
     object SettingsColors : Screen("settings/ui/colors", "Color Settings")
     object SettingsIcons : Screen("settings/ui/icons", "Icon Settings")
+    object SettingsFont : Screen("settings/ui/font", "Font")
+    object SettingsPlugins : Screen("settings/plugins", "Plugins")
+    object SettingsPluginDetail : Screen("settings/plugins/detail?namespace={namespace}", "Plugin") {
+        fun createRoute(namespace: String): String = "settings/plugins/detail?namespace=$namespace"
+    }
     object SettingsPlayer : Screen("settings/ui/player", "Player Settings")
     object SettingsNavBar : Screen("settings/ui/navbar", "Navigation Bar Settings")
     object SettingsBackground : Screen("settings/ui/background", "Background Settings")

@@ -40,10 +40,12 @@ import com.foamplayer.app.constants.deserializeLyricsSourceOrder
 import com.foamplayer.app.constants.deserializeNavBarItemOrder
 import com.foamplayer.app.data.distant.DistantServersCodec
 import com.foamplayer.app.data.settings.AppSettings
+import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.distant.DistantServer
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
+import com.foamplayer.app.data.settings.IconCorner
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.data.settings.NotificationExtraButton
 import com.foamplayer.app.data.settings.PlayerMode
@@ -51,6 +53,7 @@ import com.foamplayer.app.data.settings.PlayerPagerEffect
 import com.foamplayer.app.data.settings.SearchHistoryEntry
 import com.foamplayer.app.data.settings.SeekBarStyle
 import com.foamplayer.app.data.settings.ThemeMode
+import com.foamplayer.plugins.PluginSecondaryValues
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -115,6 +118,57 @@ class SettingsRepository @Inject constructor(
     }
     /** Persists the bundled icon pack whose drawables overlay the default icons. */
     suspend fun setIconPack(id: String) = update { it.copy(iconPackId = id) }
+    /** Secondary icon values, normally written by a selected icon plugin. */
+    suspend fun setIconTint(enabled: Boolean) = update { it.copy(iconTint = enabled) }
+    suspend fun setIconSize(size: Int) = update { it.copy(iconSize = size) }
+    suspend fun setIconStroke(stroke: Float) = update { it.copy(iconStroke = stroke) }
+    suspend fun setIconCorner(corner: IconCorner) = update { it.copy(iconCorner = corner) }
+    /** Selects a font plugin by namespace, or null for the system font. */
+    suspend fun setAppFont(namespace: String?) = update { it.copy(appFont = namespace) }
+    /** Secondary font values, normally written by a selected font plugin. */
+    suspend fun setFontScale(scale: Float) = update { it.copy(fontScale = scale) }
+    suspend fun setFontWeight(weight: AppFontWeight) = update { it.copy(fontWeight = weight) }
+
+    /**
+     * Selects an icon plugin and applies its declared secondary values. The
+     * normal settings stay the source of truth, so later manual edits win
+     * until another plugin is selected.
+     */
+    suspend fun selectIconPlugin(namespace: String, values: PluginSecondaryValues) = update { settings ->
+        val style = values.iconVariant?.let { raw ->
+            FoamIconStyle.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+        }
+        settings.copy(
+            iconPackId = namespace,
+            iconStyles = if (style != null) settings.iconStyles + (namespace to style) else settings.iconStyles,
+            iconTint = values.iconTint ?: settings.iconTint,
+            iconSize = values.iconSize ?: settings.iconSize,
+            iconStroke = values.iconStroke ?: settings.iconStroke,
+            iconCorner = values.iconCorner?.let { raw ->
+                IconCorner.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+            } ?: settings.iconCorner
+        )
+    }
+
+    /** Selects a font plugin (null = system) and applies its secondary values. */
+    suspend fun selectFontPlugin(namespace: String?, values: PluginSecondaryValues) = update { settings ->
+        settings.copy(
+            appFont = namespace,
+            fontScale = values.fontScale ?: settings.fontScale,
+            fontWeight = values.fontWeight?.let { raw ->
+                AppFontWeight.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+            } ?: settings.fontWeight
+        )
+    }
+
+    /** Falls back to the system font and its default secondary values. */
+    suspend fun selectSystemFont() = update {
+        it.copy(
+            appFont = null,
+            fontScale = AppSettings.DEFAULT_FONT_SCALE,
+            fontWeight = AppFontWeight.REGULAR
+        )
+    }
     /** Persists whether navbar icon variants swap with the selection. */
     suspend fun setDynamicNavIcons(enabled: Boolean) = update { it.copy(dynamicNavIcons = enabled) }
     /** Persists the navbar icon variant of the selected buttons. */
@@ -417,6 +471,17 @@ class SettingsRepository @Inject constructor(
         distantServers = DistantServersCodec.decode(this[Keys.DISTANT_SERVERS]),
         iconStyles = decodeIconStyles(this[Keys.ICON_STYLES]),
         iconPackId = this[Keys.ICON_PACK] ?: AppSettings().iconPackId,
+        iconTint = this[Keys.ICON_TINT] ?: AppSettings().iconTint,
+        iconSize = this[Keys.ICON_SIZE] ?: AppSettings().iconSize,
+        iconStroke = this[Keys.ICON_STROKE] ?: AppSettings().iconStroke,
+        iconCorner = this[Keys.ICON_CORNER]
+            ?.let { runCatching { IconCorner.valueOf(it) }.getOrNull() }
+            ?: AppSettings().iconCorner,
+        appFont = this[Keys.APP_FONT]?.takeIf { it.isNotBlank() },
+        fontScale = this[Keys.FONT_SCALE] ?: AppSettings().fontScale,
+        fontWeight = this[Keys.FONT_WEIGHT]
+            ?.let { runCatching { AppFontWeight.valueOf(it) }.getOrNull() }
+            ?: AppSettings().fontWeight,
         dynamicNavIcons = this[Keys.DYNAMIC_NAV_ICONS] ?: AppSettings().dynamicNavIcons,
         navIconActiveVariant = this[Keys.NAV_ICON_ACTIVE_VARIANT]
             ?.let { runCatching { FoamIconStyle.valueOf(it) }.getOrNull() }
@@ -558,6 +623,13 @@ class SettingsRepository @Inject constructor(
         this[Keys.DISTANT_SERVERS] = DistantServersCodec.encode(settings.distantServers)
         this[Keys.ICON_STYLES] = encodeIconStyles(settings.iconStyles)
         this[Keys.ICON_PACK] = settings.iconPackId
+        this[Keys.ICON_TINT] = settings.iconTint
+        this[Keys.ICON_SIZE] = settings.iconSize
+        this[Keys.ICON_STROKE] = settings.iconStroke
+        this[Keys.ICON_CORNER] = settings.iconCorner.name
+        this[Keys.APP_FONT] = settings.appFont.orEmpty()
+        this[Keys.FONT_SCALE] = settings.fontScale
+        this[Keys.FONT_WEIGHT] = settings.fontWeight.name
         this[Keys.DYNAMIC_NAV_ICONS] = settings.dynamicNavIcons
         this[Keys.NAV_ICON_ACTIVE_VARIANT] = settings.navIconActiveVariant.name
         this[Keys.NAV_ICON_INACTIVE_VARIANT] = settings.navIconInactiveVariant.name
@@ -651,6 +723,13 @@ class SettingsRepository @Inject constructor(
         val DISTANT_SERVERS = stringPreferencesKey("distant_servers")
         val ICON_STYLES = stringPreferencesKey("icon_styles")
         val ICON_PACK = stringPreferencesKey("icon_pack")
+        val ICON_TINT = booleanPreferencesKey("icon_tint")
+        val ICON_SIZE = intPreferencesKey("icon_size")
+        val ICON_STROKE = floatPreferencesKey("icon_stroke")
+        val ICON_CORNER = stringPreferencesKey("icon_corner")
+        val APP_FONT = stringPreferencesKey("app_font")
+        val FONT_SCALE = floatPreferencesKey("font_scale")
+        val FONT_WEIGHT = stringPreferencesKey("font_weight")
         val DYNAMIC_NAV_ICONS = booleanPreferencesKey("dynamic_nav_icons")
         val NAV_ICON_ACTIVE_VARIANT = stringPreferencesKey("nav_icon_active_variant")
         val NAV_ICON_INACTIVE_VARIANT = stringPreferencesKey("nav_icon_inactive_variant")

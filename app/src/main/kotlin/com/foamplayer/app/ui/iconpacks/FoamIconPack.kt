@@ -4,6 +4,7 @@ import com.foamplayer.app.R
 import com.foamplayer.app.data.settings.DEFAULT_ICON_PACK_ID
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.ui.theme.FoamIconRole
+import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * A bundled icon pack: a set of drawable resources overlaying individual
@@ -22,7 +23,13 @@ interface FoamIconPack {
     val previewRes: Int?
 
     /** Drawable res for a role, or null to fall back to the default icon for that role. */
-    fun resFor(style: FoamIconStyle, role: FoamIconRole): Int?
+    fun resFor(style: FoamIconStyle, role: FoamIconRole): Int? = null
+
+    /**
+     * Parsed vector for a role, used by installed plugins whose assets are
+     * files rather than drawable resources. Takes precedence over [resFor].
+     */
+    fun vectorFor(style: FoamIconStyle, role: FoamIconRole): ImageVector? = null
 
     /** The icon styles (variants) this pack draws; shown as pills in the picker. */
     val variants: List<FoamIconStyle>

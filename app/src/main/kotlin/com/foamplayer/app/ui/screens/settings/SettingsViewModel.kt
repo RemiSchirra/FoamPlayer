@@ -2,6 +2,14 @@ package com.foamplayer.app.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
+import android.net.Uri
+import com.foamplayer.plugins.InstalledPlugin
+import com.foamplayer.plugins.PluginManager
+import com.foamplayer.plugins.PluginPreview
+import com.foamplayer.plugins.PluginSecondaryValues
+import com.foamplayer.plugins.PluginUpdate
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.foamplayer.app.constants.CollectionHeroLayout
 import com.foamplayer.app.constants.NavBarItem
 import com.foamplayer.app.constants.NavigationBarMode
@@ -20,9 +28,11 @@ import com.foamplayer.app.data.scanner.ArtistImageScanState
 import com.foamplayer.app.data.scanner.ArtistImageScanner
 import com.foamplayer.app.data.scanner.ScanStatus
 import com.foamplayer.app.data.settings.AppSettings
+import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
+import com.foamplayer.app.data.settings.IconCorner
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
@@ -54,7 +64,9 @@ class SettingsViewModel @Inject constructor(
     private val distantRepository: DistantRepository,
     private val artistImageScanner: ArtistImageScanner,
     private val settingsBackupManager: SettingsBackupManager,
-    private val playlistRepairer: PlaylistRepairer
+    private val playlistRepairer: PlaylistRepairer,
+    private val pluginManager: PluginManager,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     /** One observable state for every settings screen and the application theme. */
@@ -75,6 +87,9 @@ class SettingsViewModel @Inject constructor(
 
     val scanStatus: StateFlow<ScanStatus> = trackRepository.scanStatus
 
+    /** Built-in and installed look plugins, refreshed by the manager. */
+    val plugins: StateFlow<List<InstalledPlugin>> = pluginManager.plugins
+
     /** Live progress of the artist image scan (found / total artists). */
     val artistImageScan: StateFlow<ArtistImageScanState> = artistImageScanner.state
 
@@ -87,6 +102,74 @@ class SettingsViewModel @Inject constructor(
         launch { settingsRepository.setIconStyleFor(packId, style) }
     /** Persists the bundled icon pack whose drawables overlay the default icons. */
     fun setIconPack(id: String) = launch { settingsRepository.setIconPack(id) }
+    fun setIconTint(enabled: Boolean) = launch { settingsRepository.setIconTint(enabled) }
+    fun setIconSize(size: Int) = launch { settingsRepository.setIconSize(size) }
+    fun setIconStroke(stroke: Float) = launch { settingsRepository.setIconStroke(stroke) }
+    fun setIconCorner(corner: IconCorner) = launch { settingsRepository.setIconCorner(corner) }
+    fun setFontScale(scale: Float) = launch { settingsRepository.setFontScale(scale) }
+    fun setFontWeight(weight: AppFontWeight) = launch { settingsRepository.setFontWeight(weight) }
+
+    // look plugins
+
+    /** Validates a direct zip link and returns it for the preview sheet. */
+    suspend fun preparePluginLink(url: String): Result<PluginPreview> =
+        runCatching { pluginManager.prepareFromLink(url) }
+
+    /** Resolves a GitHub repository's newest release for the preview sheet. */
+    suspend fun preparePluginGitHub(repo: String): Result<PluginPreview> =
+        runCatching { pluginManager.prepareFromGitHub(repo) }
+
+    /** Copies a user-picked zip into the cache, then validates it. */
+    suspend fun preparePluginZip(uri: Uri): Result<PluginPreview> = runCatching {
+        val file = java.io.File(appContext.cacheDir, "plugin-upload-${System.nanoTime()}.zip")
+        try {
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+                file.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("The selected file could not be read")
+            pluginManager.prepareFromZip(file)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** Installs a previewed package; it does not become active by itself. */
+    suspend fun installPlugin(preview: PluginPreview): Result<InstalledPlugin> =
+        runCatching { pluginManager.install(preview) }
+
+    suspend fun removePlugin(plugin: InstalledPlugin): Boolean = pluginManager.remove(plugin)
+
+    /** Turns a plugin available or unavailable; files and parameters are kept. */
+    suspend fun setPluginEnabled(plugin: InstalledPlugin, enabled: Boolean) {
+        pluginManager.setEnabled(plugin, enabled)
+    }
+
+    suspend fun checkPluginUpdate(plugin: InstalledPlugin, force: Boolean = false): PluginUpdate? =
+        runCatching { pluginManager.checkForUpdate(plugin, force) }.getOrNull()
+
+    suspend fun preparePluginUpdate(plugin: InstalledPlugin): Result<PluginPreview> =
+        runCatching { pluginManager.prepareUpdate(plugin) }
+
+    suspend fun setPluginParameter(plugin: InstalledPlugin, key: String, value: String) {
+        pluginManager.setParameter(plugin, key, value)
+    }
+
+    /** Writes the normal icon setting plus the plugin's secondary values. */
+    suspend fun useIconPlugin(plugin: InstalledPlugin) {
+        settingsRepository.selectIconPlugin(
+            plugin.namespace,
+            PluginSecondaryValues.fromParameters(plugin.effectiveParameters)
+        )
+    }
+
+    /** Writes the normal font setting plus the plugin's secondary values. */
+    suspend fun useFontPlugin(plugin: InstalledPlugin) {
+        settingsRepository.selectFontPlugin(
+            plugin.namespace,
+            PluginSecondaryValues.fromParameters(plugin.effectiveParameters)
+        )
+    }
+
+    fun useSystemFont() = launch { settingsRepository.selectSystemFont() }
     /** Persists whether navbar icon variants swap with the selection. */
     fun setDynamicNavIcons(enabled: Boolean) = launch { settingsRepository.setDynamicNavIcons(enabled) }
     /** Persists the navbar icon variant of the selected buttons. */

@@ -50,6 +50,7 @@ fun UISettingsScreen(
     onNavigateToNavBar: () -> Unit,
     onNavigateToBackground: () -> Unit,
     onNavigateToIcons: () -> Unit,
+    onNavigateToFont: () -> Unit,
     onNavigateToCollections: () -> Unit = {},
     onNavigateToHome: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
@@ -93,6 +94,11 @@ fun UISettingsScreen(
                             FoamNavigationButton(
                                 title = stringResource(R.string.icon_pack),
                                 onClick = onNavigateToIcons,
+                            )
+                            SettingsSectionDivider()
+                            FoamNavigationButton(
+                                title = stringResource(R.string.font),
+                                onClick = onNavigateToFont,
                             )
                         }
                     }
