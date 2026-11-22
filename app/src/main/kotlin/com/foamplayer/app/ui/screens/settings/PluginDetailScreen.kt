@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,6 +71,12 @@ import kotlinx.coroutines.launch
 private const val FallbackIconAlpha = 0.45f
 
 /**
+ * Outcome of a manual update check. A null [version] means the plugin is up
+ * to date; the strings resolve at display time via [stringResource].
+ */
+private data class UpdateCheckResult(val version: String?)
+
+/**
  * One plugin's page: identity, live preview, author parameters, license,
  * update check and removal. Selection always writes the normal setting
  * (`iconPack` / `appFont`) plus the plugin's secondary values.
@@ -86,11 +91,11 @@ fun PluginDetailScreen(
     val plugins by viewModel.plugins.collectAsState()
     val plugin = plugins.firstOrNull { it.namespace == namespace }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var showRemove by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var updatePreview by remember { mutableStateOf<PluginPreview?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    var checkResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
 
     SettingsPage(title = plugin?.manifest?.name ?: stringResource(R.string.plugins), onBack = onBack) {
         if (plugin == null) {
@@ -135,10 +140,14 @@ fun PluginDetailScreen(
         }
         val iconPack = if (plugin.kind == PluginKind.ICONS) rememberInstalledIconPack(plugin) else null
         val fontFamily = if (plugin.kind == PluginKind.FONT) rememberPluginFontFamily(plugin) else null
-        val fontWarnings = remember(plugin.namespace, plugin.fingerprint) {
-            if (plugin.kind == PluginKind.FONT) PluginFonts.resolve(context, plugin).warnings
+        // Resource lookups stay out of composition; the context here is only
+        // handed to PluginFonts.resolve, not used to query resources.
+        val fontContext = LocalContext.current
+        val fontWarnings = remember(fontContext, plugin.namespace, plugin.fingerprint) {
+            if (plugin.kind == PluginKind.FONT) PluginFonts.resolve(fontContext, plugin).warnings
             else emptyList()
         }
+
 
         LazyColumn(
             modifier = Modifier
@@ -302,14 +311,11 @@ fun PluginDetailScreen(
                         onClick = {
                             checking = true
                             message = null
+                            checkResult = null
                             scope.launch {
                                 val update = viewModel.checkPluginUpdate(plugin, force = true)
                                 checking = false
-                                message = if (update == null) {
-                                    context.getString(R.string.plugin_up_to_date)
-                                } else {
-                                    context.getString(R.string.plugin_update_available, update.version ?: "")
-                                }
+                                checkResult = UpdateCheckResult(update?.version)
                             }
                         }
                     )
@@ -323,6 +329,17 @@ fun PluginDetailScreen(
                 message?.let {
                     BasicText(
                         text = it,
+                        style = FoamTheme.typography.caption,
+                        modifier = Modifier.padding(vertical = FoamDimens.spacingSmall)
+                    )
+                }
+                checkResult?.let { result ->
+                    BasicText(
+                        text = if (result.version == null) {
+                            stringResource(R.string.plugin_up_to_date)
+                        } else {
+                            stringResource(R.string.plugin_update_available, result.version)
+                        },
                         style = FoamTheme.typography.caption,
                         modifier = Modifier.padding(vertical = FoamDimens.spacingSmall)
                     )
@@ -602,7 +619,8 @@ private fun PluginSettingRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = FoamDimens.paddingMedium),
-                    horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
+                    horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall),
+                    verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
                 ) {
                     setting.options.forEach { option ->
                         val selected = option.value == value
@@ -610,7 +628,7 @@ private fun PluginSettingRow(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
                                 .background(
-                                    if (selected) FoamTheme.accentColor else FoamTheme.tintedSurface
+                                    if (selected) FoamTheme.accentColor else FoamTheme.tintedSurfaceVariant
                                 )
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
