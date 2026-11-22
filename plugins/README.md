@@ -284,7 +284,12 @@ shader must return transparent outside the silhouette it wants, using
 | `select`     | `uniform float <key>` (option index)           |
 
 Names the shader does not declare — or that the compiler strips as unused —
-are skipped silently, so a shader can use any subset of the contract.
+are skipped silently, so a shader can use any subset of the contract. The
+values of `range` settings the shader does **not** declare as uniforms are
+consumed by the app instead: a `blur` setting on a shader that has no `blur`
+uniform drives the platform's hardware backdrop blur, chained ahead of the
+shader (a true blur, far cheaper than sampling taps inside the shader). A
+shader that declares `uniform float blur;` keeps doing its own sampling blur.
 
 ---
 

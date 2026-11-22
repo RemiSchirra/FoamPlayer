@@ -88,10 +88,22 @@ class NavBarShaderState private constructor(
     var revision by mutableIntStateOf(0)
         private set
 
+    /** Resolved `range` parameter values, consumed by the app (for example `blur`). */
+    private var rangeValues: Map<String, Float> = emptyMap()
+
+    /**
+     * The blur radius (px) the pipeline applies ahead of [shader]: the
+     * plugin's `blur` parameter when the shader does not consume a `blur`
+     * uniform itself (sampling-blur shaders keep handling it), 0 otherwise.
+     */
+    fun pipelineBlurPx(shader: RuntimeShader): Float =
+        if ("blur" in uniformsFor(shader)) 0f else rangeValues["blur"] ?: 0f
+
     /** Applies [plugin]'s current parameter values to both shaders. */
     fun applyParameters(plugin: InstalledPlugin) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val values = plugin.effectiveParameters
+        val ranges = HashMap<String, Float>()
         plugin.manifest.settings.forEach { setting ->
             val raw = values[setting.key]
             when (setting.type) {
@@ -101,6 +113,7 @@ class NavBarShaderState private constructor(
                     val default = (setting.defaultValue?.trim()?.toFloatOrNull() ?: min)
                         .coerceIn(min, max)
                     val value = PluginValues.float(raw, min, max, default)
+                    ranges[setting.key] = value
                     setCustomUniform(setting.key) { setFloatUniform(it, value) }
                 }
                 PluginSettingType.COLOR -> {
@@ -131,6 +144,7 @@ class NavBarShaderState private constructor(
                 PluginSettingType.TEXT, PluginSettingType.UNKNOWN -> Unit
             }
         }
+        rangeValues = ranges
         revision++
     }
 
@@ -270,6 +284,7 @@ private fun DrawScope.drawShaderElement(
     width: Float,
     height: Float,
     radiusPx: Float,
+    blurPx: Float,
     alpha: Float,
     rootCropOffset: Offset,
     accentColor: Color,
@@ -335,10 +350,30 @@ private fun DrawScope.drawShaderElement(
     layer.topLeft = IntOffset(localLeft.roundToInt(), localTop.roundToInt())
     layer.alpha = alpha.coerceIn(0f, 1f)
     layer.clip = true
-    layer.renderEffect = android.graphics.RenderEffect
-        .createRuntimeShaderEffect(shader, ChromeUniform)
-        .asComposeRenderEffect()
+    layer.renderEffect = shaderEffect(shader, blurPx).asComposeRenderEffect()
     drawLayer(layer)
+}
+
+/**
+ * The shader effect, optionally chained after a hardware blur of [blurPx].
+ * A chain applies its inner effect first: the platform blur runs ahead of
+ * the shader, so `chrome` arrives already blurred — a true blur, far cheaper
+ * than sampling taps inside the shader.
+ */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun shaderEffect(shader: RuntimeShader, blurPx: Float): android.graphics.RenderEffect {
+    val shaderOnly = android.graphics.RenderEffect
+        .createRuntimeShaderEffect(shader, ChromeUniform)
+    val blur = blurPx.coerceAtLeast(0f)
+    if (blur <= 0.01f) return shaderOnly
+    return android.graphics.RenderEffect.createChainEffect(
+        shaderOnly,
+        android.graphics.RenderEffect.createBlurEffect(
+            blur,
+            blur,
+            android.graphics.Shader.TileMode.MIRROR
+        )
+    )
 }
 
 /**
@@ -414,6 +449,7 @@ internal fun DrawScope.drawShaderSurface(
     width: Float,
     height: Float,
     radiusPx: Float,
+    blurPx: Float,
     alpha: Float,
     rootCropOffset: Offset,
     accentColor: Color,
@@ -431,6 +467,7 @@ internal fun DrawScope.drawShaderSurface(
         width = width,
         height = height,
         radiusPx = radiusPx,
+        blurPx = blurPx,
         alpha = alpha,
         rootCropOffset = rootCropOffset,
         accentColor = accentColor,
@@ -453,6 +490,7 @@ internal fun DrawScope.drawShaderBubble(
     width: Float,
     height: Float,
     radiusPx: Float,
+    blurPx: Float,
     alpha: Float,
     rootCropOffset: Offset,
     accentColor: Color,
@@ -470,6 +508,7 @@ internal fun DrawScope.drawShaderBubble(
         width = width,
         height = height,
         radiusPx = radiusPx,
+        blurPx = blurPx,
         alpha = alpha,
         rootCropOffset = rootCropOffset,
         accentColor = accentColor,

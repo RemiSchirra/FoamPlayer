@@ -1,10 +1,13 @@
+// Frosted: a frosted glass navigation bar. The backdrop blur is true and
+// hardware-accelerated: the app chains the platform's RenderEffect blur
+// ahead of this shader (radius = the `blur` parameter), so `chrome` arrives
+// already blurred and this shader only tints and masks.
 uniform shader chrome;
 uniform float2 size;
 uniform float radius;
 uniform float4 accentColor;
 uniform float4 surfaceColor;
 
-uniform float blur;
 uniform float dim;
 uniform float accentAlpha;
 
@@ -14,7 +17,7 @@ float sdRoundRect(float2 p, float2 halfSize, float r) {
     return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// Samples the backdrop, clamped so blur taps never leave the recorded region.
+// Samples the already-blurred backdrop, clamped to the recorded region.
 half4 sampleChrome(float2 p) {
     return chrome.eval(clamp(p, float2(0.0), max(size - float2(1.0), float2(0.0))));
 }
@@ -31,28 +34,11 @@ half4 main(float2 coord) {
         return half4(0.0);
     }
 
-    float4 sum;
-    float blurRadius = max(blur, 0.0);
-    if (blurRadius > 0.0) {
-        // Center plus two rings of 6 taps: weights add up to 1.
-        sum = float4(sampleChrome(coord)) * 0.25;
-        for (int ring = 1; ring <= 2; ring++) {
-            float tapRadius = blurRadius * 0.5 * float(ring);
-            float weight = 0.375 / 6.0;
-            float angle = ring == 1 ? 0.0 : 0.5235988;
-            for (int i = 0; i < 6; i++) {
-                float a = angle + 6.2831853 * float(i) / 6.0;
-                float2 offset = float2(cos(a), sin(a)) * tapRadius;
-                sum += float4(sampleChrome(coord + offset)) * weight;
-            }
-        }
-    } else {
-        sum = float4(sampleChrome(coord));
-    }
+    float4 c = float4(sampleChrome(coord));
 
     // Tint: the surface color, shifted toward the accent, mixed in by `dim`.
     float3 tint = mix(surfaceColor.rgb, accentColor.rgb, clamp(accentAlpha, 0.0, 1.0) * accentColor.a);
-    float3 rgb = mix(sum.rgb, tint, clamp(dim, 0.0, 1.0));
+    float3 rgb = mix(c.rgb, tint, clamp(dim, 0.0, 1.0));
 
-    return half4(clamp(float4(rgb, sum.a), float4(0.0), float4(1.0)) * coverage);
+    return half4(clamp(float4(rgb, c.a), float4(0.0), float4(1.0)) * coverage);
 }
