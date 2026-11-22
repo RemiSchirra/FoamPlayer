@@ -31,6 +31,7 @@ import com.foamplayer.plugins.InstalledPlugin
 import com.foamplayer.plugins.PluginAssets
 import com.foamplayer.plugins.PluginSettingType
 import com.foamplayer.plugins.PluginValues
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Names of the standard uniforms every navbar shader can rely on (see plugins/README.md). */
@@ -38,6 +39,7 @@ private const val ChromeUniform = "chrome"
 
 /** Diagnostic: draws the captured layers directly on the bar in three bands; magenta means empty. */
 private const val DebugCapture = false
+private const val BlurPaddingFactor = 3f
 private const val SizeUniform = "size"
 private const val RadiusUniform = "radius"
 private const val AccentUniform = "accentColor"
@@ -96,8 +98,8 @@ class NavBarShaderState private constructor(
      * plugin's `blur` parameter when the shader does not consume a `blur`
      * uniform itself (sampling-blur shaders keep handling it), 0 otherwise.
      *
-     * Bar surface only: the selection bubble never runs this hardware blur —
-     * it always draws its shader on sharp chrome (see [drawShaderBubble]).
+     * The bubble applies it to its backdrop only, never to the icons
+     * (see [drawShaderBubble]).
      */
     fun pipelineBlurPx(shader: RuntimeShader): Float =
         if ("blur" in uniformsFor(shader)) 0f else rangeValues["blur"] ?: 0f
@@ -294,7 +296,8 @@ private fun DrawScope.drawShaderElement(
     surfaceColor: Color,
     compositeBaseColor: Color,
     foregroundLayer: GraphicsLayer? = null,
-    foregroundOffset: Offset = Offset.Zero
+    foregroundOffset: Offset = Offset.Zero,
+    backdropBlurLayer: GraphicsLayer? = null
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     // The shader is applied as a backdrop effect bound to the captured
@@ -326,6 +329,24 @@ private fun DrawScope.drawShaderElement(
         }
         return
     }
+    val separateBlur = backdropBlurLayer != null && blurPx > 0.01f
+    val pad = if (separateBlur) ceil(blurPx * BlurPaddingFactor).toInt() else 0
+    if (separateBlur && backdropBlurLayer != null) {
+        val padF = pad.toFloat()
+        backdropBlurLayer.record(
+            density = this,
+            layoutDirection = layoutDirection,
+            size = IntSize(w + 2 * pad, h + 2 * pad)
+        ) {
+            drawRect(compositeBaseColor)
+            clipRect(0f, 0f, size.width, size.height) {
+                translate(padF, padF) {
+                    drawBackdropComposite(worlds, backdropCrop, screensCrop)
+                }
+            }
+        }
+        backdropBlurLayer.renderEffect = blurEffect(blurPx).asComposeRenderEffect()
+    }
     layer.record(
         density = this,
         layoutDirection = layoutDirection,
@@ -333,15 +354,10 @@ private fun DrawScope.drawShaderElement(
     ) {
         drawRect(compositeBaseColor)
         clipRect(0f, 0f, width, height) {
-            // The backdrop Box already contains the base, so the base layer
-            // is only drawn as a safety net under it.
-            translate(-backdropCrop.x, -backdropCrop.y) {
-                drawLayer(worlds.baseLayer)
-                drawLayer(worlds.backdropLayer)
-            }
-            translate(-screensCrop.x, -screensCrop.y) {
-                drawLayer(worlds.screensLayer)
-                worlds.scrimLayer?.let { drawLayer(it) }
+            if (separateBlur && backdropBlurLayer != null) {
+                translate(-pad.toFloat(), -pad.toFloat()) { drawLayer(backdropBlurLayer) }
+            } else {
+                drawBackdropComposite(worlds, backdropCrop, screensCrop)
             }
             foregroundLayer?.let { translate(-foregroundOffset.x, -foregroundOffset.y) { drawLayer(it) } }
         }
@@ -356,9 +372,32 @@ private fun DrawScope.drawShaderElement(
     layer.topLeft = IntOffset(localLeft.roundToInt(), localTop.roundToInt())
     layer.alpha = alpha.coerceIn(0f, 1f)
     layer.clip = true
-    layer.renderEffect = shaderEffect(shader, blurPx).asComposeRenderEffect()
+    layer.renderEffect = shaderEffect(shader, if (separateBlur) 0f else blurPx).asComposeRenderEffect()
     drawLayer(layer)
 }
+
+private fun DrawScope.drawBackdropComposite(
+    worlds: NavBarBackdropWorlds,
+    backdropCrop: Offset,
+    screensCrop: Offset
+) {
+    translate(-backdropCrop.x, -backdropCrop.y) {
+        drawLayer(worlds.baseLayer)
+        drawLayer(worlds.backdropLayer)
+    }
+    translate(-screensCrop.x, -screensCrop.y) {
+        drawLayer(worlds.screensLayer)
+        worlds.scrimLayer?.let { drawLayer(it) }
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun blurEffect(blurPx: Float): android.graphics.RenderEffect =
+    android.graphics.RenderEffect.createBlurEffect(
+        blurPx,
+        blurPx,
+        android.graphics.Shader.TileMode.MIRROR
+    )
 
 /**
  * The shader effect, optionally chained after a hardware blur of [blurPx].
@@ -372,14 +411,7 @@ private fun shaderEffect(shader: RuntimeShader, blurPx: Float): android.graphics
         .createRuntimeShaderEffect(shader, ChromeUniform)
     val blur = blurPx.coerceAtLeast(0f)
     if (blur <= 0.01f) return shaderOnly
-    return android.graphics.RenderEffect.createChainEffect(
-        shaderOnly,
-        android.graphics.RenderEffect.createBlurEffect(
-            blur,
-            blur,
-            android.graphics.Shader.TileMode.MIRROR
-        )
-    )
+    return android.graphics.RenderEffect.createChainEffect(shaderOnly, blurEffect(blur))
 }
 
 /**
@@ -489,8 +521,8 @@ internal fun DrawScope.drawShaderSurface(
  * space; [foregroundOffset] is the bubble's top-left in that space). The
  * shader masks the pill itself using its `radius` uniform.
  *
- * Always shader-only: the pipeline's hardware blur never runs ahead of the
- * bubble shader (unlike the bar surface), so the pill samples sharp chrome.
+ * The backdrop is blurred by [blurPx] through [backdropBlurLayer], padded so
+ * the blur matches the bar's; the icons are drawn over it unblurred.
  */
 internal fun DrawScope.drawShaderBubble(
     worlds: NavBarBackdropWorlds,
@@ -501,11 +533,13 @@ internal fun DrawScope.drawShaderBubble(
     width: Float,
     height: Float,
     radiusPx: Float,
+    blurPx: Float,
     alpha: Float,
     rootCropOffset: Offset,
     accentColor: Color,
     surfaceColor: Color,
     compositeBaseColor: Color,
+    backdropBlurLayer: GraphicsLayer,
     foregroundLayer: GraphicsLayer? = null,
     foregroundOffset: Offset = Offset.Zero
 ) {
@@ -520,15 +554,15 @@ internal fun DrawScope.drawShaderBubble(
         width = width,
         height = height,
         radiusPx = radiusPx,
-        // Skip the blur effect for the bubble
-        blurPx = 0f,
+        blurPx = blurPx,
         alpha = alpha,
         rootCropOffset = rootCropOffset,
         accentColor = accentColor,
         surfaceColor = surfaceColor,
         compositeBaseColor = compositeBaseColor,
         foregroundLayer = foregroundLayer,
-        foregroundOffset = foregroundOffset
+        foregroundOffset = foregroundOffset,
+        backdropBlurLayer = backdropBlurLayer
     )
 }
 

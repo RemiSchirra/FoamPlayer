@@ -1020,6 +1020,9 @@ private class NavBarBubbleController(
     /** The bar's icons, recorded so the bubble shader can sample them. */
     var iconsLayer: GraphicsLayer? = null
 
+    /** Holds the bubble's blurred backdrop, kept apart so the icons stay sharp. */
+    var backdropBlurLayer: GraphicsLayer? = null
+
     /** The bar surface's layout position in root coordinates (the worlds are recorded there). */
     var rootPosition: Offset = Offset.Zero
 
@@ -1396,14 +1399,14 @@ private class NavBarBubbleController(
         val w = right - left
 
         // Plugin look: the shader masks the pill itself via its `radius`
-        // uniform and composites what's behind it, sampling sharp chrome —
-        // the bubble never runs the pipeline's hardware blur (unlike the
-        // bar surface). The pill's presence alpha (player dim, extra-row
-        // fade) rides on the layer's alpha.
+        // uniform and composites what's behind it. The backdrop carries the
+        // bar's blur, the icons stay sharp. The pill's presence alpha
+        // (player dim, extra-row fade) rides on the layer's alpha.
         val state = shaderState
         val backdropWorlds = worlds
         val layer = bubbleLayer
-        if (state != null && backdropWorlds != null && layer != null) {
+        val blurLayer = backdropBlurLayer
+        if (state != null && backdropWorlds != null && layer != null && blurLayer != null) {
             drawShaderBubble(
                 worlds = backdropWorlds,
                 shaderState = state,
@@ -1413,11 +1416,13 @@ private class NavBarBubbleController(
                 width = w,
                 height = h,
                 radiusPx = minOf(h, w) / 2f,
+                blurPx = state.pipelineBlurPx(state.bubbleShader),
                 alpha = alpha,
                 rootCropOffset = rootPosition + Offset(left, top),
                 accentColor = accentTintState?.color ?: Color.Unspecified,
                 surfaceColor = surfaceVariantColor,
                 compositeBaseColor = compositeBaseColor,
+                backdropBlurLayer = blurLayer,
                 foregroundLayer = iconsLayer,
                 foregroundOffset = Offset(left, top)
             )
@@ -1460,6 +1465,7 @@ private fun rememberNavBarBubble(
     // The bubble's own recorded layer when a navbar shader plugin is active.
     val bubbleLayer = rememberGraphicsLayer()
     val iconsLayer = rememberGraphicsLayer()
+    val backdropBlurLayer = rememberGraphicsLayer()
 
     // Same slot layout as FoamNavigationItems / FoamNavExtraRow.
     val effectivePrimaryEnabled =
@@ -1492,6 +1498,7 @@ private fun rememberNavBarBubble(
 
     controller.bubbleLayer = bubbleLayer
     controller.iconsLayer = iconsLayer
+    controller.backdropBlurLayer = backdropBlurLayer
     controller.shaderState = LocalNavBarShader.current
     controller.worlds = LocalNavBarBackdrop.current
     controller.accentTintState = LocalAccentTintState.current
