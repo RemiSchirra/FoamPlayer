@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
@@ -37,12 +38,13 @@ fun FoamSliderItem(
     steps: Int? = null,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     description: String? = null,
-    minMaxDisplay: Pair<String, String>? = null
+    minMaxDisplay: Pair<String, String>? = null,
+    verticalPadding: Dp = FoamDimens.spacingStandard,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(FoamDimens.spacingStandard)
+            .padding(horizontal = FoamDimens.spacingStandard, vertical = verticalPadding)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -114,7 +116,8 @@ fun FoamSliderStateItem(
     description: String? = null,
     minMaxDisplay: Pair<String, String>? = null,
     formatValue: (Float) -> String = { it.roundToInt().toString() },
-    onValueChange: ((Float) -> Unit)? = null
+    onValueChange: ((Float) -> Unit)? = null,
+    verticalPadding: Dp = FoamDimens.spacingStandard
 ) {
     var localValue by remember { mutableFloatStateOf(initialValue) }
     // Re-sync when the setting changes from elsewhere (e.g. a DataStore write
@@ -134,6 +137,7 @@ fun FoamSliderStateItem(
         steps = steps,
         valueRange = valueRange,
         description = description,
-        minMaxDisplay = minMaxDisplay
+        minMaxDisplay = minMaxDisplay,
+        verticalPadding = verticalPadding
     )
 }

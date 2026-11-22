@@ -230,10 +230,6 @@ class PluginFormatTest {
 
     @Test
     fun `numbers clamp into range`() {
-        assertEquals(40, PluginValues.int("99", 16, 40, 24))
-        assertEquals(16, PluginValues.int("1", 16, 40, 24))
-        assertEquals(24, PluginValues.int("garbage", 16, 40, 24))
-        assertEquals(24, PluginValues.int(null, 16, 40, 24))
         assertEquals(1.15f, PluginValues.float("2.0", 0.85f, 1.15f, 1f), 0.001f)
         assertEquals(1f, PluginValues.float("NaN", 0.85f, 1.15f, 1f), 0.001f)
         assertEquals(1f, PluginValues.float(null, 0.85f, 1.15f, 1f), 0.001f)
@@ -292,20 +288,12 @@ class PluginFormatTest {
         val values = PluginSecondaryValues.fromParameters(
             mapOf(
                 "iconVariant" to "OUTLINE",
-                "iconTint" to "off",
-                "iconSize" to "400",
-                "iconStroke" to "0.1",
-                "iconCorner" to "CIRCLE",
                 "fontScale" to "3",
                 "fontWeight" to "bold",
                 "iconPack" to "sneaky"
             )
         )
         assertEquals("OUTLINE", values.iconVariant)
-        assertEquals(false, values.iconTint)
-        assertEquals(40, values.iconSize)
-        assertEquals(0.5f, values.iconStroke!!, 0.001f)
-        assertEquals("CIRCLE", values.iconCorner)
         assertEquals(1.15f, values.fontScale!!, 0.001f)
         assertEquals("bold", values.fontWeight)
     }

@@ -601,12 +601,16 @@ private fun PluginSettingRow(
 ) {
     Column(modifier = Modifier.padding(vertical = FoamDimens.spacingSmall)) {
         when (setting.type) {
-            PluginSettingType.TOGGLE -> FoamSwitchItem(
-                title = setting.label,
-                description = setting.description,
-                checked = value?.toBooleanStrictOrNull() ?: false,
-                onCheckedChange = { onChange(it.toString()) }
-            )
+            PluginSettingType.TOGGLE -> {
+                FoamSwitchItem(
+                    title = setting.label,
+                    description = setting.description,
+                    checked = value?.toBooleanStrictOrNull() ?: false,
+                    onCheckedChange = { onChange(it.toString()) },
+                    verticalPadding = 0.dp
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+            }
             PluginSettingType.SELECT -> Column {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
                     BasicText(text = setting.label, style = FoamTheme.typography.titleMedium)
@@ -681,8 +685,10 @@ private fun PluginSettingRow(
                             committed = snapped
                             onChange(snapped)
                         }
-                    }
+                    },
+                    verticalPadding = 0.dp
                 )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             }
             PluginSettingType.TEXT, PluginSettingType.COLOR -> Column {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {

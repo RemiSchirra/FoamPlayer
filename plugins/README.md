@@ -142,10 +142,6 @@ never accounts, network, playback, library or files.
 | key           | values                                    |
 |---------------|-------------------------------------------|
 | `iconVariant` | `solid \| outline \| flat`                |
-| `iconTint`    | bool                                      |
-| `iconSize`    | 16–40 dp                                  |
-| `iconStroke`  | 0.5–4 (outline only)                      |
-| `iconCorner`  | `NONE \| SQUARE \| CIRCLE` (bitmap icons) |
 
 **font:**
 

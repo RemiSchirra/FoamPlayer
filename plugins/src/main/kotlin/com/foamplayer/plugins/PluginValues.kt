@@ -8,9 +8,6 @@ import kotlin.math.roundToInt
  * can only produce a valid value or be ignored; none of these functions throw.
  */
 object PluginValues {
-    fun int(raw: String?, min: Int, max: Int, default: Int): Int =
-        raw?.trim()?.toIntOrNull()?.coerceIn(min, max) ?: default
-
     fun float(raw: String?, min: Float, max: Float, default: Float): Float =
         raw?.trim()?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(min, max) ?: default
 
@@ -81,26 +78,15 @@ object PluginValues {
  */
 data class PluginSecondaryValues(
     val iconVariant: String? = null,
-    val iconTint: Boolean? = null,
-    val iconSize: Int? = null,
-    val iconStroke: Float? = null,
-    val iconCorner: String? = null,
     val fontScale: Float? = null,
     val fontWeight: String? = null
 ) {
     companion object {
-        val AllowedKeys = setOf(
-            "iconVariant", "iconTint", "iconSize", "iconStroke", "iconCorner",
-            "fontScale", "fontWeight"
-        )
+        val AllowedKeys = setOf("iconVariant", "fontScale", "fontWeight")
 
         fun fromParameters(parameters: Map<String, String>): PluginSecondaryValues =
             PluginSecondaryValues(
                 iconVariant = parameters["iconVariant"]?.trim()?.takeIf { it.isNotEmpty() },
-                iconTint = parameters["iconTint"]?.let { PluginValues.bool(it, true) },
-                iconSize = parameters["iconSize"]?.let { PluginValues.int(it, 16, 40, 24) },
-                iconStroke = parameters["iconStroke"]?.let { PluginValues.float(it, 0.5f, 4f, 1.5f) },
-                iconCorner = parameters["iconCorner"]?.trim()?.takeIf { it.isNotEmpty() },
                 fontScale = parameters["fontScale"]?.let { PluginValues.float(it, 0.85f, 1.15f, 1f) },
                 fontWeight = parameters["fontWeight"]?.trim()?.takeIf { it.isNotEmpty() }
             )

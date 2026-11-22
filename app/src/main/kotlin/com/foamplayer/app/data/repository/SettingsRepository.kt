@@ -45,7 +45,6 @@ import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.distant.DistantServer
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
-import com.foamplayer.app.data.settings.IconCorner
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.data.settings.normalizeIconPackId
 import com.foamplayer.app.data.settings.NotificationExtraButton
@@ -119,11 +118,6 @@ class SettingsRepository @Inject constructor(
     }
     /** Persists the bundled icon pack whose drawables overlay the default icons. */
     suspend fun setIconPack(id: String) = update { it.copy(iconPackId = id) }
-    /** Secondary icon values, normally written by a selected icon plugin. */
-    suspend fun setIconTint(enabled: Boolean) = update { it.copy(iconTint = enabled) }
-    suspend fun setIconSize(size: Int) = update { it.copy(iconSize = size) }
-    suspend fun setIconStroke(stroke: Float) = update { it.copy(iconStroke = stroke) }
-    suspend fun setIconCorner(corner: IconCorner) = update { it.copy(iconCorner = corner) }
     /** Selects a font plugin by namespace, or null for the system font. */
     suspend fun setAppFont(namespace: String?) = update { it.copy(appFont = namespace) }
     /** Secondary font values, normally written by a selected font plugin. */
@@ -141,13 +135,7 @@ class SettingsRepository @Inject constructor(
         }
         settings.copy(
             iconPackId = namespace,
-            iconStyles = if (style != null) settings.iconStyles + (namespace to style) else settings.iconStyles,
-            iconTint = values.iconTint ?: settings.iconTint,
-            iconSize = values.iconSize ?: settings.iconSize,
-            iconStroke = values.iconStroke ?: settings.iconStroke,
-            iconCorner = values.iconCorner?.let { raw ->
-                IconCorner.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
-            } ?: settings.iconCorner
+            iconStyles = if (style != null) settings.iconStyles + (namespace to style) else settings.iconStyles
         )
     }
 
@@ -476,12 +464,6 @@ class SettingsRepository @Inject constructor(
         distantServers = DistantServersCodec.decode(this[Keys.DISTANT_SERVERS]),
         iconStyles = decodeIconStyles(this[Keys.ICON_STYLES]),
         iconPackId = this[Keys.ICON_PACK]?.let(::normalizeIconPackId) ?: AppSettings().iconPackId,
-        iconTint = this[Keys.ICON_TINT] ?: AppSettings().iconTint,
-        iconSize = this[Keys.ICON_SIZE] ?: AppSettings().iconSize,
-        iconStroke = this[Keys.ICON_STROKE] ?: AppSettings().iconStroke,
-        iconCorner = this[Keys.ICON_CORNER]
-            ?.let { runCatching { IconCorner.valueOf(it) }.getOrNull() }
-            ?: AppSettings().iconCorner,
         appFont = this[Keys.APP_FONT]?.takeIf { it.isNotBlank() },
         fontScale = this[Keys.FONT_SCALE] ?: AppSettings().fontScale,
         fontWeight = this[Keys.FONT_WEIGHT]
@@ -629,10 +611,6 @@ class SettingsRepository @Inject constructor(
         this[Keys.DISTANT_SERVERS] = DistantServersCodec.encode(settings.distantServers)
         this[Keys.ICON_STYLES] = encodeIconStyles(settings.iconStyles)
         this[Keys.ICON_PACK] = settings.iconPackId
-        this[Keys.ICON_TINT] = settings.iconTint
-        this[Keys.ICON_SIZE] = settings.iconSize
-        this[Keys.ICON_STROKE] = settings.iconStroke
-        this[Keys.ICON_CORNER] = settings.iconCorner.name
         this[Keys.APP_FONT] = settings.appFont.orEmpty()
         this[Keys.FONT_SCALE] = settings.fontScale
         this[Keys.FONT_WEIGHT] = settings.fontWeight.name
@@ -730,10 +708,6 @@ class SettingsRepository @Inject constructor(
         val DISTANT_SERVERS = stringPreferencesKey("distant_servers")
         val ICON_STYLES = stringPreferencesKey("icon_styles")
         val ICON_PACK = stringPreferencesKey("icon_pack")
-        val ICON_TINT = booleanPreferencesKey("icon_tint")
-        val ICON_SIZE = intPreferencesKey("icon_size")
-        val ICON_STROKE = floatPreferencesKey("icon_stroke")
-        val ICON_CORNER = stringPreferencesKey("icon_corner")
         val APP_FONT = stringPreferencesKey("app_font")
         val FONT_SCALE = floatPreferencesKey("font_scale")
         val FONT_WEIGHT = stringPreferencesKey("font_weight")

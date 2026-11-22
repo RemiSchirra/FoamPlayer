@@ -32,7 +32,6 @@ import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
-import com.foamplayer.app.data.settings.IconCorner
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
@@ -102,10 +101,6 @@ class SettingsViewModel @Inject constructor(
         launch { settingsRepository.setIconStyleFor(packId, style) }
     /** Persists the bundled icon pack whose drawables overlay the default icons. */
     fun setIconPack(id: String) = launch { settingsRepository.setIconPack(id) }
-    fun setIconTint(enabled: Boolean) = launch { settingsRepository.setIconTint(enabled) }
-    fun setIconSize(size: Int) = launch { settingsRepository.setIconSize(size) }
-    fun setIconStroke(stroke: Float) = launch { settingsRepository.setIconStroke(stroke) }
-    fun setIconCorner(corner: IconCorner) = launch { settingsRepository.setIconCorner(corner) }
     fun setFontScale(scale: Float) = launch { settingsRepository.setFontScale(scale) }
     fun setFontWeight(weight: AppFontWeight) = launch { settingsRepository.setFontWeight(weight) }
 
