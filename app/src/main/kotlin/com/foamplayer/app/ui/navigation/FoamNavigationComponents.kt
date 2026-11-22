@@ -1019,9 +1019,9 @@ private class NavBarBubbleController(
     /** The bar surface's layout position in root coordinates (the worlds are recorded there). */
     var rootPosition: Offset = Offset.Zero
 
-    /** Live accent + raw surface color, resolved at draw time. */
+    /** Live accent + raw surfaceVariant color, resolved at draw time. */
     var accentTintState: AccentTintState? = null
-    var surfaceBaseColor: Color = Color.Unspecified
+    var surfaceVariantColor: Color = Color.Unspecified
 
     /** The recorded chrome composite's base: the theme background color. */
     var compositeBaseColor: Color = Color.Unspecified
@@ -1411,7 +1411,7 @@ private class NavBarBubbleController(
                 alpha = alpha,
                 rootCropOffset = rootPosition + Offset(left, top),
                 accentColor = accentTintState?.color ?: Color.Unspecified,
-                surfaceColor = surfaceBaseColor,
+                surfaceColor = surfaceVariantColor,
                 compositeBaseColor = compositeBaseColor
             )
             return
@@ -1486,7 +1486,7 @@ private fun rememberNavBarBubble(
     controller.shaderState = LocalNavBarShader.current
     controller.worlds = LocalNavBarBackdrop.current
     controller.accentTintState = LocalAccentTintState.current
-    controller.surfaceBaseColor = FoamTheme.colors.surface
+    controller.surfaceVariantColor = FoamTheme.colors.surfaceVariant
     controller.compositeBaseColor = FoamTheme.colors.background
     with(density) {
         controller.expandFraction = expandFraction
@@ -1574,6 +1574,9 @@ fun FoamNavigationBar(
 ) {
     // Tint is resolved at draw time to keep accent frames draw-only
     val surfaceColor = FoamTheme.colors.surface
+    // The shader contract's surface color: the app's surfaceVariant, not
+    // tinted (read in composition; drawBehind is not composable).
+    val shaderSurfaceColor = FoamTheme.colors.surfaceVariant
     // Base of the inset darkening strip: FoamTheme.tintedBackground read in
     // composition, then scaled down at draw time by [DockedInsetScrimAlpha].
     val scrimBase = FoamTheme.tintedBackground
@@ -1660,7 +1663,7 @@ fun FoamNavigationBar(
                             alpha = 1f,
                             rootCropOffset = surfaceRootPosition,
                             accentColor = accentTint.color,
-                            surfaceColor = surfaceColor,
+                            surfaceColor = shaderSurfaceColor,
                             compositeBaseColor = compositeBase
                         )
                     } else {
@@ -1773,8 +1776,6 @@ internal fun FloatingNavigationBar(
     // palette color is read here (not tintedSurfaceVariant): that one is
     // already resolved once, so resolving it again would double-tint the pill.
     val surfaceVariantColor = FoamTheme.colors.surfaceVariant
-    // The shader contract's surface color: the app's surface, not tinted.
-    val surfaceBaseColor = FoamTheme.colors.surface
     val accentTint = LocalAccentTintState.current
     // The items' selection tint fades for as long as the screen transition
     // that caused the route change
@@ -1924,7 +1925,7 @@ internal fun FloatingNavigationBar(
                             alpha = greyAlpha,
                             rootCropOffset = surfaceRootPosition + Offset(0f, -extensionPx),
                             accentColor = accentTint.color,
-                            surfaceColor = surfaceBaseColor,
+                            surfaceColor = surfaceVariantColor,
                             compositeBaseColor = compositeBase
                         )
                     } else {
