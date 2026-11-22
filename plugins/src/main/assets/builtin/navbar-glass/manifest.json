@@ -4,7 +4,7 @@
   "name": "Glass",
   "version": "1.0.0",
   "author": "FoamPlayer",
-  "description": "A liquid glass navigation bar: a lens that bends what is behind it at the rim, with a spectral fringe, crystal corner highlights and a soft white tone. Shipped with FoamPlayer as a built-in navbar shader.",
+  "description": "Apple's liquid glass navigation bar, based on Vitro: a lens that bends what is behind it at the rim, with colour lift, a lit edge and a soft tint. Shipped with FoamPlayer as a built-in navbar shader.",
   "kind": "navbar",
   "shader": "glass.agsl",
   "bubbleShader": "glass-bubble.agsl",
@@ -20,119 +20,62 @@
       "description": "Radius of the backdrop blur, in pixels"
     },
     {
-      "key": "tintAlpha",
-      "label": "Tint",
-      "type": "range",
-      "min": 0,
-      "max": 1,
-      "step": 0.05,
-      "default": 0.25,
-      "description": "How much of the app's surface color is mixed into the glass, a bit more over bright backgrounds"
-    },
-    {
-      "key": "refractPx",
-      "label": "Refraction reach",
-      "type": "range",
-      "min": 0,
-      "max": 48,
-      "step": 1,
-      "default": 30,
-      "description": "How far inward the rim samples the backdrop, in pixels"
-    },
-    {
-      "key": "refractScale",
-      "label": "Refraction height",
-      "type": "range",
-      "min": 0.05,
-      "max": 1,
-      "step": 0.05,
-      "default": 1,
-      "description": "How much the lens bends the light at the edge of the glass. 100% is the full effect"
-    },
-    {
-      "key": "bevelPx",
-      "label": "Lens band",
-      "type": "range",
-      "min": 2,
-      "max": 48,
-      "step": 1,
-      "default": 14,
-      "description": "Width of the bending rim, in pixels"
-    },
-    {
-      "key": "falloff",
-      "label": "Falloff",
-      "type": "range",
-      "min": 0,
-      "max": 4,
-      "step": 0.1,
-      "default": 1,
-      "description": "Edge falloff curve. 0 is a square bevel, higher falls off faster toward the band's end"
-    },
-    {
-      "key": "dispersion",
-      "label": "Colour fringe",
-      "type": "toggle",
-      "default": "true",
-      "description": "A thin rainbow edge, like real glass (dispersion)"
-    },
-    {
-      "key": "saturation",
-      "label": "Saturation",
-      "type": "range",
-      "min": 0,
-      "max": 2,
-      "step": 0.05,
-      "default": 1.1,
-      "description": "Vibrancy of the refracted backdrop. 1 is unchanged"
-    },
-    {
-      "key": "shine",
-      "label": "Rim shine",
-      "type": "range",
-      "min": 0,
-      "max": 2,
-      "step": 0.05,
-      "default": 0.5,
-      "description": "Strength of the lit rim"
-    },
-    {
-      "key": "cornerGlow",
-      "label": "Crystal corners",
-      "type": "toggle",
-      "default": "true",
-      "description": "The lit rim: bright edges on the corners, like iOS liquid glass"
-    },
-    {
-      "key": "cornerAngle",
-      "label": "Light direction",
-      "type": "range",
-      "min": 0,
-      "max": 360,
-      "step": 5,
-      "default": 315,
-      "description": "Where the light comes from, in degrees clockwise from up. The lit rim shines on that side and the opposite one"
-    },
-    {
-      "key": "sideKeep",
-      "label": "Lens on the sides",
+      "key": "darkness",
+      "label": "Color lift",
       "type": "select",
-      "default": "reduced",
-      "description": "Reduced keeps the effect on the top and bottom. Full wraps the whole bar like the iOS ring",
+      "default": "medium",
+      "description": "How strong the color lift is",
       "options": [
-        { "value": "reduced", "label": "Reduced" },
-        { "value": "full", "label": "Full" }
+        { "value": "none", "label": "None" },
+        { "value": "low", "label": "Low" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "high", "label": "High" },
+        { "value": "max", "label": "Max" }
       ]
     },
     {
-      "key": "monoAmount",
-      "label": "White tone",
-      "type": "range",
-      "min": 0,
-      "max": 1.5,
-      "step": 0.05,
-      "default": 1,
-      "description": "A light white tint so the glass doesn't look black. 0 turns it off"
+      "key": "bend",
+      "label": "Rim bend",
+      "type": "select",
+      "default": "smooth",
+      "description": "The edge's bend: gentle and clean, or deep like thick glass",
+      "options": [
+        { "value": "smooth", "label": "Smooth", "description": "Gentler, cleaner edges" },
+        { "value": "strong", "label": "Strong", "description": "Deeper bend at the edge, like thick glass" }
+      ]
+    },
+    {
+      "key": "rimLight",
+      "label": "Rim light",
+      "type": "select",
+      "default": "low",
+      "description": "The lit edge of the glass",
+      "options": [
+        { "value": "none", "label": "None", "description": "No edge light" },
+        { "value": "low", "label": "Low", "description": "A fine, faint edge light" },
+        { "value": "medium", "label": "Medium", "description": "Softer, lit mostly at two corners" },
+        { "value": "high", "label": "High", "description": "A thin lit line all round, like iOS buttons" }
+      ]
+    },
+    {
+      "key": "fringeLevel",
+      "label": "Colour fringe",
+      "type": "select",
+      "default": "off",
+      "description": "Splits colours where the rim bends the backdrop. More levels cost more on weak phones",
+      "options": [
+        { "value": "off", "label": "None" },
+        { "value": "low", "label": "Low" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "high", "label": "High" }
+      ]
+    },
+    {
+      "key": "tint",
+      "label": "Tint with the app's colour",
+      "type": "toggle",
+      "default": "true",
+      "description": "Mixes a share of the app's surface color into the glass"
     },
     {
       "key": "accentAlpha",

@@ -1,117 +1,155 @@
+// glass.agsl: liquid glass for FoamPlayer's bars (nav bar, mini player).
+//
+// Based on Vitro by itshedimisawi (https://github.com/itshedimisawi/vitro).
+// Adapted to FoamPlayer's navbar plugin contract: the app hands over `chrome`
+// already composited and blurred (the manifest's blur setting drives the
+// platform's hardware blur ahead of this shader), the shape's radius comes
+// from the app per draw (0 on the docked bar, the pill's or the mini player
+// card's rounding otherwise), and the settings arrive as select/toggle
+// indices that this shader translates into the material values. The
+// calibrated material constants are Vitro's.
+
 uniform shader chrome;
 uniform float2 size;
 uniform float radius;
 uniform float4 surfaceColor;
 
-uniform float tintAlpha;    // how much of the app's surface colour is mixed in
-uniform float refractPx;    // how far inward the rim samples, in px
-uniform float refractScale; // refraction height, as a share of refractPx (0.05 .. 1)
-uniform float bevelPx;      // width of the lens band, in px
-uniform float falloff;      // inverse-power exponent 0..4 (0 = square bevel)
-uniform float dispersion;   // colour fringe toggle 0/1 (a 0.1 spectral spread when on)
-uniform float saturation;   // vibrancy, 1 = unchanged
-uniform float shine;        // strength of the lit rim
-uniform float cornerGlow;   // lit rim on (1) / off (0)
-uniform float cornerAngle;  // light direction, degrees clockwise from up (0..360)
-uniform float sideKeep;     // lens on the sides: option index 0 = reduced, 1 = full
-uniform float monoAmount;   // white tone on the bar: 0 off, 1 normal, 1.5 strong
+// the settings, as select/toggle indices
+uniform float darkness;     // 0..4: none, low, medium, high, max
+uniform float bend;         // 0 = smooth, 1 = strong
+uniform float rimLight;     // 0..3: none, low, medium, high
+uniform float fringeLevel;  // 0..3: off, low, medium, high
+uniform float tint;         // 0/1: mix in the app's surface colour
 
-// distance to the bar's edge: negative inside, positive outside
-float sdBox(float2 p, float2 b, float r) {
-    float2 q = abs(p) - b + r;
-    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+// distance to the element's edge: negative inside, positive outside
+float signedDistance(float2 p, float2 halfSize, float r) {
+    float2 q = abs(p) - halfSize + float2(r);
+    return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// samples the backdrop, clamped so refraction never leaves the recorded region
-half4 sampleChrome(float2 p) {
-    return chrome.eval(clamp(p, float2(0.0), max(size - float2(1.0), float2(0.0))));
-}
-
-// how hard the glass bends x px inside the rim: 1 at the rim, 0 at the end of the band
-float lensSlope(float x, float bw, float p) {
-    float t = clamp(x / bw, 0.0, 1.0);
-    if (p < 0.01) {
-        return (1.0 - t) * (1.0 - t);
+// surface direction at p: away from the nearest rim point
+float2 outward(float2 p, float2 halfSize, float r) {
+    float2 q = abs(p) - halfSize + float2(r);
+    float2 s = float2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);
+    if (q.x > 0.0 && q.y > 0.0) {
+        return normalize(q) * s;
     }
-    float k = bw * 0.25;
-    float endV = pow(5.0, -p);
-    float v = pow(1.0 + x / k, -p);
-    return clamp((v - endV) / (1.0 - endV), 0.0, 1.0);
+    return q.x > q.y ? float2(s.x, 0.0) : float2(0.0, s.y);
 }
 
-half4 main(float2 p) {
+half4 main(float2 coord) {
     float2 c = size * 0.5;
-    float2 hb = c;
+    float2 halfSize = c;
+    float2 p = coord - c;
 
-    // the bar's radius comes from the app: 0 on the docked bar, the pill's radius otherwise
-    float rad = clamp(radius, 0.0, min(hb.x, hb.y));
+    // the radius comes from the app: 0 on the docked bar, the pill's or the
+    // mini player card's rounding otherwise
+    float r = clamp(radius, 0.0, min(halfSize.x, halfSize.y));
 
-    float2 q = p - c;
-    float d = sdBox(q, hb, rad);
-    float depth = max(-d, 0.0);
-    // nothing is drawn outside the shape, so a wrong radius can't saturate the corners
-    float inside = 1.0 - smoothstep(0.0, 3.0, d);
-    float cover = 1.0 - smoothstep(-0.75, 0.75, d);
-    if (cover <= 0.0) { return half4(0.0); }
+    // the selects, translated into the material (Vitro's calibrated values)
+    float veil;
+    if (darkness < 0.5) { veil = 0.0; }
+    else if (darkness < 1.5) { veil = 0.2; }
+    else if (darkness < 2.5) { veil = 0.35; }
+    else if (darkness < 3.5) { veil = 0.5; }
+    else { veil = 0.8; }
+    float bevel;
+    float depthPx;
+    float falloff;
+    if (bend < 0.5) { bevel = 40.0; depthPx = 55.0; falloff = 2.0; }
+    else { bevel = 34.0; depthPx = 74.0; falloff = 3.0; }
+    float highlight;
+    float rimFloor;
+    float rimWidth;
+    float rimVivid;
+    if (rimLight < 0.5) { highlight = 0.0; rimFloor = 0.11; rimWidth = 1.8; rimVivid = 0.5; }
+    else if (rimLight < 1.5) { highlight = 0.6; rimFloor = 0.11; rimWidth = 1.8; rimVivid = 0.5; }
+    else if (rimLight < 2.5) { highlight = 0.8; rimFloor = 0.11; rimWidth = 3.3; rimVivid = 0.58; }
+    else { highlight = 1.0; rimFloor = 0.6; rimWidth = 4.5; rimVivid = 0.9; }
+    float dispersion;
+    if (fringeLevel < 0.5) { dispersion = 0.0; }
+    else if (fringeLevel < 1.5) { dispersion = 0.02; }
+    else if (fringeLevel < 2.5) { dispersion = 0.04; }
+    else { dispersion = 0.08; }
+    float tintAlpha = 0.3 * tint;
 
-    // outward normal from the distance field
-    float e = 1.0;
-    float2 g = float2(
-        sdBox(q + float2(e, 0.0), hb, rad) - sdBox(q - float2(e, 0.0), hb, rad),
-        sdBox(q + float2(0.0, e), hb, rad) - sdBox(q - float2(0.0, e), hb, rad));
-    float2 n = g / max(length(g), 0.0001);
-
-    // top and bottom bend fully, the sides only a little
-    float keep = sideKeep > 0.5 ? 1.0 : 0.15;
-    float vert = mix(keep, 1.0, smoothstep(0.15, 0.85, abs(n.y)));
-
-    // refraction: sample inward along the normal, harder the closer to the rim
-    float bw = max(bevelPx, 2.0);
-    float slope = lensSlope(depth, bw, falloff) * vert * inside;
-    float2 sh = n * (refractPx * refractScale * slope);
-
-    // the fringe: a thin rainbow edge, a 0.1 spectral spread when the toggle is on
-    float fringe = dispersion * 0.1;
-    float4 col;
-    if (fringe > 0.001) {
-        // each colour channel bends a little differently
-        half4 rS = sampleChrome(p - sh * (1.0 - fringe * slope));
-        half4 mid = sampleChrome(p - sh);
-        half4 bS = sampleChrome(p - sh * (1.0 + fringe * slope));
-        col = float4(rS.r, mid.g, bS.b, mid.a);
-    } else {
-        col = float4(sampleChrome(p - sh));
+    float sd = signedDistance(p, halfSize, r);
+    float cover = 1.0 - smoothstep(-0.75, 0.75, sd);
+    if (cover <= 0.0) {
+        return half4(0.0);
     }
 
-    // vibrancy
-    float a = max(col.a, 0.0001);
-    float3 u = col.rgb / a;
-    float luma = dot(u, float3(0.299, 0.587, 0.114));
-    u = clamp(mix(float3(luma), u, saturation), 0.0, 1.0);
-    col.rgb = u * col.a;
+    float inset = max(-sd, 0.0);
+    float bevelBand = max(bevel, 1.0);
+    float rimEnd = 0.5 + rimWidth;
+    float slope = 1.0 - clamp(inset / bevelBand, 0.0, 1.0);
 
-    // tint with the app's surface colour, a bit more over bright backgrounds
-    float tint = clamp(tintAlpha * (0.85 + 0.4 * luma), 0.0, 1.0);
-    col.rgb = mix(col.rgb, surfaceColor.rgb * col.a, tint);
+    // Only pixels near the rim need the surface direction, the bend and the
+    // rim light. Everything further in (most of the bar) skips that work.
+    float2 shift = float2(0.0);
+    float edge = 0.0;
+    if (inset < max(bevelBand, rimEnd)) {
+        float2 dir = outward(p, halfSize, r);
+        // Content is pulled toward the centre: fully at the outline, easing
+        // to nothing at `bevel`. The app's backdrop recording is lower
+        // resolution, so the gentler smooth bend keeps the stretched rim
+        // from showing its pixels.
+        shift = -dir * depthPx * pow(slope, falloff);
+        float rim = 1.0 - smoothstep(0.5, rimEnd, inset);
+        // Vitro's fixed light: from the top left
+        float2 light = float2(-0.7071, -0.7071);
+        float facing = dir.x * light.x + dir.y * light.y;
+        edge = rim * (rimFloor + (1.0 - rimFloor) * abs(facing)) * highlight;
+    }
 
-    // a little white tone so the glass never reads as plain black
-    float vv = clamp(p.y / max(size.y, 1.0), 0.0, 1.0);
-    float veil = 0.08 * monoAmount * (0.75 + 0.5 * (1.0 - vv));
-    col.rgb = mix(col.rgb, float3(col.a), clamp(veil, 0.0, 0.6));
+    float2 lo = float2(0.5);
+    float2 hi = size - float2(0.5);
 
-    // lit rim: two lobes facing the light and the opposite side, same peak,
-    // a thin bright line plus a short glow on the lit side
-    float ang = cornerAngle * 0.0174533;
-    float2 L = float2(sin(ang), -cos(ang));
-    float lobeA = pow(max(dot(n, L), 0.0), 4.5);
-    float lobeB = pow(max(dot(n, -L), 0.0), 4.5);
-    float lineW = 2.0;
-    float glowW = 6.0;
-    float rimLine = 1.0 - smoothstep(0.0, lineW, depth);
-    float rimGlow = pow(1.0 - clamp(depth / (lineW + glowW), 0.0, 1.0), 1.5);
-    float rim = cornerGlow * shine * inside * ((lobeA + lobeB) * rimLine + 0.3 * lobeA * rimGlow);
-    col.rgb += col.a * clamp(rim, 0.0, 1.0);
+    // Colours split apart where the content is pulled; elsewhere all three
+    // are read in one go.
+    float fringe = 2.0 * dispersion;
+    float3 color;
+    if (fringe == 0.0 || slope == 0.0) {
+        color = float3(chrome.eval(clamp(c + p + shift, lo, hi)).rgb);
+    } else {
+        color = float3(
+            chrome.eval(clamp(c + p + shift * (1.0 - fringe), lo, hi)).r,
+            chrome.eval(clamp(c + p + shift, lo, hi)).g,
+            chrome.eval(clamp(c + p + shift * (1.0 + fringe), lo, hi)).b
+        );
+    }
 
-    col.rgb = min(col.rgb, float3(col.a));
-    return half4(col * cover);
+    float3 weights = float3(0.2126, 0.7152, 0.0722);
+    float luma = min(dot(color, weights), 1.0);
+
+    // Dark glass deepens colours, lifts black a little and holds bright
+    // content down.
+    float3 deep = color * (1.0 + veil);
+    if (veil >= 0.0) {
+        float t = 1.0 - luma;
+        float t2 = t * t;
+        float t4 = t2 * t2;
+        float t8 = t4 * t4;
+        float lift = 0.19 * t8 * t8;
+        float k = max(luma - 0.33, 0.0);
+        float shade = k * sqrt(k);
+        float3 vivid = max(mix(float3(luma), color, 1.0 + 0.18 * veil), 0.0);
+        deep = max(vivid * (1.0 + 0.08 * veil) + veil * (lift - shade), 0.0);
+    }
+    if (edge > 0.0) {
+        // the rim: a glint that is strongest on dark content, which only
+        // ever adds light
+        float3 deepSeen = min(deep, 1.0);
+        float deepLit = clamp(dot(deepSeen, weights), 0.02, 1.0);
+        float3 deepVivid = max(mix(float3(deepLit), deepSeen, 1.0 + rimVivid * edge), 0.0);
+        deep += max(deepVivid * (1.0 + edge * (0.35 + 0.12 / deepLit)) - deepSeen, 0.0);
+    }
+    color = deep;
+
+    if (tintAlpha > 0.0) {
+        color = mix(color, surfaceColor.rgb, tintAlpha);
+    }
+    color = clamp(color, 0.0, 1.0);
+
+    return half4(half3(color * cover), half(cover));
 }
