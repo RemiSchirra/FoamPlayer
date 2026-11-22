@@ -95,6 +95,9 @@ class NavBarShaderState private constructor(
      * The blur radius (px) the pipeline applies ahead of [shader]: the
      * plugin's `blur` parameter when the shader does not consume a `blur`
      * uniform itself (sampling-blur shaders keep handling it), 0 otherwise.
+     *
+     * Bar surface only: the selection bubble never runs this hardware blur —
+     * it always draws its shader on sharp chrome (see [drawShaderBubble]).
      */
     fun pipelineBlurPx(shader: RuntimeShader): Float =
         if ("blur" in uniformsFor(shader)) 0f else rangeValues["blur"] ?: 0f
@@ -289,7 +292,9 @@ private fun DrawScope.drawShaderElement(
     rootCropOffset: Offset,
     accentColor: Color,
     surfaceColor: Color,
-    compositeBaseColor: Color
+    compositeBaseColor: Color,
+    foregroundLayer: GraphicsLayer? = null,
+    foregroundOffset: Offset = Offset.Zero
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     // The shader is applied as a backdrop effect bound to the captured
@@ -338,6 +343,7 @@ private fun DrawScope.drawShaderElement(
                 drawLayer(worlds.screensLayer)
                 worlds.scrimLayer?.let { drawLayer(it) }
             }
+            foregroundLayer?.let { translate(-foregroundOffset.x, -foregroundOffset.y) { drawLayer(it) } }
         }
     }
     shader.setStandardUniforms(
@@ -478,8 +484,13 @@ internal fun DrawScope.drawShaderSurface(
 
 /**
  * Draws the selection bubble through [shaderState]'s bubble shader: the same
- * backdrop composite as the surface, cropped to the bubble's footprint. The
+ * backdrop composite as the surface, cropped to the bubble's footprint, plus
+ * the optional [foregroundLayer] (the bar's icons, recorded in the bar's local
+ * space; [foregroundOffset] is the bubble's top-left in that space). The
  * shader masks the pill itself using its `radius` uniform.
+ *
+ * Always shader-only: the pipeline's hardware blur never runs ahead of the
+ * bubble shader (unlike the bar surface), so the pill samples sharp chrome.
  */
 internal fun DrawScope.drawShaderBubble(
     worlds: NavBarBackdropWorlds,
@@ -490,12 +501,13 @@ internal fun DrawScope.drawShaderBubble(
     width: Float,
     height: Float,
     radiusPx: Float,
-    blurPx: Float,
     alpha: Float,
     rootCropOffset: Offset,
     accentColor: Color,
     surfaceColor: Color,
-    compositeBaseColor: Color
+    compositeBaseColor: Color,
+    foregroundLayer: GraphicsLayer? = null,
+    foregroundOffset: Offset = Offset.Zero
 ) {
     shaderState.revision
     drawShaderElement(
@@ -508,12 +520,15 @@ internal fun DrawScope.drawShaderBubble(
         width = width,
         height = height,
         radiusPx = radiusPx,
-        blurPx = blurPx,
+        // Skip the blur effect for the bubble
+        blurPx = 0f,
         alpha = alpha,
         rootCropOffset = rootCropOffset,
         accentColor = accentColor,
         surfaceColor = surfaceColor,
-        compositeBaseColor = compositeBaseColor
+        compositeBaseColor = compositeBaseColor,
+        foregroundLayer = foregroundLayer,
+        foregroundOffset = foregroundOffset
     )
 }
 

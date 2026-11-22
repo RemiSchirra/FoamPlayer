@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -1016,6 +1017,9 @@ private class NavBarBubbleController(
     /** Records the bubble's backdrop crop, then draws it through the shader. */
     var bubbleLayer: GraphicsLayer? = null
 
+    /** The bar's icons, recorded so the bubble shader can sample them. */
+    var iconsLayer: GraphicsLayer? = null
+
     /** The bar surface's layout position in root coordinates (the worlds are recorded there). */
     var rootPosition: Offset = Offset.Zero
 
@@ -1354,8 +1358,8 @@ private class NavBarBubbleController(
         }
 
     /**
-     * Draws the pill in the bar surface's coordinate space, behind the icons
-     * (call it from the surface's drawBehind, after the surface itself). The
+     * Draws the pill in the bar surface's coordinate space, above the icons
+     * (call it from the bar's drawWithContent, after the content). The
      * footprint is the hit target's: slot width × [NavBarDimens.ItemHitTargetSize].
      */
     fun DrawScope.drawBubble(color: Color) {
@@ -1392,8 +1396,10 @@ private class NavBarBubbleController(
         val w = right - left
 
         // Plugin look: the shader masks the pill itself via its `radius`
-        // uniform and composites what's behind it. The pill's presence alpha
-        // (player dim, extra-row fade) rides on the layer's alpha.
+        // uniform and composites what's behind it, sampling sharp chrome —
+        // the bubble never runs the pipeline's hardware blur (unlike the
+        // bar surface). The pill's presence alpha (player dim, extra-row
+        // fade) rides on the layer's alpha.
         val state = shaderState
         val backdropWorlds = worlds
         val layer = bubbleLayer
@@ -1407,12 +1413,13 @@ private class NavBarBubbleController(
                 width = w,
                 height = h,
                 radiusPx = minOf(h, w) / 2f,
-                blurPx = state.pipelineBlurPx(state.bubbleShader),
                 alpha = alpha,
                 rootCropOffset = rootPosition + Offset(left, top),
                 accentColor = accentTintState?.color ?: Color.Unspecified,
                 surfaceColor = surfaceVariantColor,
-                compositeBaseColor = compositeBaseColor
+                compositeBaseColor = compositeBaseColor,
+                foregroundLayer = iconsLayer,
+                foregroundOffset = Offset(left, top)
             )
             return
         }
@@ -1452,6 +1459,7 @@ private fun rememberNavBarBubble(
     val scope = rememberCoroutineScope()
     // The bubble's own recorded layer when a navbar shader plugin is active.
     val bubbleLayer = rememberGraphicsLayer()
+    val iconsLayer = rememberGraphicsLayer()
 
     // Same slot layout as FoamNavigationItems / FoamNavExtraRow.
     val effectivePrimaryEnabled =
@@ -1483,6 +1491,7 @@ private fun rememberNavBarBubble(
     }
 
     controller.bubbleLayer = bubbleLayer
+    controller.iconsLayer = iconsLayer
     controller.shaderState = LocalNavBarShader.current
     controller.worlds = LocalNavBarBackdrop.current
     controller.accentTintState = LocalAccentTintState.current
@@ -1639,7 +1648,7 @@ fun FoamNavigationBar(
                     } else Modifier
                 )
                 .onGloballyPositioned { surfaceRootPosition = it.positionInRoot() }
-                .drawBehind {
+                .drawWithContent {
                     // Surface runs down through the bottom margin and system inset
                     val surfaceBottom = size.height +
                             navBarBottomInsetPx +
@@ -1679,7 +1688,10 @@ fun FoamNavigationBar(
                             )
                         }
                     }
-                    // Selection bubble: above the surface, behind the icons
+                    drawContentCaptured(
+                        bubble?.iconsLayer,
+                        shaderState != null && shaderWorlds != null && bubble != null
+                    )
                     bubble?.let { with(it) { drawBubble(bubbleColor) } }
                 },
             // Expansion grows the gap between the two rows
@@ -1887,7 +1899,7 @@ internal fun FloatingNavigationBar(
                     pillTopPx = it.positionInRoot().y
                     surfaceRootPosition = it.positionInRoot()
                 }
-                .drawBehind {
+                .drawWithContent {
                     val radiusPx = containerRadius.toPx()
                     val greyAlpha = if (navBarTransparentWhenPlayerOpen) {
                         playerClosedFraction()
@@ -1937,7 +1949,10 @@ internal fun FloatingNavigationBar(
                             alpha = greyAlpha
                         )
                     }
-                    // Selection bubble: above the surface, behind the icons
+                    drawContentCaptured(
+                        bubble?.iconsLayer,
+                        shaderState != null && shaderWorlds != null && bubble != null
+                    )
                     bubble?.let { with(it) { drawBubble(bubbleColor) } }
                 },
             // Expansion grows the gap between the two rows
