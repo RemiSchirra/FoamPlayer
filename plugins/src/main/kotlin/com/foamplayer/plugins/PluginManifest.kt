@@ -53,6 +53,8 @@ data class PluginManifest(
     val banner: String? = null,
     /** Relative path of a navbar plugin's AGSL shader asset. */
     val shader: String? = null,
+    /** Relative path of a navbar plugin's AGSL bubble shader asset, or null to reuse [shader]. */
+    val bubbleShader: String? = null,
     val kind: PluginKind = PluginKind.UNKNOWN,
     val settings: List<PluginSetting> = emptyList(),
     /** Variant wire name -> icon role name -> relative asset path. */
@@ -73,6 +75,7 @@ data class PluginManifest(
         icon?.let(::add)
         banner?.let(::add)
         shader?.let(::add)
+        bubbleShader?.let(::add)
         icons.values.forEach { it.values.forEach(::add) }
         fontAssets.values.forEach(::add)
         weights.values.forEach(::add)

@@ -45,6 +45,7 @@ object PluginParser {
         val icon = PluginJson.string(root, "icon")?.let(::normalizeOrThrow)
         val banner = PluginJson.string(root, "banner")?.let(::normalizeOrThrow)
         val shader = PluginJson.string(root, "shader")?.let(::normalizeOrThrow)
+        val bubbleShader = PluginJson.string(root, "bubbleShader")?.let(::normalizeOrThrow)
 
         val settings = (root["settings"] as? kotlinx.serialization.json.JsonArray)
             ?.mapNotNull { element -> parseSetting(element as? kotlinx.serialization.json.JsonObject) }
@@ -78,6 +79,7 @@ object PluginParser {
             icon = icon,
             banner = banner,
             shader = shader,
+            bubbleShader = bubbleShader,
             kind = kind,
             settings = settings,
             icons = icons,

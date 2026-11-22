@@ -43,11 +43,33 @@ private const val RadiusUniform = "radius"
 private const val AccentUniform = "accentColor"
 private const val SurfaceUniform = "surfaceColor"
 
+/** AGSL uniform declarations: `uniform float4 accentColor;`, `uniform float blur;`, `uniform shader chrome;`. */
+private val UniformDeclarationRegex = Regex(
+    "\\buniform\\s+[A-Za-z_][A-Za-z0-9_]*\\s+([A-Za-z_][A-Za-z0-9_]*)"
+)
+private val BlockCommentRegex = Regex("/\\*.*?\\*/", RegexOption.DOT_MATCHES_ALL)
+private val LineCommentRegex = Regex("//[^\\n]*")
+
 /**
- * The resolved navbar look plugin: its AGSL shader compiled into two
+ * The uniform names [source] declares. A uniform a shader does not declare
+ * must never be set: the platform throws, and on some versions its error
+ * path aborts outright (NewStringUTF on garbage in the "unable to find
+ * uniform" message), which no runCatching can catch.
+ */
+internal fun parseDeclaredUniforms(source: String): Set<String> {
+    val code = source
+        .replace(BlockCommentRegex, " ")
+        .replace(LineCommentRegex, " ")
+    return UniformDeclarationRegex.findAll(code).mapTo(HashSet()) { it.groupValues[1] }
+}
+
+/**
+ * The resolved navbar look plugin: its AGSL shaders compiled into two
  * [RuntimeShader] instances — one for the bar surface, one for the selection
  * bubble, so their per-frame geometry uniforms never collide — plus the
- * manifest's parameter values applied as custom uniforms.
+ * manifest's parameter values applied as custom uniforms. The bubble shader
+ * is the plugin's optional `bubbleShader` asset, or the main shader when the
+ * manifest does not declare one.
  *
  * A RenderEffect snapshots its shader's uniforms when it is created, so the
  * effects are rebuilt on every draw, after the uniforms are set.
@@ -59,6 +81,8 @@ private const val SurfaceUniform = "surfaceColor"
 class NavBarShaderState private constructor(
     internal val surfaceShader: RuntimeShader,
     internal val bubbleShader: RuntimeShader,
+    private val surfaceUniforms: Set<String>,
+    private val bubbleUniforms: Set<String>,
 ) {
     /** Bumped whenever custom uniforms change, so draws that read it re-run. */
     var revision by mutableIntStateOf(0)
@@ -110,22 +134,36 @@ class NavBarShaderState private constructor(
         revision++
     }
 
+    /** The uniform names [shader] was compiled with. */
+    internal fun uniformsFor(shader: RuntimeShader): Set<String> =
+        if (shader === surfaceShader) surfaceUniforms else bubbleUniforms
+
     /**
-     * Sets a manifest uniform on both shaders. A uniform the shader does not
-     * declare — or that the compiler stripped as unused — throws on set;
-     * skip it silently so any shader can use a subset of the contract.
+     * Sets a manifest uniform on each shader that declares it. A uniform a
+     * shader does not declare must never be set: the platform throws, and on
+     * some versions its error path aborts outright, so every set is gated on
+     * the uniforms parsed from each shader's source.
      */
     private inline fun setCustomUniform(name: String, block: RuntimeShader.(String) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        runCatching { surfaceShader.block(name) }
-        runCatching { bubbleShader.block(name) }
+        if (name in surfaceUniforms) runCatching { surfaceShader.block(name) }
+        if (name in bubbleUniforms) runCatching { bubbleShader.block(name) }
     }
 
     companion object {
+        /** [surfaceSource] draws the bar; [bubbleSource] draws the selection pill. */
         @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-        fun create(plugin: InstalledPlugin, source: String): NavBarShaderState {
-            return NavBarShaderState(RuntimeShader(source), RuntimeShader(source))
-                .also { it.applyParameters(plugin) }
+        fun create(
+            plugin: InstalledPlugin,
+            surfaceSource: String,
+            bubbleSource: String
+        ): NavBarShaderState {
+            return NavBarShaderState(
+                RuntimeShader(surfaceSource),
+                RuntimeShader(bubbleSource),
+                parseDeclaredUniforms(surfaceSource),
+                parseDeclaredUniforms(bubbleSource)
+            ).also { it.applyParameters(plugin) }
         }
     }
 }
@@ -140,14 +178,27 @@ fun rememberNavBarShaderState(plugin: InstalledPlugin?): NavBarShaderState? {
     if (plugin == null) return null
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
     val shaderPath = plugin.manifest.shader ?: return null
+    // The bubble shader is optional: without one the main shader is reused
+    // for the selection bubble.
+    val bubblePath = plugin.manifest.bubbleShader ?: shaderPath
     val context = LocalContext.current
     val source = remember(plugin.namespace, plugin.fingerprint) {
         runCatching {
             PluginAssets.readBytes(context, plugin, shaderPath)?.toString(Charsets.UTF_8)
         }.getOrNull()
     } ?: return null
-    val state = remember(plugin.namespace, plugin.fingerprint, source) {
-        runCatching { NavBarShaderState.create(plugin, source) }.getOrNull()
+    val bubbleSource = remember(plugin.namespace, plugin.fingerprint, bubblePath, source) {
+        if (bubblePath == shaderPath) {
+            source
+        } else {
+            // A bubble shader that fails to load falls back to the main one.
+            runCatching {
+                PluginAssets.readBytes(context, plugin, bubblePath)?.toString(Charsets.UTF_8)
+            }.getOrNull() ?: source
+        }
+    }
+    val state = remember(plugin.namespace, plugin.fingerprint, source, bubbleSource) {
+        runCatching { NavBarShaderState.create(plugin, source, bubbleSource) }.getOrNull()
     } ?: return null
     // Custom uniforms follow the plugin's parameter values: defaults are
     // applied once at creation, user tuning on every change.
@@ -212,6 +263,7 @@ val LocalNavBarBackdrop = compositionLocalOf<NavBarBackdropWorlds?> { null }
 private fun DrawScope.drawShaderElement(
     worlds: NavBarBackdropWorlds,
     shader: RuntimeShader,
+    declaredUniforms: Set<String>,
     layer: GraphicsLayer,
     localLeft: Float,
     localTop: Float,
@@ -225,6 +277,10 @@ private fun DrawScope.drawShaderElement(
     compositeBaseColor: Color
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    // The shader is applied as a backdrop effect bound to the captured
+    // layers; without its `chrome` child it cannot be, so the element is
+    // skipped rather than risk a draw-time crash.
+    if (ChromeUniform !in declaredUniforms) return
     if (width < 1f || height < 1f || alpha <= 0.001f) return
     val w = width.roundToInt().coerceAtLeast(1)
     val h = height.roundToInt().coerceAtLeast(1)
@@ -269,7 +325,13 @@ private fun DrawScope.drawShaderElement(
             }
         }
     }
-    shader.setStandardUniforms(Size(w.toFloat(), h.toFloat()), radiusPx, accentColor, surfaceColor)
+    shader.setStandardUniforms(
+        declaredUniforms,
+        Size(w.toFloat(), h.toFloat()),
+        radiusPx,
+        accentColor,
+        surfaceColor
+    )
     layer.topLeft = IntOffset(localLeft.roundToInt(), localTop.roundToInt())
     layer.alpha = alpha.coerceIn(0f, 1f)
     layer.clip = true
@@ -362,6 +424,7 @@ internal fun DrawScope.drawShaderSurface(
     drawShaderElement(
         worlds = worlds,
         shader = shaderState.surfaceShader,
+        declaredUniforms = shaderState.uniformsFor(shaderState.surfaceShader),
         layer = surfaceLayer,
         localLeft = localLeft,
         localTop = localTop,
@@ -377,9 +440,9 @@ internal fun DrawScope.drawShaderSurface(
 }
 
 /**
- * Draws the selection bubble through [shaderState]: the same backdrop
- * composite as the surface, cropped to the bubble's footprint. The shader
- * masks the pill itself using its `radius` uniform.
+ * Draws the selection bubble through [shaderState]'s bubble shader: the same
+ * backdrop composite as the surface, cropped to the bubble's footprint. The
+ * shader masks the pill itself using its `radius` uniform.
  */
 internal fun DrawScope.drawShaderBubble(
     worlds: NavBarBackdropWorlds,
@@ -400,6 +463,7 @@ internal fun DrawScope.drawShaderBubble(
     drawShaderElement(
         worlds = worlds,
         shader = shaderState.bubbleShader,
+        declaredUniforms = shaderState.uniformsFor(shaderState.bubbleShader),
         layer = bubbleLayer,
         localLeft = localLeft,
         localTop = localTop,
@@ -414,33 +478,43 @@ internal fun DrawScope.drawShaderBubble(
     )
 }
 
-/** Applies the per-frame standard uniforms to a navbar shader. */
+/** Applies the per-frame standard uniforms [declared] contains. */
 private fun RuntimeShader.setStandardUniforms(
+    declared: Set<String>,
     sizePx: Size,
     radiusPx: Float,
     accentColor: Color,
     surfaceColor: Color
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-    // Uniforms the shader does not declare throw on set; skip silently.
-    runCatching { setFloatUniform(SizeUniform, sizePx.width, sizePx.height) }
-    runCatching { setFloatUniform(RadiusUniform, radiusPx) }
-    runCatching {
-        setFloatUniform(
-            AccentUniform,
-            accentColor.red,
-            accentColor.green,
-            accentColor.blue,
-            accentColor.alpha
-        )
+    // A uniform the shader does not declare must never be set: the platform
+    // throws, and on some versions its error path aborts outright.
+    if (SizeUniform in declared) {
+        runCatching { setFloatUniform(SizeUniform, sizePx.width, sizePx.height) }
     }
-    runCatching {
-        setFloatUniform(
-            SurfaceUniform,
-            surfaceColor.red,
-            surfaceColor.green,
-            surfaceColor.blue,
-            surfaceColor.alpha
-        )
+    if (RadiusUniform in declared) {
+        runCatching { setFloatUniform(RadiusUniform, radiusPx) }
+    }
+    if (AccentUniform in declared) {
+        runCatching {
+            setFloatUniform(
+                AccentUniform,
+                accentColor.red,
+                accentColor.green,
+                accentColor.blue,
+                accentColor.alpha
+            )
+        }
+    }
+    if (SurfaceUniform in declared) {
+        runCatching {
+            setFloatUniform(
+                SurfaceUniform,
+                surfaceColor.red,
+                surfaceColor.green,
+                surfaceColor.blue,
+                surfaceColor.alpha
+            )
+        }
     }
 }

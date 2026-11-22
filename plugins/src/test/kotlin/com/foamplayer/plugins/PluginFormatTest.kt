@@ -95,13 +95,22 @@ class PluginFormatTest {
             fail("unknown kind must be refused")
         } catch (_: PluginException) {
         }
-        for (kind in listOf("player", "navbar", "background")) {
+        for (kind in listOf("player", "background")) {
             try {
                 PluginParser.parse("""{ "id":"a", "name":"A", "version":"1", "kind":"$kind" }""")
                 fail("$kind is reserved and must be refused until its renderer ships")
             } catch (expected: PluginException) {
                 assertTrue(expected.message!!.contains("not supported"))
             }
+        }
+    }
+
+    @Test
+    fun `navbar plugin needs a shader`() {
+        try {
+            PluginParser.parse("""{ "id":"a", "name":"A", "version":"1", "kind":"navbar" }""")
+            fail("a navbar plugin without a shader must be refused")
+        } catch (_: PluginException) {
         }
     }
 
@@ -177,6 +186,22 @@ class PluginFormatTest {
                  "assets": { "regular": "f.ttf" }, "license": "" }"""
         )
         assertNull(withoutLicense.license)
+    }
+
+    @Test
+    fun `navbar bubble shader is optional and path-normalized`() {
+        val withBubble = PluginParser.parse(
+            """{ "id":"a", "name":"A", "version":"1", "kind":"navbar",
+                 "shader": "frosted.agsl", "bubbleShader": ".\\bubble.agsl" }"""
+        )
+        assertEquals("frosted.agsl", withBubble.shader)
+        assertEquals("bubble.agsl", withBubble.bubbleShader)
+        assertEquals(setOf("frosted.agsl", "bubble.agsl"), withBubble.referencedAssets())
+        val withoutBubble = PluginParser.parse(
+            """{ "id":"a", "name":"A", "version":"1", "kind":"navbar",
+                 "shader": "frosted.agsl" }"""
+        )
+        assertNull(withoutBubble.bubbleShader)
     }
 
     // ---- PluginPaths -------------------------------------------------------

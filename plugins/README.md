@@ -239,6 +239,7 @@ Variant names map to the app's icon styles; role names map to the app's
 ```json
 "kind": "navbar",
 "shader": "frosted.agsl",
+"bubbleShader": "frosted-bubble.agsl",
 "settings": [
   { "key": "blur", "label": "Blur", "type": "range", "min": 0, "max": 30, "step": 1, "default": 14 }
 ]
@@ -249,7 +250,10 @@ Variant names map to the app's icon styles; role names map to the app's
   runtime by `android.graphics.RuntimeShader`. Shaders need Android 13+; on
   older devices every navbar plugin renders the default solid look.
 - The shader replaces the bar's solid background entirely. With bubble mode
-  on, the same shader (a second shader instance) renders the selection pill.
+  on, a second shader instance renders the selection pill. A plugin may
+  declare an optional `bubbleShader` asset (an AGSL file with the same
+  contract) drawn instead of the main shader for the pill; without one the
+  main shader is reused.
 - The selection lives in Settings > User interface > Navigation bar, in an
   enum listing **Default** plus every installed navbar plugin.
 

@@ -2,11 +2,12 @@
   "apiVersion": 1,
   "id": "navbar-frosted",
   "name": "Frosted",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "FoamPlayer",
   "description": "A frosted glass navigation bar: shows what is behind it, blurred and softly tinted with the app's colors. Shipped with FoamPlayer as a built-in navbar shader.",
   "kind": "navbar",
   "shader": "frosted.agsl",
+  "bubbleShader": "frosted-bubble.agsl",
   "settings": [
     {
       "key": "blur",
@@ -37,6 +38,16 @@
       "step": 0.05,
       "default": 0.2,
       "description": "How strongly the bar blends with the app's accent color"
+    },
+    {
+      "key": "alpha",
+      "label": "Bubble alpha",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.15,
+      "description": "Transparency of the selection bubble"
     }
   ],
   "license": "GPLv3",
