@@ -158,6 +158,14 @@ class NavBarShaderState private constructor(
         if (shader === surfaceShader) surfaceUniforms else bubbleUniforms
 
     /**
+     * True when the surface shader can render (it declares the `chrome`
+     * sampler). Chrome-less shaders are skipped rather than drawn: the
+     * element would come out empty, so callers keep the default solid look.
+     */
+    internal val canRenderSurfaceShader: Boolean
+        get() = ChromeUniform in surfaceUniforms
+
+    /**
      * Sets a manifest uniform on each shader that declares it. A uniform a
      * shader does not declare must never be set: the platform throws, and on
      * some versions its error path aborts outright, so every set is gated on
@@ -474,9 +482,11 @@ private fun logCaptureState(
 }
 
 /**
- * Draws the bar surface through [shaderState] with the shared element
- * pipeline ([drawShaderElement]). The surface rect is the bar surface
- * including its extensions; [radiusPx] is 0 for the rectangular docked bar.
+ * Draws a chrome surface through [shaderState] with the shared element
+ * pipeline ([drawShaderElement]) — the navbar bar (docked and floating, with
+ * its extensions) or the mini player card container. The surface rect is the
+ * element's footprint; [radiusPx] is 0 for the rectangular docked bar, the
+ * surface's rounding otherwise.
  */
 internal fun DrawScope.drawShaderSurface(
     worlds: NavBarBackdropWorlds,

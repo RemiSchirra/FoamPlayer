@@ -43,18 +43,20 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -84,12 +86,16 @@ import com.foamplayer.app.audio.engine.PlaybackState
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.data.settings.MarqueeMode
+import com.foamplayer.app.ui.navigation.LocalNavBarBackdrop
+import com.foamplayer.app.ui.navigation.LocalNavBarShader
 import com.foamplayer.app.ui.navigation.NavBarDimens
+import com.foamplayer.app.ui.navigation.drawShaderSurface
 import com.foamplayer.app.ui.screens.player.PlayerDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.LocalAccentTintState
+import com.foamplayer.app.ui.theme.SurfaceVariantAccentTint
 import com.foamplayer.app.ui.theme.foamSurface
-import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import com.foamplayer.app.ui.utils.AlbumArtPaletteCache
 import com.foamplayer.app.ui.utils.pressShrink
 import com.foamplayer.app.ui.utils.rememberPausedArtScale
@@ -299,6 +305,11 @@ private val ExpandedTopInset = 32.dp
  * The layer is window-sized and shaped by a clip outline computed in the draw
  * phase, so it tracks the artwork in the same frame and never recomposes. It
  * applies [opacity] itself: a fade on an ancestor would clip it to the card.
+ *
+ * With a navbar shader plugin selected, the surface renders through the
+ * plugin's shader too — the same backdrop composite the navbar surface
+ * samples, cropped to the container rect — replacing the solid color. The
+ * solid look stays as the fallback before the geometry is measured.
  */
 @Composable
 private fun MiniPlayerContainer(
@@ -317,6 +328,22 @@ private fun MiniPlayerContainer(
     val expandedInsetPx = with(density) { ExpandedTopInset.toPx() }
     val elevationPx = with(density) { 8.dp.toPx() }
 
+    // Navbar shader look: when a navbar plugin is selected, the card's
+    // container renders through the plugin's shader as well. Chrome-less
+    // shaders are skipped (the element would come out empty), so the solid
+    // look stays.
+    val shaderState = LocalNavBarShader.current
+    val shaderWorlds = LocalNavBarBackdrop.current
+    val shaderActive = shaderState != null && shaderWorlds != null &&
+            shaderState.canRenderSurfaceShader
+    // The shader contract's surface color: the app's surfaceVariant, not
+    // tinted (read in composition; drawBehind is not composable).
+    val shaderSurfaceColor = FoamTheme.colors.surfaceVariant
+    // The recorded chrome composite's base: the plain theme background.
+    val compositeBase = FoamTheme.colors.background
+    val accentTint = LocalAccentTintState.current
+    val shaderSurfaceLayer = rememberGraphicsLayer()
+
     Box(
         modifier = modifier
             .onGloballyPositioned {
@@ -333,25 +360,22 @@ private fun MiniPlayerContainer(
             .graphicsLayer {
                 val t = expansion()
                 val ready = rootSize != IntSize.Zero
-                val left = card.left.toFloat()
-                val top = card.top.toFloat()
-                val art = artTop()
-                val flyingTop = when {
-                    t == 0f -> top
-                    art.isNaN() -> lerp(top, 0f, t)
-                    else -> minOf(top, art - lerp(insetPx, expandedInsetPx, t))
-                }
-                val rect = RoundRect(
-                    left = lerp(left, 0f, t),
-                    top = flyingTop,
-                    right = lerp(card.right.toFloat(), rootSize.width.toFloat(), t),
-                    bottom = lerp(card.bottom.toFloat(), rootSize.height.toFloat(), t),
-                    cornerRadius = CornerRadius(lerp(radiusPx, 0f, t))
+                val rect = containerRect(
+                    card = card,
+                    rootSize = rootSize,
+                    expansion = t,
+                    artTop = artTop(),
+                    radiusPx = radiusPx,
+                    insetPx = insetPx,
+                    expandedInsetPx = expandedInsetPx
                 )
-                translationX = if (ready) -left else 0f
-                translationY = if (ready) -top else 0f
+                translationX = if (ready) -card.left.toFloat() else 0f
+                translationY = if (ready) -card.top.toFloat() else 0f
                 alpha = opacity()
-                shadowElevation = elevationPx * (1f - t)
+                // The shader surface is translucent: an elevation shadow
+                // would ring through it, so the plugin look renders without
+                // one (the navbar surface drops its shadow too).
+                shadowElevation = if (shaderActive) 0f else elevationPx * (1f - t)
                 clip = true
                 shape = object : Shape {
                     override fun createOutline(
@@ -363,7 +387,81 @@ private fun MiniPlayerContainer(
                     )
                 }
             }
-            .foamSurfaceVariant()
+            .drawBehind {
+                if (shaderState != null && shaderWorlds != null && shaderActive &&
+                    rootSize != IntSize.Zero && opacity() > 0.001f
+                ) {
+                    val t = expansion()
+                    val rect = containerRect(
+                        card = card,
+                        rootSize = rootSize,
+                        expansion = t,
+                        artTop = artTop(),
+                        radiusPx = radiusPx,
+                        insetPx = insetPx,
+                        expandedInsetPx = expandedInsetPx
+                    )
+                    // Plugin look: the shader composites what's behind the
+                    // card and replaces the solid surface entirely. The layer
+                    // alpha above applies the container fade, the clip shape
+                    // keeps the corners round.
+                    drawShaderSurface(
+                        worlds = shaderWorlds,
+                        shaderState = shaderState,
+                        surfaceLayer = shaderSurfaceLayer,
+                        localLeft = rect.left,
+                        localTop = rect.top,
+                        width = rect.width,
+                        height = rect.height,
+                        radiusPx = lerp(radiusPx, 0f, t),
+                        blurPx = shaderState.pipelineBlurPx(shaderState.surfaceShader),
+                        alpha = 1f,
+                        rootCropOffset = Offset(rect.left, rect.top),
+                        accentColor = accentTint.color,
+                        surfaceColor = shaderSurfaceColor,
+                        compositeBaseColor = compositeBase
+                    )
+                } else {
+                    // Default solid look; also the shader look's fallback
+                    // before the container geometry is measured.
+                    drawRect(
+                        color = accentTint.resolve(shaderSurfaceColor, SurfaceVariantAccentTint)
+                    )
+                }
+            }
+    )
+}
+
+/**
+ * The container's visible surface rect in root-aligned drawing coordinates:
+ * at [expansion] 0 the card; at 1 the window. Its top follows the flying
+ * artwork ([artTop], root pixels, NaN when unknown) with a gap that grows from
+ * [insetPx] to [expandedInsetPx]. Shared by the shape clip and the navbar
+ * shader draw so both track the same geometry per frame.
+ */
+private fun containerRect(
+    card: IntRect,
+    rootSize: IntSize,
+    expansion: Float,
+    artTop: Float,
+    radiusPx: Float,
+    insetPx: Float,
+    expandedInsetPx: Float
+): RoundRect {
+    val t = expansion
+    val left = card.left.toFloat()
+    val top = card.top.toFloat()
+    val flyingTop = when {
+        t == 0f -> top
+        artTop.isNaN() -> lerp(top, 0f, t)
+        else -> minOf(top, artTop - lerp(insetPx, expandedInsetPx, t))
+    }
+    return RoundRect(
+        left = lerp(left, 0f, t),
+        top = flyingTop,
+        right = lerp(card.right.toFloat(), rootSize.width.toFloat(), t),
+        bottom = lerp(card.bottom.toFloat(), rootSize.height.toFloat(), t),
+        cornerRadius = CornerRadius(lerp(radiusPx, 0f, t))
     )
 }
 

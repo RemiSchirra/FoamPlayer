@@ -254,6 +254,11 @@ Variant names map to the app's icon styles; role names map to the app's
   declare an optional `bubbleShader` asset (an AGSL file with the same
   contract) drawn instead of the main shader for the pill; without one the
   main shader is reused.
+- The shader also renders the mini player card's container (its solid
+  `surfaceVariant` background) in the docked and floating navbar modes: same
+  contract, the element rect is the card's, which expands to the window and
+  fades out behind the full player. In the attached mode the card's container
+  is the bar's surface extension, already covered by the bar shader.
 - The selection lives in Settings > User interface > Navigation bar, in an
   enum listing **Default** plus every installed navbar plugin.
 
@@ -262,8 +267,8 @@ Variant names map to the app's icon styles; role names map to the app's
 | uniform                        | meaning                                                     |
 |--------------------------------|--------------------------------------------------------------|
 | `uniform shader chrome;`       | the pixels behind the element: the app's backdrop layers plus the screen content, cropped to the element's rect (the navbar itself is excluded, so a shader never samples itself) |
-| `uniform float2 size;`         | the element's size in px (the bar surface, including its extension under the system inset / over the mini player) |
-| `uniform float radius;`        | corner radius in px (0 for the docked bar)                  |
+| `uniform float2 size;`         | the element's size in px (the bar surface — including its extension — or the mini player card container) |
+| `uniform float radius;`        | corner radius in px (0 for the docked bar, the surface's rounding otherwise) |
 | `uniform float4 accentColor;`  | the app's current accent color (straight alpha, 0–1)        |
 | `uniform float4 surfaceColor;` | the app's surface color, not tinted                         |
 
