@@ -22,8 +22,10 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Icon
 import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,6 +65,7 @@ import com.foamplayer.plugins.PluginKind
 import com.foamplayer.plugins.PluginPreview
 import com.foamplayer.plugins.PluginSetting
 import com.foamplayer.plugins.PluginSettingType
+import com.foamplayer.plugins.PluginValues
 import kotlinx.coroutines.launch
 
 /** Alpha of fallback icons (roles the pack does not draw) in the preview grid. */
@@ -631,13 +634,36 @@ private fun PluginSettingRow(
             PluginSettingType.RANGE -> {
                 val min = setting.min ?: 0f
                 val max = setting.max ?: 1f
+                // The thumb tracks the raw drag from the row's own state, so a
+                // commit landing mid-drag never yanks it. Only the readout and
+                // the committed value snap onto the manifest's step grid
+                // (default 1 when the manifest declares none).
+                var localValue by remember {
+                    mutableFloatStateOf(value?.toFloatOrNull()?.coerceIn(min, max) ?: min)
+                }
+                // Last value written to the store: a realtime commit fires only
+                // when the snapped value crosses a grid point, never per frame.
+                var committed by remember { mutableStateOf(value) }
+                LaunchedEffect(value) {
+                    if (value != committed) {
+                        committed = value
+                        localValue = value?.toFloatOrNull()?.coerceIn(min, max) ?: min
+                    }
+                }
                 FoamSliderItem(
                     title = setting.label,
                     description = setting.description,
-                    value = value?.toFloatOrNull()?.coerceIn(min, max) ?: min,
+                    value = localValue,
                     valueRange = min..max,
-                    valueDisplay = value ?: min.toString(),
-                    onValueChange = { onChange(it.toString()) }
+                    valueDisplay = PluginValues.snappedStep(localValue, min, max, setting.step),
+                    onValueChange = { raw ->
+                        localValue = raw
+                        val snapped = PluginValues.snappedStep(raw, min, max, setting.step)
+                        if (snapped != committed) {
+                            committed = snapped
+                            onChange(snapped)
+                        }
+                    }
                 )
             }
             PluginSettingType.TEXT, PluginSettingType.COLOR -> Column {

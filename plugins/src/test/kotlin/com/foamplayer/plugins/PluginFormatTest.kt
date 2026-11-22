@@ -269,6 +269,22 @@ class PluginFormatTest {
         assertEquals(7, PluginValues.color(null, 7))
     }
 
+    @Test
+    fun `range values snap onto the step grid`() {
+        // The navbar blur shape: step 1 over 0..30.
+        assertEquals("14", PluginValues.snappedStep(13.8456f, 0f, 30f, 1f))
+        assertEquals("30", PluginValues.snappedStep(99f, 0f, 30f, 1f))
+        assertEquals("0", PluginValues.snappedStep(-5f, 0f, 30f, 1f))
+        // Fractional steps round onto their own grid, without float drift.
+        assertEquals("0.3", PluginValues.snappedStep(0.33f, 0f, 1f, 0.1f))
+        assertEquals("0.5", PluginValues.snappedStep(0.51f, 0f, 1f, 0.5f))
+        // A missing or invalid step snaps to the default (1).
+        assertEquals("14", PluginValues.snappedStep(13.5f, 0f, 30f, null))
+        assertEquals("14", PluginValues.snappedStep(13.5f, 0f, 30f, 0f))
+        assertEquals("14", PluginValues.snappedStep(13.5f, 0f, 30f, -2f))
+        assertEquals("14", PluginValues.snappedStep(13.5f, 0f, 30f, Float.NaN))
+    }
+
     // ---- Secondary values --------------------------------------------------
 
     @Test
