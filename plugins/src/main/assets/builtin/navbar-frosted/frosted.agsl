@@ -1,7 +1,3 @@
-// Frosted: a frosted glass navigation bar. The backdrop blur is true and
-// hardware-accelerated: the app chains the platform's RenderEffect blur
-// ahead of this shader (radius = the `blur` parameter), so `chrome` arrives
-// already blurred and this shader only tints and masks.
 uniform shader chrome;
 uniform float2 size;
 uniform float radius;
@@ -11,13 +7,13 @@ uniform float4 surfaceColor;
 uniform float dim;
 uniform float accentAlpha;
 
-// Signed distance to a rounded rectangle (negative inside).
+// SDF rounded rectangle
 float sdRoundRect(float2 p, float2 halfSize, float r) {
     float2 q = abs(p) - halfSize + float2(r);
     return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
 }
 
-// Samples the already-blurred backdrop, clamped to the recorded region.
+// Samples may be already blurred by the app
 half4 sampleChrome(float2 p) {
     return chrome.eval(clamp(p, float2(0.0), max(size - float2(1.0), float2(0.0))));
 }
@@ -27,8 +23,7 @@ half4 main(float2 coord) {
     float r = clamp(radius, 0.0, min(halfSize.x, halfSize.y));
     float d = sdRoundRect(coord - halfSize, halfSize, r);
 
-    // Outside the silhouette: transparent. Sampling is clamped, so without
-    // this the output would be opaque over the whole filter area.
+    // Transparent outsite of the container
     float coverage = clamp(0.5 - d, 0.0, 1.0);
     if (coverage <= 0.0) {
         return half4(0.0);
@@ -40,5 +35,10 @@ half4 main(float2 coord) {
     float3 tint = mix(surfaceColor.rgb, accentColor.rgb, clamp(accentAlpha, 0.0, 1.0) * accentColor.a);
     float3 rgb = mix(c.rgb, tint, clamp(dim, 0.0, 1.0));
 
-    return half4(clamp(float4(rgb, c.a), float4(0.0), float4(1.0)) * coverage);
+    // Thin outline with 5% accentColor addition
+    float outline = smoothstep(-3.0, -1.0, d*0.75) * 0.05 * accentColor.a;
+    float3 outRgb = accentColor.rgb * outline + rgb * (1.0 - outline);
+    float outA = outline + c.a * (1.0 - outline);
+
+    return half4(clamp(float4(outRgb, outA), float4(0.0), float4(1.0)) * coverage);
 }
