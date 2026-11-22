@@ -18,6 +18,13 @@ half4 sampleChrome(float2 p) {
     return chrome.eval(clamp(p, float2(0.0), max(size - float2(1.0), float2(0.0))));
 }
 
+// Hash-based white noise in [0, 1), used for grain
+float hash12(float2 p) {
+    float3 p3 = fract(p.xyx * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
 half4 main(float2 coord) {
     float2 halfSize = size * 0.5;
     float r = clamp(radius, 0.0, min(halfSize.x, halfSize.y));
@@ -31,9 +38,15 @@ half4 main(float2 coord) {
 
     float4 c = float4(sampleChrome(coord));
 
-    // Tint: the surface color, shifted toward the accent, mixed in by `dim`.
-    float3 tint = mix(surfaceColor.rgb, accentColor.rgb, clamp(accentAlpha, 0.0, 1.0) * accentColor.a);
+    // Tint and dim the surface
+    float accentMix = clamp(accentAlpha, 0.0, 1.0) * accentColor.a * 0.5;
+    float3 tint = mix(surfaceColor.rgb, accentColor.rgb, accentMix);
     float3 rgb = mix(c.rgb, tint, clamp(dim, 0.0, 1.0));
+
+    // Grain: fine per-pixel noise, scaled with how frosted the surface is.
+    float g = hash12(floor(coord)) - 0.5;
+    float grainAmt = 0.04 * mix(0.35, 1.0, clamp(dim, 0.0, 1.0));
+    rgb += g * grainAmt;
 
     // Thin outline with 5% accentColor addition
     float outline = smoothstep(-3.0, -1.0, d*0.75) * 0.05 * accentColor.a;
