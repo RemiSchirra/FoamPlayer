@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -56,10 +58,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -121,6 +125,15 @@ private const val DockedInsetScrimAlpha = 0.3f
 
 /** How much the bubble mode's selection pill grows while it is dragged. */
 private const val NavBarBubbleDragScale = 1.08f
+
+/** How much the floating/attached chrome shrinks while a finger presses or drags on the bar. */
+private const val NavBarShrinkScale = 0.98f
+
+/**
+ * Where the shrink pivot sits between the navbar's center and the bubble:
+ * 0 = navbar center, 1 = on the bubble, 0.5 = midway between the two.
+ */
+private const val NavBarShrinkPivotBubbleFraction = 0.5f
 
 /** Max extra width (fraction) the bubble gains when it moves horizontally at full speed. */
 private const val NavBarBubbleStretchX = 0.3f
@@ -979,6 +992,39 @@ private enum class BubbleRow { Main, Extra }
 private fun blendPx(from: Float, to: Float, fraction: Float): Float = from + (to - from) * fraction
 
 /**
+ * Shared shrink state of the floating bar and, in attached mode, the mini player
+ * card: while a finger presses or drags on the bar the whole bottom chrome shrinks
+ * toward the bubble and springs back on release, so the card follows the bar's
+ * edges (see [NavBarShrinkScale]).
+ *
+ * The pivot is the bubble's drawn position (see [NavBarBubbleController.shrinkOrigin]),
+ * resolved at draw time by the bar and published here in root coordinates for the
+ * attached card to mirror (see [pivotX]/[pivotY]).
+ */
+internal class NavBarShrinkState {
+    /** 1 = full size; shrinks to [NavBarShrinkScale] while a finger holds the bar. */
+    val scale = Animatable(1f)
+
+    /** Shrink pivot in root coordinates, resolved at draw time from the bubble's position. */
+    var pivotX by mutableFloatStateOf(0f)
+    var pivotY by mutableFloatStateOf(0f)
+
+    internal var job: Job? = null
+}
+
+/** Press on the bar: shrink (an ease-out press-in that settles gently on target). */
+internal fun NavBarShrinkState.press(scope: CoroutineScope) {
+    job?.cancel()
+    job = scope.launch { scale.animateTo(NavBarShrinkScale, FoamMotion.Spec.chromeShrinkIn) }
+}
+
+/** Release/cancel: instantly cancels the press-in and eases back out to full size. */
+internal fun NavBarShrinkState.release(scope: CoroutineScope) {
+    job?.cancel()
+    job = scope.launch { scale.animateTo(1f, FoamMotion.Spec.chromeShrinkReturn) }
+}
+
+/**
  * State of the bubble mode's selection pill, shared by the main and the extra row.
  *
  * The bubble sits on ONE row at a time. Its position is described by:
@@ -999,6 +1045,9 @@ private fun blendPx(from: Float, to: Float, fraction: Float): Float = from + (to
  * - With the player open (the bubble is otherwise hidden), the drag fades it in;
  *   on release it stays visible when the drop navigates (the player is closing)
  *   and fades back out otherwise.
+ * - While a finger presses or drags on it, the floating/attached chrome shrinks toward
+ *   the bubble (the pivot, resolved at draw time — see [shrinkOrigin]/[NavBarShrinkState]);
+ *   the bubble itself cancels the shrink and stays fixed (see [drawBubble]).
  */
 private class NavBarBubbleController(
     private val scope: CoroutineScope,
@@ -1091,6 +1140,13 @@ private class NavBarBubbleController(
 
     /** True while the finger holds the bubble; drives the scale-up. */
     var dragging by mutableStateOf(false)
+
+    /**
+     * Shared shrink state of the chrome (see [NavBarShrinkState]), wired by
+     * [FloatingNavigationBar]: the bar's gestures drive it, and the attached mini
+     * player card mirrors it. Null when the bar doesn't shrink (docked).
+     */
+    var shrinkState: NavBarShrinkState? = null
 
     // ---- Internal state ----
     private var columnWidthPx = 0f
@@ -1337,6 +1393,37 @@ private class NavBarBubbleController(
         }
     }
 
+    // ---- Bar shrink: the chrome presses in toward the bubble ----
+
+    /** Press on the bar: shrink (pivot = the bubble's drawn position, see [shrinkOrigin]). */
+    fun onBarPress() {
+        shrinkState?.press(scope)
+    }
+
+    /** Release/cancel: spring back to full size (the icons' pressShrink down-up pop). */
+    fun onBarRelease() {
+        shrinkState?.release(scope)
+    }
+
+    /**
+     * The shrink pivot, in the bar surface's coordinates (px): a blend of the
+     * navbar's center and the bubble's drawn center, weighted by
+     * [NavBarShrinkPivotBubbleFraction]. The chrome presses in toward it while a
+     * finger holds the bar (see [NavBarShrinkState]), and [drawBubble] cancels the
+     * shrink on the bubble's own footprint so only the bar scales.
+     */
+    fun shrinkOrigin(size: Size): Offset {
+        val expand = expandFraction.coerceIn(0f, 1f)
+        val blend = drawnBlend()
+        val bubbleX = edgePx + if (dragging) dragCenterX else xFraction.value * rowWidthPx
+        val bubbleY = blendPx(mainCenterY(size.height), extraCenterY(expand), blend)
+        val fraction = NavBarShrinkPivotBubbleFraction.coerceIn(0f, 1f)
+        return Offset(
+            lerp(size.width / 2, bubbleX, fraction),
+            lerp(size.height / 2, bubbleY, fraction)
+        )
+    }
+
     /**
      * Drag detector for the whole bar (both rows), applied on the bar's surface —
      * an ancestor of every item clickable, so taps fall through to the icons and
@@ -1361,6 +1448,28 @@ private class NavBarBubbleController(
         }
 
     /**
+     * Passive press watcher for the bar surface (floating/attached bars): while any
+     * finger is down on the bar the chrome shrinks toward the bubble and springs back
+     * on release (see [onBarPress]/[onBarRelease]). It listens on the initial pass and
+     * never consumes, so taps still fall through to the icons and drags past the touch
+     * slop still grab the bubble (see [gestureModifier]).
+     */
+    fun barShrinkModifier(): Modifier = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onBarPress()
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.none { it.pressed }) break
+                }
+            } finally {
+                onBarRelease()
+            }
+        }
+    }
+
+    /**
      * Draws the pill in the bar surface's coordinate space, above the icons
      * (call it from the bar's drawWithContent, after the content). The
      * footprint is the hit target's: slot width × [NavBarDimens.ItemHitTargetSize].
@@ -1379,11 +1488,23 @@ private class NavBarBubbleController(
 
         val rowW = size.width - 2 * edgePx
         val width = blendPx(slotWidthPx(mainCount, rowW), slotWidthPx(extraCount, rowW), blend)
-        val centerX = edgePx + if (dragging) dragCenterX else xFraction.value * rowW
-        val centerY = blendPx(mainCenterY(size.height), extraCenterY(expand), blend)
+        var centerX = edgePx + if (dragging) dragCenterX else xFraction.value * rowW
+        var centerY = blendPx(mainCenterY(size.height), extraCenterY(expand), blend)
         val scale = scaleAnim.value * presence
-        val baseW = width * scale
-        val baseH = itemHeightPx * scale
+        var baseW = width * scale
+        var baseH = itemHeightPx * scale
+
+        // Only the bar scales: the chrome shrinks toward this bubble (the pivot), so
+        // the bubble's own footprint cancels the shrink around it and stays fixed.
+        val barShrink = shrinkState?.scale?.value ?: 1f
+        if (barShrink < 0.999f) {
+            val pivot = shrinkOrigin(size)
+            centerX = pivot.x + (centerX - pivot.x) / barShrink
+            centerY = pivot.y + (centerY - pivot.y) / barShrink
+            baseW /= barShrink
+            baseH /= barShrink
+        }
+
         val extraW = baseW * stretchX
         val extraH = baseH * stretchY
 
@@ -1781,7 +1902,13 @@ internal fun FloatingNavigationBar(
     navBarTransparentWhenPlayerOpen: Boolean = false,
     expandFraction: Float = 0f,
     onToggleExpand: () -> Unit = {},
-    bubbleMode: Boolean = false
+    bubbleMode: Boolean = false,
+    /**
+     * Shared shrink state of the bottom chrome (see [NavBarShrinkState]): this bar's
+     * gestures drive it, and in attached mode the mini player card mirrors it. Null
+     * when there is nothing to mirror.
+     */
+    shrinkState: NavBarShrinkState? = null
 ) {
     val miniImageRadius = (NavBarDimens.MiniPlayerArtSize / 2) * FoamTheme.shapes.miniPlayerRounding
     // Attached: match the card's radius. Standalone: fully round ends.
@@ -1815,6 +1942,9 @@ internal fun FloatingNavigationBar(
         onToggleExpand = onToggleExpand
     )
     val bubbleColor = FoamTheme.accentColor.copy(alpha = NavBarBubbleAlpha)
+
+    // The bar's gestures drive the shared shrink; the pivot is published at draw time.
+    bubble?.shrinkState = shrinkState
 
     // Measured top of the pill, used with the card's top to size the attached extension
     var pillTopPx by remember { mutableStateOf(Float.NaN) }
@@ -1881,8 +2011,9 @@ internal fun FloatingNavigationBar(
                             (NavBarDimens.ExtraRowHeight + NavBarDimens.ExtraRowExpandedSpacing) * expandFraction
                 )
                 .consumeTaps()
-                // Bubble drag covers both rows
+                // Bubble drag covers both rows; any press shrinks the chrome toward the bubble
                 .then(bubble?.gestureModifier() ?: Modifier)
+                .then(bubble?.barShrinkModifier() ?: Modifier)
                 // clip stays off so the attached extension drawn outside the bounds survives
                 .graphicsLayer {
                     shape = RoundedCornerShape(containerRadius)
@@ -1890,6 +2021,24 @@ internal fun FloatingNavigationBar(
                         0f
                     } else {
                         NavBarShadowElevation.toPx()
+                    }
+                    // While a finger presses or drags on the bar, the chrome shrinks toward
+                    // the bubble (the pivot, resolved at draw time and published in root
+                    // coordinates), springing back on release. State is read inside the
+                    // block, so press frames are draw-only (see pressShrink).
+                    val shrink = bubble?.shrinkState
+                    if (shrink != null) {
+                        val scale = shrink.scale.value
+                        scaleX = scale
+                        scaleY = scale
+                        if (scale != 1f) {
+                            transformOrigin = TransformOrigin(
+                                pivotFractionX = (shrink.pivotX - surfaceRootPosition.x) /
+                                        size.width.coerceAtLeast(1f),
+                                pivotFractionY = (shrink.pivotY - surfaceRootPosition.y) /
+                                        size.height.coerceAtLeast(1f)
+                            )
+                        }
                     }
                 }
                 // Translucent mode: drawn shadow instead of elevation. Its alpha follows
@@ -1907,6 +2056,17 @@ internal fun FloatingNavigationBar(
                     surfaceRootPosition = it.positionInRoot()
                 }
                 .drawWithContent {
+                    // Publish the shrink pivot — the bubble's drawn position, in root
+                    // coordinates — for this chrome's transform origins (the bar's and
+                    // the attached card's). Published every frame, so it is fresh when
+                    // a press starts (the layer reads the previous frame's pivot).
+                    bubble?.let { b ->
+                        b.shrinkState?.let { shrink ->
+                            val origin = with(b) { shrinkOrigin(size) }
+                            shrink.pivotX = surfaceRootPosition.x + origin.x
+                            shrink.pivotY = surfaceRootPosition.y + origin.y
+                        }
+                    }
                     val radiusPx = containerRadius.toPx()
                     val greyAlpha = if (navBarTransparentWhenPlayerOpen) {
                         playerClosedFraction()

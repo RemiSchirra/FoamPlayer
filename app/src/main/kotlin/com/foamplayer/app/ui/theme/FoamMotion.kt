@@ -125,5 +125,11 @@ object FoamMotion {
 
         /** Onboarding pager slide. */
         val onboardingPageSlide = tween<Float>(Duration.SMOOTH, easing = Easings.STANDARD)
+
+        /** Subtle chrome shrink press-in: an ease-out that settles gently on target. */
+        val chromeShrinkIn = tween<Float>(Duration.STANDARD, easing = Easings.EXIT)
+
+        /** Subtle chrome shrink release: an ease-out back to full size, no visible stop. */
+        val chromeShrinkReturn = tween<Float>(Duration.STANDARD, easing = Easings.EXIT)
     }
 }
