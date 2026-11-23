@@ -111,14 +111,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import coil.compose.AsyncImage
 import coil.imageLoader
 import coil.memory.MemoryCache
-import coil.request.ImageRequest
 import com.foamplayer.app.R
 import com.foamplayer.app.constants.CollectionHeroLayout
 import com.foamplayer.app.constants.CollectionHeroTarget
-import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.ui.navigation.LocalActiveSharedCollectionTagState
 import com.foamplayer.app.ui.navigation.LocalCollectionDetailTag
 import com.foamplayer.app.ui.navigation.activeSharedCollectionOrigin
@@ -1365,7 +1363,16 @@ private fun CollectionHeroArtworkContent(
     }
 }
 
-/** One hero artwork image request + [AlbumArtImage] render, shared by the crossfade layers. */
+/**
+ * One hero artwork render, shared by the crossfade layers.
+ *
+ * The shared 480px slot ([albumArtMemoryCacheKey]) is read synchronously and
+ * rendered on the shared-element flight's FIRST frame; the hero's full-res
+ * request ([fullResAlbumArtRequest]) is layered on top and replaces it once
+ * decoded — while it loads, the layer beneath keeps showing the 480px bitmap,
+ * so the upgrade never flashes a placeholder. When the shared slot is cold,
+ * the full-res request loads through [AlbumArtImage]'s placeholder + fade-in.
+ */
 @Composable
 private fun CollectionHeroArtworkImage(
     imageUrl: String,
@@ -1377,28 +1384,25 @@ private fun CollectionHeroArtworkImage(
     val cachedBitmap = remember(sharedCacheKey) {
         context.imageLoader.memoryCache?.get(sharedCacheKey)?.bitmap
     }
+    val heroArtRequest = remember(imageUrl, imageIsEmbeddedArt) {
+        fullResAlbumArtRequest(context, imageUrl, imageIsEmbeddedArt)
+    }
     if (cachedBitmap != null) {
-        Image(
-            bitmap = cachedBitmap.asImageBitmap(),
-            contentDescription = null,
-            modifier = modifier,
-            contentScale = ContentScale.Crop
-        )
-    } else {
-        val heroArtRequest = remember(imageUrl, imageIsEmbeddedArt) {
-            val data = if (imageIsEmbeddedArt) {
-                EmbeddedAlbumArt(imageUrl.toUri())
-            } else {
-                imageUrl
-            }
-            ImageRequest.Builder(context)
-                .data(data)
-                .size(AlbumArtRequestSize)
-                .placeholderMemoryCacheKey(albumArtMemoryCacheKey(imageUrl))
-                .memoryCacheKey(albumArtMemoryCacheKey(imageUrl))
-                .crossfade(false)
-                .build()
+        Box(modifier) {
+            Image(
+                bitmap = cachedBitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            AsyncImage(
+                model = heroArtRequest,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
         }
+    } else {
         AlbumArtImage(
             model = heroArtRequest,
             contentDescription = null,

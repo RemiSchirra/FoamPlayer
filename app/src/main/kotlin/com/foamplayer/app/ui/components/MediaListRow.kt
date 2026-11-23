@@ -198,41 +198,45 @@ val AlbumArtRequestSize = CoilSize(480, 480)
  * RE-opening the same collection — where the request has already warmed the
  * cache under this key — appears to animate.
  *
- * The full player's art surfaces are the one exception: they render the
- * artwork at its ORIGINAL size under [albumArtFullResMemoryCacheKey] (this
- * key would pin them to the cached 480px downscale), but pair that full-res
- * key with this one as their `placeholderMemoryCacheKey` via
- * [fullResAlbumArtRequest] — so a flight still paints this 480px bitmap on
- * frame one and upgrades to full-res once decoded.
+ * The full player's art surfaces and the collection heroes' full-res layer
+ * are the exceptions: they render the artwork at its ORIGINAL size under
+ * [albumArtFullResMemoryCacheKey] (this key would pin them to the cached
+ * 480px downscale), but pair that full-res key with this one as their
+ * `placeholderMemoryCacheKey` via [fullResAlbumArtRequest] — so a flight
+ * still paints this 480px bitmap on frame one and upgrades to full-res once
+ * decoded.
  */
 fun albumArtMemoryCacheKey(path: String): String = "album-art:$path"
 
 /**
- * Warms the shared album-art cache slot for [path] BEFORE a collection flight:
- * fire-and-forgets the exact request the destination hero issues, so the slot
- * is populated (or already decoding) by the time the detail screen's hero
- * composes and reads it synchronously for its first frame (see
- * [albumArtMemoryCacheKey]). Without this, a first open of a collection whose
- * artwork was never decoded under the shared key shows the placeholder surface
- * mid-flight while the decode runs.
+ * Warms the album-art cache slots for [path] BEFORE a collection flight:
+ * fire-and-forgets the shared 480px request the destination hero reads
+ * synchronously for its first frame (see [albumArtMemoryCacheKey]) plus the
+ * hero's own full-res request ([fullResAlbumArtRequest]), so both decodes run
+ * during the flight. Without the 480px warm-up, a first open of a collection
+ * whose artwork was never decoded under the shared key shows the placeholder
+ * surface mid-flight while the decode runs.
  */
 fun preloadAlbumArtForFlight(context: Context, path: String, isEmbeddedArt: Boolean) {
     if (path.isBlank()) return
-    val request = ImageRequest.Builder(context)
-        .data(if (isEmbeddedArt) EmbeddedAlbumArt(path.toUri()) else path)
-        .size(AlbumArtRequestSize)
-        .memoryCacheKey(albumArtMemoryCacheKey(path))
-        .build()
-    context.imageLoader.enqueue(request)
+    context.imageLoader.enqueue(
+        ImageRequest.Builder(context)
+            .data(if (isEmbeddedArt) EmbeddedAlbumArt(path.toUri()) else path)
+            .size(AlbumArtRequestSize)
+            .memoryCacheKey(albumArtMemoryCacheKey(path))
+            .build()
+    )
+    context.imageLoader.enqueue(fullResAlbumArtRequest(context, path, isEmbeddedArt))
 }
 
 /**
  * Deterministic Coil memory-cache key for the full player's FULL-RESOLUTION
  * album art.
  *
- * The full player's art surfaces (hero, pager page, vinyl disc) decode the
- * artwork at its original size instead of the shared [AlbumArtRequestSize]
- * downscale, so they cannot use the shared `album-art:` slot: requests keyed
+ * The full player's art surfaces (hero, pager page, vinyl disc) and the
+ * collection heroes' full-res layer decode the artwork at its original size
+ * instead of the shared [AlbumArtRequestSize] downscale, so they cannot use
+ * the shared `album-art:` slot: requests keyed
  * identically return whichever bitmap is cached there, so a warm 480px entry
  * would pin the full player to the downscale forever (and a full-res entry
  * would evict it for every other surface). A separate key keeps both bitmaps
@@ -242,17 +246,22 @@ fun preloadAlbumArtForFlight(context: Context, path: String, isEmbeddedArt: Bool
 fun albumArtFullResMemoryCacheKey(path: String): String = "album-art-full:$path"
 
 /**
- * Builds the full player's artwork request: the ORIGINAL decode of [path]'s
- * artwork under [albumArtFullResMemoryCacheKey], falling back to the shared
- * 480px [albumArtMemoryCacheKey] slot as the placeholder. The placeholder
- * pairing is what keeps shared-element flights working: the entering
- * full-player art paints the flight-warmed 480px bitmap on its FIRST frame
- * (see [albumArtMemoryCacheKey]) and upgrades to the full-res bitmap once its
- * own decode completes.
+ * Builds the FULL-RESOLUTION artwork request shared by the full player's art
+ * surfaces and the collection heroes' upgrade layer: the ORIGINAL decode of
+ * [path]'s artwork under [albumArtFullResMemoryCacheKey], falling back to the
+ * shared 480px [albumArtMemoryCacheKey] slot as the placeholder. The
+ * placeholder pairing is what keeps shared-element flights working: the
+ * entering full-player art paints the flight-warmed 480px bitmap on its FIRST
+ * frame (see [albumArtMemoryCacheKey]) and upgrades to the full-res bitmap
+ * once its own decode completes.
  */
-fun fullResAlbumArtRequest(context: Context, path: String): ImageRequest =
+fun fullResAlbumArtRequest(
+    context: Context,
+    path: String,
+    isEmbeddedArt: Boolean = true
+): ImageRequest =
     ImageRequest.Builder(context)
-        .data(EmbeddedAlbumArt(path.toUri()))
+        .data(if (isEmbeddedArt) EmbeddedAlbumArt(path.toUri()) else path)
         .size(CoilSize.ORIGINAL)
         .crossfade(false)
         .placeholderMemoryCacheKey(albumArtMemoryCacheKey(path))
