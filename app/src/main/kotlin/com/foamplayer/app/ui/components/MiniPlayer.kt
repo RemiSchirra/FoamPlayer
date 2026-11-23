@@ -267,16 +267,12 @@ private fun MiniPlayerProgressSlider(
     FoamSlider(
         value = { dragValue ?: seekBarProgress.progress },
         onValueChange = { new ->
-            // A fresh manual drag always wins over any settle tween in flight.
             seekBarProgress.onDragging()
             dragValue = new
         },
         trackHeight = 4.dp,
         activeColor = activeColor,
-        // Tint-aware one-shot read: the track must match the tinted card it
-        // sits on. The slider scope already reads the accent (activeColor
-        // above), so this adds no recomposition beyond what already happens.
-        inactiveColor = FoamTheme.tintedSurface,
+        inactiveColor = activeColor.copy(alpha = 0.4f),
         growFactor = 1f,
         modifier = modifier.onSeekBarReleased {
             val released = dragValue
