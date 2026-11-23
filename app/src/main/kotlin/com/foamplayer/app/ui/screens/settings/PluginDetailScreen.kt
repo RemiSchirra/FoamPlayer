@@ -12,18 +12,26 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,23 +43,57 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
+import com.foamplayer.app.constants.CollectionHeroLayout
 import com.foamplayer.app.data.settings.DEFAULT_ICON_PACK_ID
 import com.foamplayer.app.data.settings.DEFAULT_NAVBAR_PLUGIN_ID
 import com.foamplayer.app.data.settings.FoamIconStyle
+import com.foamplayer.app.ui.components.CollectionHeroImmersiveFadeStartFraction
+import com.foamplayer.app.ui.components.CollectionHeroImmersiveListTopPadding
+import com.foamplayer.app.ui.components.CollectionHeroImmersiveParallaxFactor
+import com.foamplayer.app.ui.components.CollectionHeroImmersiveScrollScale
+import com.foamplayer.app.ui.components.CollectionHeroOverscrollMaxStretch
+import com.foamplayer.app.ui.components.CollectionHeroStatusBarScrimAlpha
+import com.foamplayer.app.ui.components.CollectionHeroStatusBarScrimExtraHeight
+import com.foamplayer.app.ui.components.CollectionScrollTopBar
+import com.foamplayer.app.ui.components.CollectionTopBarIcon
+import com.foamplayer.app.ui.components.CollectionTopBarRowHorizontalPadding
+import com.foamplayer.app.ui.components.CollectionTopBarRowVerticalPadding
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSliderItem
 import com.foamplayer.app.ui.components.FoamSwitch
 import com.foamplayer.app.ui.components.FoamSwitchItem
+import com.foamplayer.app.ui.components.LocalCollectionTopBarScrollFraction
 import com.foamplayer.app.ui.components.PluginImageContent
+import com.foamplayer.app.ui.components.collectionHeroImmersiveArtworkHeight
+import com.foamplayer.app.ui.components.collectionHeroImmersiveHeight
+import com.foamplayer.app.ui.components.collectionListTopFade
+import com.foamplayer.app.ui.components.rememberCollectionHeroOverscroll
+import com.foamplayer.app.ui.components.rememberCollectionScrollFraction
+import com.foamplayer.app.ui.components.rememberCollectionScrollTopBarTitleStart
 import com.foamplayer.app.ui.components.rememberPluginImage
+import com.foamplayer.app.ui.iconpacks.FoamIconPack
 import com.foamplayer.app.ui.iconpacks.InstalledIconPack
 import com.foamplayer.app.ui.iconpacks.rememberInstalledIconPack
 import com.foamplayer.app.ui.modals.FoamBottomModal
@@ -59,6 +101,7 @@ import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamIconRole
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import com.foamplayer.app.ui.theme.rememberFoamIcons
 import com.foamplayer.app.ui.theme.rememberPackRoleIcon
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
@@ -75,6 +118,12 @@ import kotlinx.coroutines.launch
 /** Alpha of fallback icons (roles the pack does not draw) in the preview grid. */
 private const val FallbackIconAlpha = 0.45f
 
+/** Side of the identity icon in the hero's identity row (icon + title + toggle). */
+private val PluginIdentityIconSize = 48.dp
+
+/** Centered slot for vector plugin images in the hero artwork. */
+private val PluginHeroVectorSlot = 96.dp
+
 /**
  * Outcome of a manual update check. A null [version] means the plugin is up
  * to date; the strings resolve at display time via [stringResource].
@@ -82,7 +131,12 @@ private const val FallbackIconAlpha = 0.45f
 private data class UpdateCheckResult(val version: String?)
 
 /**
- * One plugin's page: identity, live preview, author parameters, license,
+ * One plugin's page, styled after the compact-immersive collection heroes:
+ * the plugin's artwork bleeds under the status bar with a bottom fade, a
+ * parallax + scale-up + fade-out while the page scrolls and a rubber-band
+ * stretch on overscroll. Below the artwork sit the identity row (icon, title,
+ * built-in badge and the enable toggle), the info chips, the description
+ * card, the gallery and then the author parameters, live preview, license,
  * update check and removal. Selection always writes the normal setting
  * (`iconPack` / `appFont`) plus the plugin's secondary values.
  */
@@ -102,8 +156,8 @@ fun PluginDetailScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var checkResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
 
-    SettingsPage(title = plugin?.manifest?.name ?: stringResource(R.string.plugins), onBack = onBack) {
-        if (plugin == null) {
+    if (plugin == null) {
+        SettingsPage(title = stringResource(R.string.plugins), onBack = onBack) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -119,53 +173,138 @@ fun PluginDetailScreen(
                     )
                 }
             }
-            return@SettingsPage
         }
+        return
+    }
 
-        val inUse = pluginInUse(
-            plugin = plugin,
-            kind = plugin.kind,
-            iconPackId = settings.iconPackId,
-            appFont = settings.appFont,
-            navbarPlugin = settings.navbarPlugin
-        )
-        val toggleEnabled: (Boolean) -> Unit = { enabled ->
-            scope.launch {
-                // Disabling a selected plugin falls back to the default look first.
-                if (!enabled && inUse) {
-                    when (plugin.kind) {
-                        PluginKind.FONT -> viewModel.useSystemFont()
-                        PluginKind.ICONS -> viewModel.setIconPack(DEFAULT_ICON_PACK_ID)
-                        PluginKind.NAVBAR -> viewModel.setNavBarPlugin(DEFAULT_NAVBAR_PLUGIN_ID)
-                        else -> Unit
-                    }
+    val inUse = pluginInUse(
+        plugin = plugin,
+        kind = plugin.kind,
+        iconPackId = settings.iconPackId,
+        appFont = settings.appFont,
+        navbarPlugin = settings.navbarPlugin
+    )
+    val toggleEnabled: (Boolean) -> Unit = { enabled ->
+        scope.launch {
+            // Disabling a selected plugin falls back to the default look first.
+            if (!enabled && inUse) {
+                when (plugin.kind) {
+                    PluginKind.FONT -> viewModel.useSystemFont()
+                    PluginKind.ICONS -> viewModel.setIconPack(DEFAULT_ICON_PACK_ID)
+                    PluginKind.NAVBAR -> viewModel.setNavBarPlugin(DEFAULT_NAVBAR_PLUGIN_ID)
+                    else -> Unit
                 }
-                viewModel.setPluginEnabled(plugin, enabled)
             }
+            viewModel.setPluginEnabled(plugin, enabled)
         }
-        val iconPack = if (plugin.kind == PluginKind.ICONS) rememberInstalledIconPack(plugin) else null
-        val fontFamily = if (plugin.kind == PluginKind.FONT) rememberPluginFontFamily(plugin) else null
-        // Resource lookups stay out of composition; the context here is only
-        // handed to PluginFonts.resolve, not used to query resources.
-        val fontContext = LocalContext.current
-        val fontWarnings = remember(fontContext, plugin.namespace, plugin.fingerprint) {
-            if (plugin.kind == PluginKind.FONT) PluginFonts.resolve(fontContext, plugin).warnings
-            else emptyList()
-        }
+    }
+    val iconPack = if (plugin.kind == PluginKind.ICONS) rememberInstalledIconPack(plugin) else null
+    val fontFamily = if (plugin.kind == PluginKind.FONT) rememberPluginFontFamily(plugin) else null
+    // Resource lookups stay out of composition; the context here is only
+    // handed to PluginFonts.resolve, not used to query resources.
+    val fontContext = LocalContext.current
+    val fontWarnings = remember(fontContext, plugin.namespace, plugin.fingerprint) {
+        if (plugin.kind == PluginKind.FONT) PluginFonts.resolve(fontContext, plugin).warnings
+        else emptyList()
+    }
 
+    val listState = rememberLazyListState()
+    val heroOverscroll = rememberCollectionHeroOverscroll()
+    val density = LocalDensity.current
+    val statusBarHeightPx = WindowInsets.statusBars.getTop(density)
+    val statusBarHeight = with(density) { statusBarHeightPx.toDp() }
+    val heroHeight = collectionHeroImmersiveHeight(CollectionHeroLayout.CompactImmersive)
+    // The artwork self-offsets under the status bar; this is its visible
+    // height inside the page's (status-bar-padded) space. The artwork fades
+    // out fully once the list has scrolled this far.
+    val heroVisiblePx = with(density) { (heroHeight - statusBarHeight).roundToPx() }.coerceAtLeast(1)
+    // Height of the hero's own region inside the list's first item: the
+    // artwork's visible height plus the gap before the identity row. It lives
+    // in the item (not the content padding) so the artwork's parallax + fade
+    // are driven by this region actually scrolling out of the list.
+    val heroRegionHeight = heroHeight - statusBarHeight + CollectionHeroImmersiveListTopPadding
+    var listTopYInRootPx by remember { mutableFloatStateOf(Float.NaN) }
+    val heroScrollOffsetPx: () -> Int = {
+        if (listState.firstVisibleItemIndex == 0) {
+            listState.firstVisibleItemScrollOffset
+        } else {
+            // The hero has fully scrolled away.
+            heroVisiblePx
+        }
+    }
+    val titleStart = rememberCollectionScrollTopBarTitleStart(
+        listTopInRootPx = { listTopYInRootPx },
+        scrollOffsetPx = heroScrollOffsetPx,
+        isFirstItemVisible = { listState.firstVisibleItemIndex == 0 }
+    )
+    val topBarFraction = rememberCollectionScrollFraction(
+        listState = listState,
+        gridState = null,
+        useGrid = false,
+        titleFadeStartPx = titleStart.startPx
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Hero artwork layer behind the list; the identity block below it is
+        // the list's own leading item.
+        PluginHeroArtwork(
+            scrollOffsetPx = heroScrollOffsetPx,
+            overscrollPx = heroOverscroll.pullPx
+        ) {
+            PluginHeroArtworkContent(
+                plugin = plugin,
+                iconPack = iconPack,
+                fontFamily = fontFamily
+            )
+        }
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = FoamDimens.paddingMedium),
+                .padding(horizontal = FoamDimens.paddingMedium)
+                .nestedScroll(heroOverscroll.connection)
+                .collectionListTopFade()
+                .onGloballyPositioned { listTopYInRootPx = it.positionInRoot().y },
             contentPadding = PaddingValues(
-                top = SettingsHeaderZoneHeight,
                 bottom = LocalBottomBarClearance.current
             )
         ) {
             item {
-                PluginHero(plugin, iconPack, fontFamily, fontWarnings, toggleEnabled)
+                // The hero's own region: scrolling it out drives the artwork's
+                // parallax + fade (see [PluginHeroArtwork]).
+                Spacer(modifier = Modifier.height(heroRegionHeight))
+                PluginHeroHeader(
+                    plugin = plugin,
+                    iconPack = iconPack,
+                    fontFamily = fontFamily,
+                    fontWarnings = fontWarnings,
+                    onEnabledChange = toggleEnabled,
+                    onTitleTopPx = titleStart.onTitleTopPx
+                )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+            }
+
+            if (plugin.manifest.description.isNotEmpty()) {
+                item {
+                    FoamCard(modifier = Modifier.fillMaxWidth()) {
+                        BasicText(
+                            text = plugin.manifest.description,
+                            style = FoamTheme.typography.body,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(FoamDimens.paddingMedium)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                }
+            }
+
+            if (plugin.manifest.gallery.isNotEmpty()) {
+                item {
+                    PluginGallery(plugin)
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                }
             }
 
             item {
@@ -351,9 +490,41 @@ fun PluginDetailScreen(
                 }
             }
         }
+
+        // Scroll top bar: the plugin's name fades in as the hero scrolls away.
+        CollectionScrollTopBar(
+            title = plugin.manifest.name,
+            fraction = topBarFraction,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
+
+        // Floating back button over the hero artwork.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .statusBarsPadding()
+        ) {
+            CompositionLocalProvider(LocalCollectionTopBarScrollFraction provides topBarFraction) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = CollectionTopBarRowHorizontalPadding,
+                            vertical = CollectionTopBarRowVerticalPadding
+                        )
+                ) {
+                    CollectionTopBarIcon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.back),
+                        onClick = onBack
+                    )
+                }
+            }
+        }
     }
 
-    if (showRemove && plugin != null) {
+    if (showRemove) {
         FoamBottomModal(visible = true, onDismissRequest = { showRemove = false }) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 BasicText(
@@ -408,127 +579,306 @@ fun PluginDetailScreen(
     }
 }
 
+/**
+ * The plugin page's hero artwork: the compact-immersive collection treatment
+ * without shared-element flights — a full-bleed image offset under the status
+ * bar, a bottom fade, parallax + scale-up + fade-out while the page scrolls
+ * and a rubber-band stretch (anchored at the top) on overscroll. A subtle
+ * scrim keeps the status-bar icons readable over bright artwork.
+ */
 @Composable
-private fun PluginHero(
+private fun PluginHeroArtwork(
+    scrollOffsetPx: () -> Int,
+    overscrollPx: () -> Float,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    val statusBarHeightPx = WindowInsets.statusBars.getTop(density)
+    val statusBarHeight = with(density) { statusBarHeightPx.toDp() }
+    val heroHeight = collectionHeroImmersiveHeight(CollectionHeroLayout.CompactImmersive)
+    val artworkHeight = collectionHeroImmersiveArtworkHeight(CollectionHeroLayout.CompactImmersive)
+    // The artwork bleeds below the hero's layout height; rescale the fade's
+    // start so it still begins at the same absolute height.
+    val fadeStartFraction = heroHeight.value * CollectionHeroImmersiveFadeStartFraction /
+            artworkHeight.value
+    val heroVisiblePx = with(density) { (heroHeight - statusBarHeight).roundToPx() }.coerceAtLeast(1)
+    val artworkHeightPx = with(density) { artworkHeight.roundToPx() }
+    // 0 at rest, 1 once the hero has scrolled its own visible height away.
+    val scrollProgress: () -> Float = {
+        (scrollOffsetPx().toFloat() / heroVisiblePx).coerceIn(0f, 1f)
+    }
+    val parallaxShiftPx: () -> Float = {
+        scrollOffsetPx() * CollectionHeroImmersiveParallaxFactor
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(artworkHeight)
+            .offset { IntOffset(0, -statusBarHeightPx) }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(artworkHeight)
+                .graphicsLayer {
+                    val progress = scrollProgress()
+                    translationY = -parallaxShiftPx()
+                    val scale = 1f + progress * CollectionHeroImmersiveScrollScale
+                    // Overscroll stretch (rubber-band), anchored at the artwork's top.
+                    val pull = overscrollPx()
+                    val stretch = if (pull > 0f) {
+                        val p = pull / artworkHeightPx
+                        CollectionHeroOverscrollMaxStretch * p / (1f + p)
+                    } else {
+                        0f
+                    }
+                    transformOrigin = TransformOrigin(0.5f, if (stretch > 0f) 0f else 0.5f)
+                    scaleX = scale
+                    scaleY = scale + stretch
+                    alpha = 1f - progress
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+                .drawWithContent {
+                    drawContent()
+                    // The image's bottom dissolves into the page background.
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color.Black,
+                            fadeStartFraction to Color.Black,
+                            1f to Color.Transparent
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
+                .foamSurfaceVariant(),
+            contentAlignment = Alignment.Center
+        ) {
+            content()
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .height(statusBarHeight + CollectionHeroStatusBarScrimExtraHeight)
+                .graphicsLayer {
+                    alpha = 1f - scrollProgress()
+                    translationY = -parallaxShiftPx()
+                }
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = CollectionHeroStatusBarScrimAlpha),
+                        1f to Color.Transparent
+                    )
+                )
+        )
+    }
+}
+
+/**
+ * The hero artwork's content, following the plugin image fallback chain: the
+ * banner image, then the icon image, then the kind's own mark, then the first
+ * letter. Rasters fill and crop; vectors stay in a centered slot so they
+ * cannot blow up to the artwork's full size.
+ */
+@Composable
+private fun PluginHeroArtworkContent(
     plugin: InstalledPlugin,
-    iconPack: com.foamplayer.app.ui.iconpacks.FoamIconPack?,
-    fontFamily: androidx.compose.ui.text.font.FontFamily?,
+    iconPack: FoamIconPack?,
+    fontFamily: FontFamily?
+) {
+    val banner = rememberPluginImage(plugin, plugin.manifest.banner)
+    val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
+    when {
+        banner is PluginImage.Raster -> PluginImageContent(
+            image = banner,
+            modifier = Modifier.fillMaxSize()
+        )
+        iconImage is PluginImage.Raster -> PluginImageContent(
+            image = iconImage,
+            modifier = Modifier.fillMaxSize()
+        )
+        banner is PluginImage.Vector -> Box(
+            modifier = Modifier.size(PluginHeroVectorSlot),
+            contentAlignment = Alignment.Center
+        ) {
+            PluginImageContent(image = banner, modifier = Modifier.fillMaxSize())
+        }
+        iconImage is PluginImage.Vector -> Box(
+            modifier = Modifier.size(PluginHeroVectorSlot),
+            contentAlignment = Alignment.Center
+        ) {
+            PluginImageContent(image = iconImage, modifier = Modifier.fillMaxSize())
+        }
+        fontFamily != null -> BasicText(
+            text = "Aa",
+            style = FoamTheme.typography.titleLarge.copy(
+                fontFamily = fontFamily,
+                fontSize = 44.sp,
+                color = FoamTheme.accentColor
+            )
+        )
+        iconPack != null -> {
+            val icon = rememberFoamIcons(
+                iconPack,
+                iconPack.effectiveVariant(FoamIconStyle.FLAT)
+            ).current.play
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = FoamTheme.accentColor,
+                modifier = Modifier.size(44.dp)
+            )
+        }
+        else -> BasicText(
+            text = plugin.manifest.name.take(1),
+            style = FoamTheme.typography.titleLarge.copy(color = FoamTheme.accentColor)
+        )
+    }
+}
+
+/**
+ * The hero's identity block, the list's leading item: the identity icon, the
+ * plugin's title with the author just under it — the block vertically
+ * centered against the identity icon and the toggle on the right (the title's
+ * top anchors the scroll top bar's fade-in) — then the info chips (built-in,
+ * kind, version) and any font warnings.
+ */
+@Composable
+private fun PluginHeroHeader(
+    plugin: InstalledPlugin,
+    iconPack: FoamIconPack?,
+    fontFamily: FontFamily?,
     fontWarnings: List<String>,
-    onEnabledChange: (Boolean) -> Unit
+    onEnabledChange: (Boolean) -> Unit,
+    onTitleTopPx: (Float) -> Unit
 ) {
     val author = plugin.manifest.author.ifEmpty { stringResource(R.string.plugin_unknown_author) }
-    FoamCard(modifier = Modifier.fillMaxWidth()) {
-        Column {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PluginIdentityIcon(plugin, iconPack, fontFamily)
+            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
+            // The title + author block is vertically centered against the
+            // identity icon and the toggle on the right; the author sits just
+            // under the title.
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = plugin.manifest.name,
+                    style = FoamTheme.typography.titleLarge,
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        onTitleTopPx(coordinates.positionInRoot().y)
+                    }
+                )
+                BasicText(
+                    text = author,
+                    style = FoamTheme.typography.body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
+            FoamSwitch(checked = plugin.enabled, onCheckedChange = onEnabledChange)
+        }
+        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)) {
+            if (plugin.isBuiltIn) {
+                PluginInfoChip(stringResource(R.string.plugin_built_in))
+            }
+            PluginInfoChip(plugin.kind.label)
+            PluginInfoChip(plugin.manifest.version)
+        }
+        fontWarnings.forEach { warning ->
+            Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
+            BasicText(
+                text = warning,
+                style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.bitPerfectInactive)
+            )
+        }
+    }
+}
+
+/**
+ * The identity icon slot: the plugin's declared icon image, then the font's
+ * own "Aa" mark, then the icon pack's play mark, then the first letter.
+ */
+@Composable
+private fun PluginIdentityIcon(
+    plugin: InstalledPlugin,
+    iconPack: FoamIconPack?,
+    fontFamily: FontFamily?
+) {
+    val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
+    Box(
+        modifier = Modifier
+            .size(PluginIdentityIconSize)
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .background(FoamTheme.tintedSurfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        when {
+            iconImage != null -> PluginImageContent(
+                image = iconImage,
+                modifier = Modifier.fillMaxSize()
+            )
+            fontFamily != null -> BasicText(
+                text = "Aa",
+                style = FoamTheme.typography.titleLarge.copy(
+                    fontFamily = fontFamily,
+                    fontSize = 20.sp,
+                    color = FoamTheme.accentColor
+                )
+            )
+            iconPack != null -> {
+                val icon = rememberFoamIcons(
+                    iconPack,
+                    iconPack.effectiveVariant(FoamIconStyle.FLAT)
+                ).current.play
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = FoamTheme.accentColor,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            else -> BasicText(
+                text = plugin.manifest.name.take(1),
+                style = FoamTheme.typography.titleLarge.copy(color = FoamTheme.accentColor)
+            )
+        }
+    }
+}
+
+/**
+ * The plugin's gallery: each tile keeps its image's own ratio at the row's
+ * height, nothing is cropped. Vectors and still-loading images fall back to a
+ * wide tile.
+ */
+@Composable
+private fun PluginGallery(plugin: InstalledPlugin) {
+    val tileHeight = 320.dp
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        plugin.manifest.gallery.forEach { path ->
+            val image = rememberPluginImage(plugin, path)
+            val tileWidth = when (val raster = image as? PluginImage.Raster) {
+                null -> 132.dp
+                else -> tileHeight * raster.bitmap.width / raster.bitmap.height
+            }
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(96.dp)
-                    .background(FoamTheme.accentColor.copy(alpha = 0.18f)),
+                    .size(width = tileWidth, height = tileHeight)
+                    .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                    .background(FoamTheme.tintedSurfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
-                // Fallback chain: banner image, then the icon image, then the
-                // kind's own mark, then the first letter.
-                val banner = rememberPluginImage(plugin, plugin.manifest.banner)
-                val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
-                when {
-                    banner != null -> PluginImageContent(
-                        image = banner,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    iconImage != null -> PluginImageContent(
-                        image = iconImage,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    fontFamily != null -> BasicText(
-                        text = "Aa",
-                        style = FoamTheme.typography.titleLarge.copy(
-                            fontFamily = fontFamily,
-                            fontSize = 44.sp,
-                            color = FoamTheme.accentColor
-                        )
-                    )
-                    iconPack != null -> {
-                        val icon = rememberFoamIcons(
-                            iconPack,
-                            iconPack.effectiveVariant(FoamIconStyle.FLAT)
-                        ).current.play
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = FoamTheme.accentColor,
-                            modifier = Modifier.size(44.dp)
-                        )
-                    }
-                    else -> BasicText(
-                        text = plugin.manifest.name.take(1),
-                        style = FoamTheme.typography.titleLarge.copy(color = FoamTheme.accentColor)
-                    )
-                }
-            }
-            Column(modifier = Modifier.padding(FoamDimens.paddingMedium)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(
-                        text = plugin.manifest.name,
-                        style = FoamTheme.typography.titleLarge
-                    )
-                    if (plugin.isBuiltIn) {
-                        Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
-                        BasicText(
-                            text = stringResource(R.string.plugin_built_in),
-                            style = FoamTheme.typography.caption
-                        )
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    FoamSwitch(checked = plugin.enabled, onCheckedChange = onEnabledChange)
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)) {
-                    PluginInfoChip(plugin.kind.label)
-                    PluginInfoChip(plugin.manifest.version)
-                    PluginInfoChip(author)
-                }
-                if (plugin.manifest.description.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-                    BasicText(text = plugin.manifest.description, style = FoamTheme.typography.body)
-                }
-                if (plugin.manifest.gallery.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-                    val tileHeight = 320.dp
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        plugin.manifest.gallery.forEach { path ->
-                            val image = rememberPluginImage(plugin, path)
-                            // Each tile keeps its image's own ratio at the
-                            // row's height: nothing is cropped. Vectors and
-                            // still-loading images fall back to a wide tile.
-                            val tileWidth = when (val raster = image as? PluginImage.Raster) {
-                                null -> 132.dp
-                                else -> tileHeight * raster.bitmap.width / raster.bitmap.height
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(width = tileWidth, height = tileHeight)
-                                    .clip(RoundedCornerShape(FoamDimens.buttonRounding))
-                                    .background(FoamTheme.tintedSurfaceVariant),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (image != null) {
-                                    PluginImageContent(image = image, modifier = Modifier.fillMaxSize())
-                                }
-                            }
-                        }
-                    }
-                }
-                fontWarnings.forEach { warning ->
-                    Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-                    BasicText(
-                        text = warning,
-                        style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.bitPerfectInactive)
-                    )
+                if (image != null) {
+                    PluginImageContent(image = image, modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -613,7 +963,7 @@ private fun IconPreviewCell(
 }
 
 @Composable
-private fun FontPreviewCard(family: androidx.compose.ui.text.font.FontFamily?) {
+private fun FontPreviewCard(family: FontFamily?) {
     FoamCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(FoamDimens.paddingMedium)) {
             BasicText(
