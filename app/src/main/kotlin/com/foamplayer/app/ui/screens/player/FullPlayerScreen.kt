@@ -67,6 +67,7 @@ import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.SeekBarStyle
 import com.foamplayer.app.ui.components.LoopingPagerModelCache
+import com.foamplayer.app.ui.components.TrackScoreBurstSpec
 import com.foamplayer.app.ui.components.rememberSeekBarProgressState
 import com.foamplayer.app.ui.modals.PlayerAudioInfoModal
 import com.foamplayer.app.ui.modals.PlayOnDevice
@@ -148,6 +149,27 @@ fun FullPlayerScreen(
     var subViewMode by remember { mutableStateOf(SubViewMode.LYRICS) }
     var showAudioInfoModal by remember { mutableStateOf(false) }
     var showPlayOnModal by remember { mutableStateOf(false) }
+
+    // Double-tap score burst: one live spec (null = idle) + the landing-pulse counter
+    // shared with the resting score icon. The overlay renders above the hero pager.
+    val burstState = remember { TrackScoreBurstState() }
+    // Monotonic per-tap counter: every double-tap is a fresh animation, even when
+    // the same icon replays (the star burst).
+    val burstGeneration = remember { mutableIntStateOf(0) }
+    val onDoubleTapped: (TrackEntity) -> Unit = { tappedTrack ->
+        // None or disliked: like it, flying a heart. Already liked: star it,
+        // flying a star. Already starred: replay the star burst. The score is
+        // read LIVE so a rapid second tap sees the like applied by the first.
+        val currentScore = scoreOverrides[tappedTrack.id] ?: tappedTrack.score
+        val burstScore = (currentScore + 1).coerceAtMost(2)
+        if (burstScore != currentScore) viewModel.setTrackScore(tappedTrack.id, burstScore)
+        burstGeneration.intValue += 1
+        burstState.spec = TrackScoreBurstSpec(
+            id = tappedTrack.id,
+            score = burstScore,
+            generation = burstGeneration.intValue
+        )
+    }
 
     val playOnDevices by viewModel.playOnDevices.collectAsState()
     val selectedPlayOnDeviceId by viewModel.selectedPlayOnDeviceId.collectAsState()
@@ -847,10 +869,12 @@ fun FullPlayerScreen(
                                 marqueeMode = marqueeMode,
                                 scoreOverrides = scoreOverrides,
                                 onSetScore = viewModel::setTrackScore,
+                                onDoubleTapped = onDoubleTapped,
                                 onOpenAlbum = onOpenAlbum,
                                 onOpenArtist = onOpenArtist,
                                 flightGeometry = flightGeometry,
                                 onSkipIntent = markSkipIntent,
+                                burstState = burstState,
                                 selectorTopRoot = selectorTopRoot
                             )
                         }

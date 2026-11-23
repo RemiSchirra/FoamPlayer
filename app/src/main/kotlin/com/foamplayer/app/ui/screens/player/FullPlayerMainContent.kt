@@ -9,7 +9,6 @@ import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.SeekableTransitionState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -63,7 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.imageLoader
 import com.foamplayer.app.R
@@ -90,6 +91,8 @@ import com.foamplayer.app.ui.components.PreviousAction
 import com.foamplayer.app.ui.components.fullResAlbumArtRequest
 import com.foamplayer.app.ui.components.playerFlightHighlightSource
 import com.foamplayer.app.ui.components.SeekBarProgressState
+import com.foamplayer.app.ui.components.TrackScoreBurstOverlay
+import com.foamplayer.app.ui.components.TrackScoreBurstSpec
 import com.foamplayer.app.ui.components.TrackScoreHeart
 import com.foamplayer.app.ui.components.FoamSlider
 import com.foamplayer.app.ui.components.WaveformSeekBar
@@ -111,6 +114,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+
+/**
+ * Double-tap score burst state for the full player: one live [TrackScoreBurstSpec]
+ * (null = idle) plus the resting score icon's center, reported by TrackScoreHeart.
+ * Owned by FullPlayerScreen so the overlay can render above the hero pager.
+ */
+internal class TrackScoreBurstState {
+    var spec by mutableStateOf<TrackScoreBurstSpec?>(null)
+
+    /** Root-space center of the resting score icon; reported by TrackScoreHeart. */
+    var scoreIconCenter by mutableStateOf(Offset.Zero)
+}
 
 /** Layer 1 content: handle, hi-res badge, the track hero pager, playback controls, subview shortcuts. */
 @Composable
@@ -159,11 +175,14 @@ internal fun SharedTransitionScope.MainPlayerContent(
     marqueeMode: MarqueeMode,
     scoreOverrides: Map<Long, Int>,
     onSetScore: (Long, Int) -> Unit,
+    onDoubleTapped: (TrackEntity) -> Unit,
     onOpenAlbum: (TrackEntity) -> Unit,
     onOpenArtist: (TrackEntity) -> Unit,
     flightGeometry: PlayerFlightGeometryState? = null,
     /** Reports a transport-button skip (true = previous) so a repeat-all wrap animates in the right direction. */
     onSkipIntent: (backward: Boolean) -> Unit = {},
+    /** Double-tap score burst state (null = idle) + its dispatcher, passed down from FullPlayerScreen. */
+    burstState: TrackScoreBurstState? = null,
     /** Root-space Y of the lyrics / play on / queue row's top, reported by PlayerBottomControls. */
     selectorTopRoot: MutableFloatState? = null
 ) {
@@ -205,7 +224,9 @@ internal fun SharedTransitionScope.MainPlayerContent(
             onOpenAlbum = onOpenAlbum,
             onOpenArtist = onOpenArtist,
             marqueeMode = marqueeMode,
-            flightGeometry = flightGeometry
+            flightGeometry = flightGeometry,
+            burstState = burstState,
+            onDoubleTapped = onDoubleTapped
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -309,9 +330,15 @@ internal fun SharedTransitionScope.TrackHeroPager(
     onOpenAlbum: (TrackEntity) -> Unit,
     onOpenArtist: (TrackEntity) -> Unit,
     marqueeMode: MarqueeMode,
-    flightGeometry: PlayerFlightGeometryState? = null
+    flightGeometry: PlayerFlightGeometryState? = null,
+    burstState: TrackScoreBurstState? = null,
+    onDoubleTapped: (TrackEntity) -> Unit = {}
 ) {
     val anchorPage = queueIndex.coerceAtLeast(0)
+    // Live-read: pointerInput holds its handler across recompositions, so the
+    // dispatcher must be read through a state or a post-score-change double-tap
+    // would fire a stale closure and fly the wrong icon.
+    val latestOnDoubleTapped by rememberUpdatedState(onDoubleTapped)
 
 
     // Marquee scroll state per queue ENTRY, shared by the pager page and the hero overlay
@@ -329,6 +356,13 @@ internal fun SharedTransitionScope.TrackHeroPager(
     // be running or they may be mid-scroll. After this, an incoming title only starts
     // scrolling if the swipe is held long enough for its own pause to elapse.
     val currentEntryKey by rememberUpdatedState(entryKey)
+
+    // Live burst spec, read in composition: a new burst only recomposes the hero
+    // Column and the score-heart leaf below.
+    val liveBurstSpec = burstState?.spec
+    // Root-space center of the hero art box, reported by its onGloballyPositioned
+    // below and read in composition by the burst overlay.
+    val burstArtCenter = remember { mutableStateOf(Offset.Zero) }
 
     // Entry-aware: a pure renumbering (repeat mode toggled, a row removed before the playing one)
     // changes anchorPage in composition one frame before the pager's own position follows at measure.
@@ -472,7 +506,16 @@ internal fun SharedTransitionScope.TrackHeroPager(
         }
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    // Root-space origin of this Box, reported on every position pass and consumed
+    // by the burst overlay below: it converts the spec's root-space centers into
+    // this Box's local coordinates, so per-frame flight updates draw only.
+    val pagerBoxOrigin = remember { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { pagerBoxOrigin.value = it.positionInRoot() }
+    ) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -605,7 +648,17 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                     fadeShadow(PlayerPagerEffectMath.layer(pagerEffect, offset).alpha)
                                 }
                             }
-                            .drawBehind { drawRect(placeholderColor()) },
+                            .drawBehind { drawRect(placeholderColor()) }
+                            // Double-tap the cover to like / star: reported to the
+                            // caller-provided dispatcher, which owns the burst spec
+                            // and the score write. Gated to the interactive page --
+                            // hidden pager neighbours must not react to taps aimed
+                            // at the settled page underneath.
+                            .pointerInput(pageInteractive) {
+                                detectTapGestures(
+                                    onDoubleTap = { latestOnDoubleTapped(pageTrack) }
+                                )
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (pageTrack.albumArtPath != null) {
@@ -710,6 +763,9 @@ internal fun SharedTransitionScope.TrackHeroPager(
                             // endpoint of the dismiss swipe's 1:1 distance mapping.
                             flightGeometry?.heroArtCenterY =
                                 coordinates.positionInRoot().y + coordinates.size.height / 2f
+                            // Burst anchor: this box's root-space center.
+                            burstArtCenter.value = coordinates.positionInRoot() +
+                                    Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)
                         }
                         .sharedElement(
                             heroArtState,
@@ -767,7 +823,22 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 1f
                             }
                         }
-                        .drawBehind { drawRect(placeholderColor()) },
+                        .drawBehind { drawRect(placeholderColor()) }
+                        // Double-tap on the hero art: this is the visible cover in
+                        // immersive mode (the page renders a Spacer) and sits on the
+                        // vinyl disc; in plain mode the page Box below already handles
+                        // taps, so no handler here avoids double-firing the dispatcher.
+                        .then(
+                            if (immersive || vinyl) {
+                                Modifier.pointerInput(track.id) {
+                                    detectTapGestures(
+                                        onDoubleTap = { latestOnDoubleTapped(track) }
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     if (track.albumArtPath != null) {
@@ -843,7 +914,13 @@ internal fun SharedTransitionScope.TrackHeroPager(
                     key(track.id) {
                         TrackScoreHeart(
                             score = scoreOverrides[track.id] ?: track.score,
-                            onSetScore = { value -> onSetScore(track.id, value) }
+                            onSetScore = { value -> onSetScore(track.id, value) },
+                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                                burstState?.scoreIconCenter = Offset(
+                                    coordinates.positionInRoot().x + coordinates.size.width / 2f,
+                                    coordinates.positionInRoot().y + coordinates.size.height / 2f
+                                )
+                            }
                         )
                     }
                     TrackMoreButton(track = track, refresh = viewModel::freshTrack)
@@ -887,6 +964,27 @@ internal fun SharedTransitionScope.TrackHeroPager(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .graphicsLayer { alpha = vinylFlightFade() }
+            )
+        }
+
+        // The double-tap score burst, a top-level sibling of the pager so it is
+        // never clipped by the art's rounded corners nor faded by the pages'
+        // effect layers. The spec's root-space centers are converted into this
+        // Box's local space once in composition; per-frame updates draw only.
+        if (liveBurstSpec != null && burstState != null) {
+            val burst = burstState
+            TrackScoreBurstOverlay(
+                spec = liveBurstSpec,
+                artCenter = burstArtCenter.value - pagerBoxOrigin.value,
+                buttonCenter = burst.scoreIconCenter - pagerBoxOrigin.value,
+                onFinished = {
+                    if (burst.spec == liveBurstSpec) {
+                        burst.spec = null
+                    }
+                },
+                modifier = Modifier
+                    .zIndex(2f)
+                    .matchParentSize()
             )
         }
     }
