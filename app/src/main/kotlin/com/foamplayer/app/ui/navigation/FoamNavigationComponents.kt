@@ -150,6 +150,15 @@ private const val NavBarBubbleCatchUpTau = 0.11f
 private const val NavBarBubbleFollowTau = 0.045f
 private const val NavBarBubbleStretchTau = 0.06f
 
+/**
+ * Hover reach of the "more" toggle as a fraction of the nearest other slot's
+ * distance (biased nearest-center): the finger opens the extra row only when
+ * it is that much closer to "more" than to any other enabled slot. 1.0 is the
+ * plain nearest-center boundary (halfway between the two slots); lower values
+ * keep the trigger near the visible icon.
+ */
+private const val NavBarMoreHoverBias = 0.4f
+
 /** Slot width shared by the item rows and the bubble: slots spread over the enabled items when there's room. */
 private fun navSlotWidth(maxWidth: Dp, slotCount: Int, itemWidth: Dp, stretchBetweenItems: Boolean): Dp =
     if (stretchBetweenItems && slotCount > 0) {
@@ -1187,6 +1196,25 @@ private class NavBarBubbleController(
         } ?: 0
     }
 
+    /**
+     * True when the finger counts as hovering the "more" toggle: a biased
+     * nearest-center test — the distance to "more"'s center must be
+     * [NavBarMoreHoverBias] times the distance to the nearest other enabled
+     * slot's center, so the trigger stays near the visible icon instead of
+     * claiming the whole gap between slots.
+     */
+    private fun isOverMore(x: Float): Boolean {
+        if (mainMoreIndex < 0) return false
+        val count = mainCount
+        if (count <= 1) return true
+        val rowW = rowWidthPx
+        val moreDist = abs(fractionOf(BubbleRow.Main, mainMoreIndex) * rowW - x)
+        val nearestOther = (0 until count)
+            .filter { it != mainMoreIndex }
+            .minOf { slot -> abs(fractionOf(BubbleRow.Main, slot) * rowW - x) }
+        return moreDist <= nearestOther * NavBarMoreHoverBias
+    }
+
     private fun mainCenterY(height: Float) = height - mainRowHeightPx / 2
 
     private fun extraCenterY(fraction: Float) = extraOverlapPx + extraRowHeightPx * fraction / 2
@@ -1307,9 +1335,8 @@ private class NavBarBubbleController(
         // Finger over the "more" item while the extra row is closed: open it.
         if (!autoOpened &&
             row == BubbleRow.Main &&
-            mainMoreIndex >= 0 &&
             expandFraction < 0.5f &&
-            closestIndex(targetX, BubbleRow.Main) == mainMoreIndex
+            isOverMore(targetX)
         ) {
             autoOpened = true
             onAutoOpen()
