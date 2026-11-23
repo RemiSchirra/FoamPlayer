@@ -47,6 +47,9 @@ neon-icons/
   manifest.json
   icon.png              square, 512x512
   banner.webp           optional, ~2:1
+  gallery/              optional showcase images
+    1.png
+    2.png
   icons/
     play.svg
     pause.svg
@@ -86,6 +89,7 @@ A plugin with no assets at all also works as a link to its `manifest.json`.
   "description": "Sharp, glowing, made for dark mode",
   "icon": "icon.png",
   "banner": "banner.webp",
+  "gallery": ["gallery/1.png", "gallery/2.png"],
 
   "kind": "icons",
 
@@ -101,6 +105,11 @@ Rules:
   `local.neon-icons` for local zips, `builtin.font-sora` for APK assets —
   a plugin can never shadow a built-in or another source's plugin.
 - Unknown fields are ignored, so a newer plugin still opens on an older app.
+- `icon` is the plugin's image, shown on the left of the card in Settings >
+  Plugins; `banner` is the wide image on the plugin page's hero card. A missing
+  banner falls back to `icon`, and a missing image to the plugin's first
+  letter. `gallery` is an optional list of showcase images, displayed under
+  the description on the plugin page.
 - Numbers written as `"12"` or `12` both work (`PluginJson.primitiveString`).
   Out-of-range values are clamped.
 - A plugin has no `look` block for its primary setting. Which pack or font is
@@ -350,12 +359,16 @@ it in `BuiltinPlugins.BuiltinFolders`.
 ## 11. Screens (app side)
 
 - **Settings > Plugins** (`PluginsSettingsScreen`): every installed plugin
-  grouped by kind, with version, in-use state and an update pill.
+  grouped by kind, with version, in-use state and an update pill; each card
+  shows the plugin's `icon` image (or its first letter) on the left.
   "+ Add a plugin" opens the link / GitHub / zip flow.
-- **Plugin page** (`PluginDetailScreen`): identity, "Use this pack"/"In use",
-  live preview (icons: real control rows; font: sample text at three sizes),
-  the author's parameters, coverage ("38 of 40 icon roles"), plugin info
-  (kind, version, source, assets, license), update check and removal.
+- **Plugin page** (`PluginDetailScreen`): hero card with the `banner` image
+  (falling back to `icon`, then the kind's own mark, then the first letter)
+  and the `gallery` images under the description, identity,
+  "Use this pack"/"In use", live preview (icons: real control rows; font:
+  sample text at three sizes), the author's parameters, coverage
+  ("38 of 40 icon roles"), plugin info (kind, version, source, assets,
+  license), update check and removal.
 - **Settings > Appearance > Icons** (`IconSettingsScreen`): one card per pack
   with variant pills and a full role grid, then the global icon controls.
 - **Settings > Appearance > Font** (`FontSettingsScreen`): `System` plus every
@@ -402,6 +415,7 @@ release process.
 | `PluginManager`     | app-facing API: plugins flow, install, remove, parameters, updates    |
 | `PluginAssets`      | asset reads for installed and built-in plugins                        |
 | `PluginIconLoader`  | SVG / vector-XML → Compose `ImageVector`                              |
+| `PluginImageLoader` | raster / vector plugin images → `PluginImage`                         |
 | `PluginFonts`       | font face resolution + `Typeface.createFromFile` verification         |
 | `BuiltinPlugins`    | APK-shipped plugins (`assets/builtin/`)                               |
 | `PluginException` / `PluginNetworkException` | user-facing errors                     |

@@ -44,6 +44,11 @@ object PluginParser {
 
         val icon = PluginJson.string(root, "icon")?.let(::normalizeOrThrow)
         val banner = PluginJson.string(root, "banner")?.let(::normalizeOrThrow)
+        val gallery = (root["gallery"] as? kotlinx.serialization.json.JsonArray)
+            ?.mapNotNull { element -> PluginJson.primitiveString(element) }
+            ?.map(::normalizeOrThrow)
+            .orEmpty()
+            .distinct()
         val shader = PluginJson.string(root, "shader")?.let(::normalizeOrThrow)
         val bubbleShader = PluginJson.string(root, "bubbleShader")?.let(::normalizeOrThrow)
 
@@ -78,6 +83,7 @@ object PluginParser {
             description = PluginJson.string(root, "description")?.trim().orEmpty(),
             icon = icon,
             banner = banner,
+            gallery = gallery,
             shader = shader,
             bubbleShader = bubbleShader,
             kind = kind,

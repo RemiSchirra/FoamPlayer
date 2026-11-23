@@ -204,6 +204,55 @@ class PluginFormatTest {
         assertNull(withoutBubble.bubbleShader)
     }
 
+    @Test
+    fun `parses the gallery list and counts it as referenced assets`() {
+        val manifest = PluginParser.parse(
+            """{ "id":"a", "name":"A", "version":"1", "kind":"icons",
+                 "icon": "icon.png",
+                 "gallery": ["shots/1.png", "shots\\\\2.webp", "shots/1.png"],
+                 "icons": { "flat": { "play": "p.svg" } } }"""
+        )
+        assertEquals(listOf("shots/1.png", "shots/2.webp"), manifest.gallery)
+        assertEquals(
+            setOf("icon.png", "shots/1.png", "shots/2.webp", "p.svg"),
+            manifest.referencedAssets()
+        )
+    }
+
+    @Test
+    fun `gallery is optional and tolerant`() {
+        val without = PluginParser.parse(
+            """{ "id":"a", "name":"A", "version":"1", "kind":"icons",
+                 "icons": { "flat": { "play": "p.svg" } } }"""
+        )
+        assertTrue(without.gallery.isEmpty())
+        val notAnArray = PluginParser.parse(
+            """{ "id":"a", "name":"A", "version":"1", "kind":"icons",
+                 "gallery": "shots/1.png",
+                 "icons": { "flat": { "play": "p.svg" } } }"""
+        )
+        assertTrue(notAnArray.gallery.isEmpty())
+    }
+
+    @Test
+    fun `gallery parent segments are dropped and empty paths refused`() {
+        val dropped = PluginParser.parse(
+            """{ "id":"a", "name":"A", "version":"1", "kind":"icons",
+                 "gallery": ["../secret.png"],
+                 "icons": { "flat": { "play": "p.svg" } } }"""
+        )
+        assertEquals(listOf("secret.png"), dropped.gallery)
+        try {
+            PluginParser.parse(
+                """{ "id":"a", "name":"A", "version":"1", "kind":"icons",
+                     "gallery": [".."],
+                     "icons": { "flat": { "play": "p.svg" } } }"""
+            )
+            fail("a gallery path that normalizes to nothing must be refused")
+        } catch (_: PluginException) {
+        }
+    }
+
     // ---- PluginPaths -------------------------------------------------------
 
     @Test

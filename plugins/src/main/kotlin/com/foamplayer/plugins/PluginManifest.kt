@@ -51,6 +51,8 @@ data class PluginManifest(
     val description: String,
     val icon: String? = null,
     val banner: String? = null,
+    /** Optional showcase images, shown under the plugin page's description. */
+    val gallery: List<String> = emptyList(),
     /** Relative path of a navbar plugin's AGSL shader asset. */
     val shader: String? = null,
     /** Relative path of a navbar plugin's AGSL bubble shader asset, or null to reuse [shader]. */
@@ -74,6 +76,7 @@ data class PluginManifest(
     fun referencedAssets(): Set<String> = buildSet {
         icon?.let(::add)
         banner?.let(::add)
+        gallery.forEach(::add)
         shader?.let(::add)
         bubbleShader?.let(::add)
         icons.values.forEach { it.values.forEach(::add) }

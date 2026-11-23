@@ -6,6 +6,8 @@
   "author": "FoamPlayer",
   "description": "Apple's liquid glass navigation bar, based on Vitro: a lens that bends what is behind it at the rim, with colour lift, a lit edge and a soft tint. Shipped with FoamPlayer as a built-in navbar shader.",
   "kind": "navbar",
+  "icon": "assets/icon.jpg",
+  "banner": "assets/banner.jpg",
   "shader": "glass.agsl",
   "bubbleShader": "glass-bubble.agsl",
   "settings": [

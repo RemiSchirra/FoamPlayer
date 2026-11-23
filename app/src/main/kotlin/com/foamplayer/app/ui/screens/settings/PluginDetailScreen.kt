@@ -2,7 +2,9 @@ package com.foamplayer.app.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +50,8 @@ import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSliderItem
 import com.foamplayer.app.ui.components.FoamSwitch
 import com.foamplayer.app.ui.components.FoamSwitchItem
+import com.foamplayer.app.ui.components.PluginImageContent
+import com.foamplayer.app.ui.components.rememberPluginImage
 import com.foamplayer.app.ui.iconpacks.InstalledIconPack
 import com.foamplayer.app.ui.iconpacks.rememberInstalledIconPack
 import com.foamplayer.app.ui.modals.FoamBottomModal
@@ -60,6 +64,7 @@ import com.foamplayer.app.ui.theme.rememberPackRoleIcon
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.InstalledPlugin
 import com.foamplayer.plugins.PluginFonts
+import com.foamplayer.plugins.PluginImage
 import com.foamplayer.plugins.PluginKind
 import com.foamplayer.plugins.PluginPreview
 import com.foamplayer.plugins.PluginSetting
@@ -421,7 +426,19 @@ private fun PluginHero(
                     .background(FoamTheme.accentColor.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
             ) {
+                // Fallback chain: banner image, then the icon image, then the
+                // kind's own mark, then the first letter.
+                val banner = rememberPluginImage(plugin, plugin.manifest.banner)
+                val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
                 when {
+                    banner != null -> PluginImageContent(
+                        image = banner,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    iconImage != null -> PluginImageContent(
+                        image = iconImage,
+                        modifier = Modifier.fillMaxSize()
+                    )
                     fontFamily != null -> BasicText(
                         text = "Aa",
                         style = FoamTheme.typography.titleLarge.copy(
@@ -472,6 +489,39 @@ private fun PluginHero(
                 if (plugin.manifest.description.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
                     BasicText(text = plugin.manifest.description, style = FoamTheme.typography.body)
+                }
+                if (plugin.manifest.gallery.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+                    val tileHeight = 320.dp
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        plugin.manifest.gallery.forEach { path ->
+                            val image = rememberPluginImage(plugin, path)
+                            // Each tile keeps its image's own ratio at the
+                            // row's height: nothing is cropped. Vectors and
+                            // still-loading images fall back to a wide tile.
+                            val tileWidth = when (val raster = image as? PluginImage.Raster) {
+                                null -> 132.dp
+                                else -> tileHeight * raster.bitmap.width / raster.bitmap.height
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(width = tileWidth, height = tileHeight)
+                                    .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                                    .background(FoamTheme.tintedSurfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (image != null) {
+                                    PluginImageContent(image = image, modifier = Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                    }
                 }
                 fontWarnings.forEach { warning ->
                     Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))

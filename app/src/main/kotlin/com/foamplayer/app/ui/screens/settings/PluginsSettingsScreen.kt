@@ -37,6 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.ui.components.FoamCard
+import com.foamplayer.app.ui.components.PluginImageContent
+import com.foamplayer.app.ui.components.PluginImageSlot
+import com.foamplayer.app.ui.components.PluginLetterAvatar
+import com.foamplayer.app.ui.components.rememberPluginImage
 import com.foamplayer.app.ui.modals.FoamBottomModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
@@ -258,6 +262,22 @@ private fun PluginCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // The plugin's declared image; the first letter when there is none.
+            val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
+            if (iconImage != null) {
+                PluginImageContent(
+                    image = iconImage,
+                    modifier = Modifier
+                        .size(PluginImageSlot)
+                        .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                )
+            } else {
+                PluginLetterAvatar(
+                    text = plugin.manifest.name.take(1),
+                    modifier = Modifier.size(PluginImageSlot)
+                )
+            }
+            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(
