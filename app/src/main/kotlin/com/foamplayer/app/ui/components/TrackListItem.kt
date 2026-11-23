@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -77,15 +76,6 @@ import kotlinx.coroutines.launch
 
 /** Opacity applied to auxiliary queue tracks. */
 private const val AuxiliaryAlpha = 0.55f
-
-/**
- * Corner radius of the full player's hero artwork: half the square art's side
- * times the full-player rounding percentage. Flight-start anchor for
- * [playerFlightArtwork]; must stay in sync with TrackHeroPager.
- */
-@Composable
-internal fun fullPlayerArtRadius(): Dp =
-    (LocalConfiguration.current.screenWidthDp.dp - 48.dp) / 2 * FoamTheme.shapes.fullPlayerRounding
 
 /** Fraction of the row width a swipe must cover before the item is dismissed. */
 private const val SwipeDismissThresholdFraction = 0.2f
@@ -255,7 +245,6 @@ fun TrackListItem(
             sharedArtworkBase
                 .playerFlightArtwork(
                     animatedVisibilityScope = animatedVisibilityScope,
-                    fullArtRadius = fullPlayerArtRadius(),
                     pausedArtScale = flightPausedArtScale,
                     immersive = immersiveArt,
                     restArtElevation = MediaItemArtElevation
@@ -534,7 +523,6 @@ fun TrackListItem(
             sharedArtworkBase
                 .playerFlightArtwork(
                     animatedVisibilityScope = animatedVisibilityScope,
-                    fullArtRadius = fullPlayerArtRadius(),
                     pausedArtScale = flightPausedArtScale,
                     immersive = immersiveArt,
                     restArtElevation = MediaItemArtElevation

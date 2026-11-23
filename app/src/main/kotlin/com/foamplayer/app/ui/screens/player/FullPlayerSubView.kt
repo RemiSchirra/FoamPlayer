@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.util.lerp as lerpFloat
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -63,6 +62,7 @@ import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.ui.components.AlbumArtRequestSize
 import com.foamplayer.app.ui.components.CrossfadingPlayPauseIcon
+import com.foamplayer.app.ui.components.flightArtRadiusPx
 import com.foamplayer.app.ui.components.MarqueeText
 import com.foamplayer.app.ui.components.NoAlbumArtPlaceholder
 import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
@@ -319,23 +319,10 @@ private fun SharedTransitionScope.MiniPlayerHeader(
     val heroPausedArtScale by rememberPausedArtScale(isPlaybackActive)
 
     val density = LocalDensity.current
+    val miniImageSizePx = with(density) { miniImageSize.toPx() }
+    val fullImageSizePx = with(density) { fullImageSize.toPx() }
     val miniRadiusPx = with(density) { miniRadius.toPx() }
     val fullRadiusPx = with(density) { fullRadius.toPx() }
-    val imageRadiusPx = remember(miniRadiusPx, fullRadiusPx, upTransitionState) {
-        {
-            val raw = upTransitionState.progress().coerceIn(0f, 1f)
-            val fraction = if (upTransitionState.targetState) {
-                EaseOutCubic.transform(raw)
-            } else {
-                EaseInCubic.transform(raw)
-            }
-            lerpFloat(
-                start = fullRadiusPx,
-                stop = miniRadiusPx,
-                fraction = fraction
-            )
-        }
-    }
     val fullArtElevationPx = with(density) { PlayerDimens.fullPlayerArtElevation.toPx() }
     val imageShadowElevationPx = remember(fullArtElevationPx, upTransitionState) {
         {
@@ -397,7 +384,15 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                         .size(48.dp)
                         .sharedElement(rememberSharedContentState(key = "album_art_header_${headerTrack.id}"), animatedVisibilityScope = headerVisibilityScope)
                         .graphicsLayer {
-                            shape = RoundedCornerShape(imageRadiusPx())
+                            shape = RoundedCornerShape(
+                                flightArtRadiusPx(
+                                    renderedSizePx = size.minDimension,
+                                    smallSizePx = miniImageSizePx,
+                                    smallRadiusPx = miniRadiusPx,
+                                    fullSizePx = fullImageSizePx,
+                                    fullRadiusPx = fullRadiusPx
+                                )
+                            )
                             clip = true
                             alpha = headerArtAlpha()
                             scaleX = imageScalePx()

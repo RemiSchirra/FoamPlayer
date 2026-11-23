@@ -74,8 +74,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.imageLoader
@@ -84,6 +82,7 @@ import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
 import com.foamplayer.app.data.settings.SeekBarStyle
+import androidx.compose.ui.util.lerp
 import com.foamplayer.app.ui.components.CrossfadingPlayPauseIcon
 import com.foamplayer.app.ui.components.NoAlbumArtPlaceholder
 import com.foamplayer.app.ui.components.PlayerFlightHighlightPadding
@@ -367,7 +366,6 @@ internal fun SharedTransitionScope.TrackHeroPager(
             }
     }
 
-    val miniImageSize = 44.dp
     val fullImageSize = screenWidthDp - (PlayerDimens.horizontalPagePadding * 2)
 
     // Pages (and the hero overlay) span the same width as the seek bar / controls
@@ -379,8 +377,8 @@ internal fun SharedTransitionScope.TrackHeroPager(
     val pausedArtScale by rememberPausedArtScale(isPlaybackActive)
 
     val miniPlayerRounding = FoamTheme.shapes.miniPlayerRounding
-    val miniRadius = (miniImageSize / 2) * miniPlayerRounding
-    val fullRadius = (fullImageSize / 2) * FoamTheme.shapes.fullPlayerRounding
+    val fullPlayerRounding = FoamTheme.shapes.fullPlayerRounding
+    val fullRadius = (fullImageSize / 2) * fullPlayerRounding
     // The graphicsLayer scope's own `density` Float is shadowed by the Density
     // parameter above, so resolve the scalar once for camera distance.
     val densityScale = density.density
@@ -735,28 +733,10 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 EaseInCubic.transform(rawHeader)
                             }
 
-                            val restRadius = with(density) {
-                                (size.minDimension / 2f * miniPlayerRounding).toDp()
-                            }
+                            val flightFraction = outerFraction * (1f - headerFraction)
                             shape = RoundedCornerShape(
-                                with(density) {
-                                    min(
-                                        if (outerFraction < 1f) {
-                                            lerp(
-                                                start = restRadius,
-                                                stop = fullRadius,
-                                                fraction = outerFraction
-                                            )
-                                        } else {
-                                            fullRadius
-                                        },
-                                        lerp(
-                                            start = fullRadius,
-                                            stop = miniRadius,
-                                            fraction = headerFraction
-                                        )
-                                    ).toPx()
-                                }
+                                (size.minDimension / 2f) *
+                                        lerp(miniPlayerRounding, fullPlayerRounding, flightFraction)
                             )
                             clip = true
                             scaleX = pausedArtScale + (1f - pausedArtScale) * (1f - heroRestFraction())

@@ -271,7 +271,6 @@ fun HomeRowCard(
                             it.then(sharedArtModifier)
                                 .playerFlightArtwork(
                                     animatedVisibilityScope = animatedVisibilityScope,
-                                    fullArtRadius = fullPlayerArtRadius(),
                                     pausedArtScale = flightPausedArtScale,
                                     immersive = immersiveArt,
                                     restArtElevation = MediaItemArtElevation

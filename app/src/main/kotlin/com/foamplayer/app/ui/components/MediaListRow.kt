@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,6 +91,39 @@ import kotlin.math.roundToInt
 /** Corner radius of an album-art surface of [artSize]: half the size times the rounding percentage. */
 @Composable
 fun albumArtCornerRadius(artSize: Dp): Dp = (artSize / 2) * FoamTheme.shapes.miniPlayerRounding
+
+/**
+ * Corner radius of the full player's hero artwork: half the square art's side
+ * times the full-player rounding percentage. Start anchor for the player-dismiss
+ * highlight flight (see [playerFlightHighlightTarget]); must stay in sync with
+ * TrackHeroPager.
+ */
+@Composable
+internal fun fullPlayerArtRadius(): Dp =
+    (LocalConfiguration.current.screenWidthDp.dp - 48.dp) / 2 * FoamTheme.shapes.fullPlayerRounding
+
+/**
+ * Corner radius (px) for artwork rendered at [renderedSizePx] mid-flight between
+ * its small endpoint ([smallSizePx] wide, [smallRadiusPx] rounded) and the full
+ * hero ([fullSizePx] wide, [fullRadiusPx] rounded). The shared element re-measures
+ * its content at the flight's interpolated bounds every frame, so mapping the
+ * rendered size linearly onto the radius keeps the shape mathematically tied to
+ * the artwork's true size: at every frame the radius is exactly what the image's
+ * current scale calls for (with equal rounding percentages the radius is exactly
+ * proportional to the size -- 60% of the final scale reads 60% of the final
+ * radius) -- instead of running on an animation curve of its own.
+ */
+internal fun flightArtRadiusPx(
+    renderedSizePx: Float,
+    smallSizePx: Float,
+    smallRadiusPx: Float,
+    fullSizePx: Float,
+    fullRadiusPx: Float
+): Float {
+    if (fullSizePx == smallSizePx) return smallRadiusPx
+    val fraction = ((renderedSizePx - smallSizePx) / (fullSizePx - smallSizePx)).coerceIn(0f, 1f)
+    return smallRadiusPx + (fullRadiusPx - smallRadiusPx) * fraction
+}
 
 /**
  * Corner shape of every album-art surface, percentage-based: the radius is
@@ -506,8 +540,10 @@ internal fun rememberPlayerDismissFlightActive(
  * content at the interpolated bounds, so the row must itself carry the
  * transition look:
  *
- *  - the corner radius lerps from the full player hero's radius down to the
- *    row's own percentage radius,
+ *  - the corner radius rides the artwork's true animated size, staying
+ *    proportional to the rendered bounds at every frame -- the hero's
+ *    percentage radius at flight start, the row's own percentage radius at
+ *    landing -- instead of running on an easing curve of its own,
  *  - the paused-art shrink is mirrored (every endpoint of an album-art pair
  *    must render at the same scale or the art pops at hand-off),
  *  - the artwork casts the hero's drop shadow, easing from the hero's full
@@ -523,7 +559,6 @@ internal fun rememberPlayerDismissFlightActive(
 @Composable
 internal fun Modifier.playerFlightArtwork(
     animatedVisibilityScope: AnimatedVisibilityScope,
-    fullArtRadius: Dp,
     pausedArtScale: () -> Float,
     immersive: Boolean = false,
     restArtElevation: Dp = MediaItemArtElevation
@@ -532,18 +567,17 @@ internal fun Modifier.playerFlightArtwork(
         if (state == EnterExitState.Visible) 1f else 0f
     }
     val density = LocalDensity.current
-    val fullRadiusPx = remember(fullArtRadius, density) { with(density) { fullArtRadius.toPx() } }
     val fullElevationPx =
         remember(density) { with(density) { PlayerDimens.fullPlayerArtElevation.toPx() } }
     val restElevationPx =
         remember(restArtElevation, density) { with(density) { restArtElevation.toPx() } }
     val rounding = FoamTheme.shapes.miniPlayerRounding
+    val fullRounding = FoamTheme.shapes.fullPlayerRounding
     return this.graphicsLayer {
         val progress = flightProgress
-        // Rest radius is percentage-based on the animated size, so it scales
-        // along with the bounds throughout the flight.
-        val restRadiusPx = (size.minDimension / 2f) * rounding
-        shape = RoundedCornerShape(with(density) { lerp(fullRadiusPx, restRadiusPx, progress).toDp() })
+        shape = RoundedCornerShape(
+            (size.minDimension / 2f) * lerp(fullRounding, rounding, progress)
+        )
         clip = true
         val paused = pausedArtScale()
         val scale = paused + (1f - paused) * progress

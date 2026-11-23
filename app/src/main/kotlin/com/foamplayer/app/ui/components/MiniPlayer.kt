@@ -12,7 +12,6 @@ import androidx.compose.animation.core.EaseOutQuint
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -929,14 +928,6 @@ fun MiniPlayer(
     val miniImageRadius = (miniImageSize / 2) * miniRoundingPercent
     val fullImageRadius = (fullImageSize / 2) * fullRoundingPercent
 
-    val animatedCornerRadius by animatedVisibilityScope.transition.animateDp(label = "miniCornerRadius") { enterExitState ->
-        if (enterExitState == EnterExitState.Visible) {
-            miniImageRadius
-        } else {
-            fullImageRadius
-        }
-    }
-
     val animatedArtElevationFraction by animatedVisibilityScope.transition.animateFloat(label = "miniArtElevation") { enterExitState ->
         if (enterExitState == EnterExitState.Visible) 0f else 1f
     }
@@ -1070,13 +1061,14 @@ fun MiniPlayer(
                                                 } else Modifier
                                             )
                                             .graphicsLayer {
-                                                val artTransition = animatedVisibilityScope.transition
                                                 shape = RoundedCornerShape(
-                                                    if (artTransition.currentState == artTransition.targetState) {
-                                                        miniImageRadius
-                                                    } else {
-                                                        animatedCornerRadius
-                                                    }
+                                                    flightArtRadiusPx(
+                                                        renderedSizePx = size.minDimension,
+                                                        smallSizePx = miniImageSize.toPx(),
+                                                        smallRadiusPx = miniImageRadius.toPx(),
+                                                        fullSizePx = fullImageSize.toPx(),
+                                                        fullRadiusPx = fullImageRadius.toPx()
+                                                    )
                                                 )
                                                 clip = true
                                                 val scale =
