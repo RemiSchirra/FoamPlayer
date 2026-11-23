@@ -133,7 +133,7 @@ private const val NavBarShrinkScale = 0.98f
  * Where the shrink pivot sits between the navbar's center and the bubble:
  * 0 = navbar center, 1 = on the bubble, 0.5 = midway between the two.
  */
-private const val NavBarShrinkPivotBubbleFraction = 0.5f
+private const val NavBarShrinkPivotBubbleFraction = 0.7f
 
 /** Max extra width (fraction) the bubble gains when it moves horizontally at full speed. */
 private const val NavBarBubbleStretchX = 0.3f
@@ -1545,7 +1545,10 @@ private class NavBarBubbleController(
                 compositeBaseColor = compositeBaseColor,
                 backdropBlurLayer = blurLayer,
                 foregroundLayer = iconsLayer,
-                foregroundOffset = Offset(left, top)
+                foregroundOffset = Offset(left, top),
+                // The bar's layer scales this bubble too; its backdrop must not follow.
+                shrinkScale = barShrink,
+                shrinkPivot = if (barShrink < 0.999f) shrinkOrigin(size) else Offset.Zero
             )
             return
         }
@@ -2014,6 +2017,10 @@ internal fun FloatingNavigationBar(
                 // Bubble drag covers both rows; any press shrinks the chrome toward the bubble
                 .then(bubble?.gestureModifier() ?: Modifier)
                 .then(bubble?.barShrinkModifier() ?: Modifier)
+                // Measured OUTSIDE the shrink layer below: positionInRoot() of a node
+                // inside a scaled layer is the scaled position, which made the shader's
+                // backdrop crop (and the published pivot) drift while the bar is pressed.
+                .onGloballyPositioned { surfaceRootPosition = it.positionInRoot() }
                 // clip stays off so the attached extension drawn outside the bounds survives
                 .graphicsLayer {
                     shape = RoundedCornerShape(containerRadius)
@@ -2053,7 +2060,6 @@ internal fun FloatingNavigationBar(
                 )
                 .onGloballyPositioned {
                     pillTopPx = it.positionInRoot().y
-                    surfaceRootPosition = it.positionInRoot()
                 }
                 .drawWithContent {
                     // Publish the shrink pivot — the bubble's drawn position, in root
@@ -2105,7 +2111,16 @@ internal fun FloatingNavigationBar(
                             rootCropOffset = surfaceRootPosition + Offset(0f, -extensionPx),
                             accentColor = accentTint.color,
                             surfaceColor = surfaceVariantColor,
-                            compositeBaseColor = compositeBase
+                            compositeBaseColor = compositeBase,
+                            // The graphicsLayer above scales this whole draw about the
+                            // pivot; the backdrop is counter-transformed to stay put.
+                            shrinkScale = bubble?.shrinkState?.scale?.value ?: 1f,
+                            shrinkPivot = bubble?.shrinkState?.let {
+                                Offset(
+                                    it.pivotX - surfaceRootPosition.x,
+                                    it.pivotY - surfaceRootPosition.y
+                                )
+                            } ?: Offset.Zero
                         )
                     } else {
                         drawRoundRect(

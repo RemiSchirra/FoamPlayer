@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.draw
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -286,6 +287,13 @@ val LocalNavBarBackdrop = compositionLocalOf<NavBarBackdropWorlds?> { null }
  * the system inset, the attached pill's extension reaches above them).
  * [rootCropOffset] is the rect's top-left in root coordinates, where the
  * worlds are recorded.
+ *
+ * When an ancestor graphics layer scales the chrome ([shrinkScale] about
+ * [shrinkPivot], both in this draw scope's space), the element is scaled with
+ * it, but the backdrop behind it must not move. [rootCropOffset] is then the
+ * element's UNSCALED root position, and the backdrop composite is drawn with the
+ * inverse transform so that, once the layer scale is applied, every backdrop
+ * pixel lands back on its true screen position.
  */
 private fun DrawScope.drawShaderElement(
     worlds: NavBarBackdropWorlds,
@@ -305,7 +313,9 @@ private fun DrawScope.drawShaderElement(
     compositeBaseColor: Color,
     foregroundLayer: GraphicsLayer? = null,
     foregroundOffset: Offset = Offset.Zero,
-    backdropBlurLayer: GraphicsLayer? = null
+    backdropBlurLayer: GraphicsLayer? = null,
+    shrinkScale: Float = 1f,
+    shrinkPivot: Offset = Offset.Zero
 ) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     // The shader is applied as a backdrop effect bound to the captured
@@ -316,8 +326,14 @@ private fun DrawScope.drawShaderElement(
     val w = width.roundToInt().coerceAtLeast(1)
     val h = height.roundToInt().coerceAtLeast(1)
     // Crop offsets inside each world's own recording space.
-    val backdropCrop = rootCropOffset - worlds.backdropOrigin
-    val screensCrop = rootCropOffset - worlds.screensOrigin
+    // Where the element's origin really sits on screen once the ancestor
+    // shrink (scale s about pivot P) is applied: C + (1 - s) * (P - elementOrigin).
+    val s = shrinkScale.coerceIn(0.01f, 1f)
+    val pivotInElement = shrinkPivot - Offset(localLeft, localTop)
+    val screenCrop = rootCropOffset + pivotInElement * (1f - s)
+    val inverseScale = 1f / s
+    val backdropCrop = screenCrop - worlds.backdropOrigin
+    val screensCrop = screenCrop - worlds.screensOrigin
     logCaptureState(worlds, w, h, rootCropOffset, backdropCrop, screensCrop)
     if (DebugCapture) {
         translate(localLeft, localTop) {
@@ -349,7 +365,7 @@ private fun DrawScope.drawShaderElement(
             drawRect(compositeBaseColor)
             clipRect(0f, 0f, size.width, size.height) {
                 translate(padF, padF) {
-                    drawBackdropComposite(worlds, backdropCrop, screensCrop)
+                    drawBackdropComposite(worlds, backdropCrop, screensCrop, inverseScale)
                 }
             }
         }
@@ -365,7 +381,7 @@ private fun DrawScope.drawShaderElement(
             if (separateBlur && backdropBlurLayer != null) {
                 translate(-pad.toFloat(), -pad.toFloat()) { drawLayer(backdropBlurLayer) }
             } else {
-                drawBackdropComposite(worlds, backdropCrop, screensCrop)
+                drawBackdropComposite(worlds, backdropCrop, screensCrop, inverseScale)
             }
             foregroundLayer?.let { translate(-foregroundOffset.x, -foregroundOffset.y) { drawLayer(it) } }
         }
@@ -387,15 +403,20 @@ private fun DrawScope.drawShaderElement(
 private fun DrawScope.drawBackdropComposite(
     worlds: NavBarBackdropWorlds,
     backdropCrop: Offset,
-    screensCrop: Offset
+    screensCrop: Offset,
+    inverseScale: Float = 1f
 ) {
-    translate(-backdropCrop.x, -backdropCrop.y) {
-        drawLayer(worlds.baseLayer)
-        drawLayer(worlds.backdropLayer)
-    }
-    translate(-screensCrop.x, -screensCrop.y) {
-        drawLayer(worlds.screensLayer)
-        worlds.scrimLayer?.let { drawLayer(it) }
+    // Counter-scale about the element's origin (the crop translation sits
+    // inside the scale), cancelling the ancestor layer's shrink.
+    scale(inverseScale, inverseScale, pivot = Offset.Zero) {
+        translate(-backdropCrop.x, -backdropCrop.y) {
+            drawLayer(worlds.baseLayer)
+            drawLayer(worlds.backdropLayer)
+        }
+        translate(-screensCrop.x, -screensCrop.y) {
+            drawLayer(worlds.screensLayer)
+            worlds.scrimLayer?.let { drawLayer(it) }
+        }
     }
 }
 
@@ -502,7 +523,9 @@ internal fun DrawScope.drawShaderSurface(
     rootCropOffset: Offset,
     accentColor: Color,
     surfaceColor: Color,
-    compositeBaseColor: Color
+    compositeBaseColor: Color,
+    shrinkScale: Float = 1f,
+    shrinkPivot: Offset = Offset.Zero
 ) {
     shaderState.revision
     drawShaderElement(
@@ -520,7 +543,9 @@ internal fun DrawScope.drawShaderSurface(
         rootCropOffset = rootCropOffset,
         accentColor = accentColor,
         surfaceColor = surfaceColor,
-        compositeBaseColor = compositeBaseColor
+        compositeBaseColor = compositeBaseColor,
+        shrinkScale = shrinkScale,
+        shrinkPivot = shrinkPivot
     )
 }
 
@@ -551,7 +576,9 @@ internal fun DrawScope.drawShaderBubble(
     compositeBaseColor: Color,
     backdropBlurLayer: GraphicsLayer,
     foregroundLayer: GraphicsLayer? = null,
-    foregroundOffset: Offset = Offset.Zero
+    foregroundOffset: Offset = Offset.Zero,
+    shrinkScale: Float = 1f,
+    shrinkPivot: Offset = Offset.Zero
 ) {
     shaderState.revision
     drawShaderElement(
@@ -572,7 +599,9 @@ internal fun DrawScope.drawShaderBubble(
         compositeBaseColor = compositeBaseColor,
         foregroundLayer = foregroundLayer,
         foregroundOffset = foregroundOffset,
-        backdropBlurLayer = backdropBlurLayer
+        backdropBlurLayer = backdropBlurLayer,
+        shrinkScale = shrinkScale,
+        shrinkPivot = shrinkPivot
     )
 }
 
