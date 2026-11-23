@@ -3,8 +3,8 @@
   "id": "navbar-glass",
   "name": "Glass",
   "version": "1.0.0",
-  "author": "FoamPlayer",
-  "description": "Apple's liquid glass navigation bar, based on Vitro: a lens that bends what is behind it at the rim, with colour lift, a lit edge and a soft tint. Shipped with FoamPlayer as a built-in navbar shader.",
+  "author": "Remouss",
+  "description": "Apple's liquid glass navigation bar.",
   "kind": "navbar",
   "icon": "assets/icon.jpg",
   "banner": "assets/banner.jpg",
@@ -18,7 +18,7 @@
       "min": 0,
       "max": 30,
       "step": 1,
-      "default": 15,
+      "default": 10,
       "description": "Radius of the backdrop blur, in pixels"
     },
     {
@@ -76,7 +76,7 @@
       "key": "tint",
       "label": "Tint with the app's colour",
       "type": "toggle",
-      "default": "true",
+      "default": "false",
       "description": "Mixes a share of the app's surface color into the glass"
     },
     {
