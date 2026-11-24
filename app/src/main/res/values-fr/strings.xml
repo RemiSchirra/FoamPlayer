@@ -817,6 +817,7 @@
     <string name="test_slider_continuous">Curseur continu</string>
     <string name="test_slider_snapped">Curseur à crans</string>
     <string name="test_slider_step">Palier %1$d</string>
+    <string name="test_shader_circle">Cercle shader</string>
 
     <!-- Divers -->
     <string name="playlist">Playlist</string>

@@ -1,15 +1,20 @@
 package com.foamplayer.app.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -17,8 +22,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.isSpecified
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.ui.components.FoamCard
@@ -27,8 +42,15 @@ import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.modals.FoamBottomModal
 import com.foamplayer.app.ui.modals.ModalButton
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
+import com.foamplayer.app.ui.navigation.LocalNavBarBackdrop
+import com.foamplayer.app.ui.navigation.LocalNavBarShader
+import com.foamplayer.app.ui.navigation.NavBarBackdropWorlds
+import com.foamplayer.app.ui.navigation.drawContentCaptured
+import com.foamplayer.app.ui.navigation.drawShaderSurface
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.FoamDimens
+import com.foamplayer.app.ui.theme.LocalAccentTintState
+import com.foamplayer.app.ui.theme.SurfaceVariantAccentTint
 import com.foamplayer.squig.SquigDatabase
 import com.foamplayer.squig.SquigLink
 import com.foamplayer.squig.SquigSite
@@ -237,6 +259,18 @@ fun TestSettingsScreen(
                 }
                 Spacer(modifier = Modifier.height(FoamDimens.spacingExtraLarge))
             }
+
+            // Shader circle
+            item {
+                BasicText(
+                    text = stringResource(R.string.test_shader_circle),
+                    style = FoamTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
+                ShaderCircleDemo(modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+            }
         }
     }
 
@@ -308,5 +342,193 @@ private fun DevConfirmSheet(
                 onClick = onDismiss
             )
         }
+    }
+}
+
+/** Demo filler for the shader circle's square zone. */
+private const val LoremIpsum =
+    "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor " +
+            "incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud " +
+            "exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure " +
+            "dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. " +
+            "Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt " +
+            "mollit anim id est laborum. Sed ut perspiciatis unde omnis iste natus error sit " +
+            "voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab " +
+            "illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo. Nemo " +
+            "enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia " +
+            "consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt. Neque porro " +
+            "quisquam est, qui dolorem ipsum quia dolor sit amet, consectetur, adipisci velit."
+
+/** Scale applied to the lorem text's titleMedium font size and line height. */
+private const val LoremTextScale = 0.85f
+
+/** The shader circle's size, as a fraction of the demo's square. */
+private const val ShaderCircleSizeFraction = 0.8f
+
+/**
+ * The circle size the shader is meant to be rendered at, as a fraction of the
+ * square: the circle is drawn at [ShaderCircleSizeFraction] but must look like
+ * this smaller circle, zoomed in.
+ */
+private const val ShaderCircleReferenceFraction = 0.3f
+
+/**
+ * Zoom applied to the shader circle: the shader is drawn on a surface this many
+ * times smaller, then scaled up, so the circle looks like the reference circle
+ * zoomed in rather than a bigger circle.
+ */
+private const val ShaderCircleZoom = ShaderCircleSizeFraction / ShaderCircleReferenceFraction
+
+/**
+ * The shader-circle demo: a square zone (full width, square height) filled
+ * with lorem ipsum, with a circle in its middle rendering through the current
+ * navbar shader — the bubble look — and a soap-bubbles icon in its middle. With no
+ * shader plugin selected (or below Android 13) the circle renders the solid
+ * look.
+ *
+ * The glass reads what is behind the circle from the lorem text's own
+ * recording, not from the app's screens layer: this demo is part of the
+ * screen content the screens layer is recording, so sampling that layer here
+ * would draw a layer into its own recording — a display-list cycle. The text
+ * records itself first (it draws before the circle in this Box) and the glass
+ * reads the app's base and backdrop layers — recorded in an earlier pass —
+ * plus that recording.
+ */
+@Composable
+private fun ShaderCircleDemo(modifier: Modifier = Modifier) {
+    val shaderState = LocalNavBarShader.current
+    val appWorlds = LocalNavBarBackdrop.current
+    val shaderActive = shaderState != null && appWorlds != null &&
+            shaderState.canRenderSurfaceShader
+
+    // titleMedium, justified, scaled down a bit (font size and line height).
+    val loremStyle = FoamTheme.typography.titleMedium.let { base ->
+        base.copy(
+            textAlign = TextAlign.Justify,
+            fontSize = if (base.fontSize.isSpecified) base.fontSize * LoremTextScale else base.fontSize,
+            lineHeight = if (base.lineHeight.isSpecified) base.lineHeight * LoremTextScale else base.lineHeight
+        )
+    }
+
+    // The lorem text's recording — the chrome sample the circle's glass reads.
+    val textSnapshot = rememberGraphicsLayer()
+    var textOrigin by remember { mutableStateOf(Offset.Zero) }
+    // The worlds the glass reads: the app's base and backdrop layers with the
+    // text's recording as the screens world.
+    val glassWorlds = remember(appWorlds, textSnapshot) {
+        appWorlds?.let {
+            NavBarBackdropWorlds(it.baseLayer, it.backdropLayer, textSnapshot)
+        }
+    }
+
+    Box(modifier = modifier.fillMaxWidth().aspectRatio(1f)) {
+        BasicText(
+            text = LoremIpsum,
+            style = loremStyle,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(FoamDimens.paddingMedium)
+                .onGloballyPositioned { textOrigin = it.positionInRoot() }
+                .drawWithContent {
+                    // With the shader look on, record the text for the glass
+                    // circle (drawn after this in the same Box) and show the
+                    // recording; without it, draw as usual.
+                    drawContentCaptured(textSnapshot, shaderActive)
+                }
+        )
+        ShaderBubbleCircle(
+            worlds = glassWorlds,
+            screensOrigin = textOrigin,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxSize(ShaderCircleSizeFraction)
+        )
+    }
+}
+
+/**
+ * The circle at 0.8 of the square's size, drawn through the current navbar shader
+ * (the same backdrop composite the navbar bubble samples, masked to a circle
+ * via its fully rounded radius) with a soap-bubbles icon in its middle. The solid
+ * look is the fallback while no shader plugin is active.
+ */
+@Composable
+private fun ShaderBubbleCircle(
+    worlds: NavBarBackdropWorlds?,
+    screensOrigin: Offset,
+    modifier: Modifier = Modifier
+) {
+    var rootPosition by remember { mutableStateOf(Offset.Zero) }
+
+    val shaderState = LocalNavBarShader.current
+    val appWorlds = LocalNavBarBackdrop.current
+    // The shader contract's surface color: the app's surfaceVariant, not
+    // tinted (read in composition; drawBehind is not composable).
+    val shaderSurfaceColor = FoamTheme.colors.surfaceVariant
+    // The recorded chrome composite's base: the plain theme background.
+    val compositeBase = FoamTheme.colors.background
+    val accentTint = LocalAccentTintState.current
+    val shaderSurfaceLayer = rememberGraphicsLayer()
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { rootPosition = it.positionInRoot() }
+            .drawBehind {
+                if (shaderState != null && worlds != null && appWorlds != null &&
+                    shaderState.canRenderSurfaceShader
+                ) {
+                    // Plugin look: the glass composites what's behind the
+                    // circle and replaces the solid surface entirely. Fully
+                    // rounded corners mask the circle — the bubble's radius.
+                    worlds.backdropOrigin = appWorlds.backdropOrigin
+                    worlds.screensOrigin = screensOrigin
+
+                    // Zoom look: the shader is drawn on a surface `zoom` times
+                    // smaller (so its edge, refraction and blur behave as on a
+                    // small bubble), then the result is scaled up around the
+                    // circle's center to fill the real circle.
+                    val zoom = ShaderCircleZoom
+                    val smallW = size.width / zoom
+                    val smallH = size.height / zoom
+
+                    withTransform({
+                        scale(scaleX = zoom, scaleY = zoom, pivot = center)
+                    }) {
+                        drawShaderSurface(
+                            worlds = worlds,
+                            shaderState = shaderState,
+                            surfaceLayer = shaderSurfaceLayer,
+                            localLeft = (size.width - smallW) / 2f,
+                            localTop = (size.height - smallH) / 2f,
+                            width = smallW,
+                            height = smallH,
+                            radiusPx = minOf(smallW, smallH) / 2f,
+                            blurPx = shaderState.pipelineBlurPx(shaderState.surfaceShader),
+                            alpha = 1f,
+                            rootCropOffset = rootPosition,
+                            accentColor = accentTint.color,
+                            surfaceColor = shaderSurfaceColor,
+                            compositeBaseColor = compositeBase
+                        )
+                    }
+                } else {
+                    // Default solid look; also the shader look's fallback
+                    // before the geometry is measured.
+                    drawCircle(
+                        color = accentTint.resolve(
+                            shaderSurfaceColor,
+                            SurfaceVariantAccentTint
+                        )
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.BubbleChart,
+            contentDescription = null,
+            tint = FoamTheme.colors.textPrimary,
+            modifier = Modifier.fillMaxSize(0.7f)
+        )
     }
 }

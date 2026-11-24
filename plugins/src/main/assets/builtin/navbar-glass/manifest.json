@@ -7,7 +7,6 @@
   "description": "Apple's liquid glass navigation bar.",
   "kind": "navbar",
   "icon": "assets/icon.jpg",
-  "banner": "assets/banner.jpg",
   "shader": "glass.agsl",
   "bubbleShader": "glass-bubble.agsl",
   "settings": [
