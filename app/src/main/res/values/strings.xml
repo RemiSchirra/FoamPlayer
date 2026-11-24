@@ -668,6 +668,24 @@
     <string name="sorting">Sorting</string>
     <string name="organisation">Organisation</string>
     <string name="inverse">Inverse</string>
+    <string name="sort_custom">Custom order</string>
+    <string name="sort_name">By name</string>
+    <string name="sort_track_number">By track disc and track number</string>
+    <string name="sort_artist">By artist</string>
+    <string name="sort_album">By album</string>
+    <string name="sort_year">By year</string>
+    <string name="sort_score">By score</string>
+    <string name="sort_duration">By duration</string>
+    <string name="sort_listen_date">By listen date</string>
+    <string name="sort_listen_count">By listen count</string>
+    <string name="sort_random">By random</string>
+    <string name="sort_recommended">By recommendation</string>
+    <string name="density_row_small">Row Small</string>
+    <string name="density_row_normal">Row Normal</string>
+    <string name="density_row_big">Row Big</string>
+    <string name="density_grid_small">Grid Small</string>
+    <string name="density_grid_normal">Grid Normal</string>
+    <string name="density_grid_big">Grid Big</string>
 
     <!-- Lyrics settings additions -->
     <string name="lyrics_sources">Lyrics sources</string>

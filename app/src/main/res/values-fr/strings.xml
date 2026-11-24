@@ -668,6 +668,24 @@
     <string name="sorting">Tri</string>
     <string name="organisation">Organisation</string>
     <string name="inverse">Inverser</string>
+    <string name="sort_custom">Ordre personnalisé</string>
+    <string name="sort_name">Par nom</string>
+    <string name="sort_track_number">Par disque et numéro de piste</string>
+    <string name="sort_artist">Par artiste</string>
+    <string name="sort_album">Par album</string>
+    <string name="sort_year">Par année</string>
+    <string name="sort_score">Par score</string>
+    <string name="sort_duration">Par durée</string>
+    <string name="sort_listen_date">Par date d\'écoute</string>
+    <string name="sort_listen_count">Par nombre d\'écoutes</string>
+    <string name="sort_random">Aléatoire</string>
+    <string name="sort_recommended">Par recommandation</string>
+    <string name="density_row_small">Petites lignes</string>
+    <string name="density_row_normal">Lignes normales</string>
+    <string name="density_row_big">Grandes lignes</string>
+    <string name="density_grid_small">Petite grille</string>
+    <string name="density_grid_normal">Grille normale</string>
+    <string name="density_grid_big">Grande grille</string>
 
     <!-- Paramètres des paroles : ajouts -->
     <string name="lyrics_sources">Sources de paroles</string>

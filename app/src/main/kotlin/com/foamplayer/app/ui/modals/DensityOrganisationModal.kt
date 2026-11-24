@@ -53,6 +53,44 @@ data class OrganisationExtraAction(
 )
 
 /**
+ * Localized label of a [CollectionSortMode] ("By name", "By artist", …); the
+ * enum's [CollectionSortMode.label] stays English for non-UI use.
+ */
+@Composable
+internal fun CollectionSortMode.displayLabel(): String = stringResource(
+    when (this) {
+        CollectionSortMode.CUSTOM -> R.string.sort_custom
+        CollectionSortMode.NAME -> R.string.sort_name
+        CollectionSortMode.TRACK_NUMBER -> R.string.sort_track_number
+        CollectionSortMode.ARTIST -> R.string.sort_artist
+        CollectionSortMode.ALBUM -> R.string.sort_album
+        CollectionSortMode.YEAR -> R.string.sort_year
+        CollectionSortMode.SCORE -> R.string.sort_score
+        CollectionSortMode.DURATION -> R.string.sort_duration
+        CollectionSortMode.LISTEN_DATE -> R.string.sort_listen_date
+        CollectionSortMode.LISTEN_COUNT -> R.string.sort_listen_count
+        CollectionSortMode.RANDOM -> R.string.sort_random
+        CollectionSortMode.RECOMMENDED -> R.string.sort_recommended
+    }
+)
+
+/**
+ * Localized label of a [MediaDensity] ("Row Small", "Grid Normal", …); the
+ * enum's [MediaDensity.label] stays English for non-UI use.
+ */
+@Composable
+internal fun MediaDensity.displayLabel(): String = stringResource(
+    when (this) {
+        MediaDensity.ROW_SMALL -> R.string.density_row_small
+        MediaDensity.ROW_NORMAL -> R.string.density_row_normal
+        MediaDensity.ROW_BIG -> R.string.density_row_big
+        MediaDensity.GRID_SMALL -> R.string.density_grid_small
+        MediaDensity.GRID_NORMAL -> R.string.density_grid_normal
+        MediaDensity.GRID_BIG -> R.string.density_grid_big
+    }
+)
+
+/**
  * The modal opened from a media list screen's 3-dots ("more options") button:
  * one page of titled groups. When the screen supports sorting, the "Sorting"
  * group holds one radio row per [CollectionSortMode] plus the "Inverse"
@@ -117,7 +155,7 @@ fun DensityOrganisationModal(
                     sortOptions.forEachIndexed { index, option ->
                         ModalSectionDivider()
                         DensityRadioRow(
-                            label = option.label,
+                            label = option.displayLabel(),
                             selected = option == currentSort,
                             onClick = { onSelectSort(option) }
                         )
@@ -143,7 +181,7 @@ fun DensityOrganisationModal(
                 MediaDensity.entries.forEachIndexed { index, option ->
                     ModalSectionDivider()
                     DensityRadioRow(
-                        label = option.label,
+                        label = option.displayLabel(),
                         selected = option == currentDensity,
                         onClick = { onSelectDensity(option) }
                     )
