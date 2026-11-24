@@ -76,7 +76,6 @@ import com.foamplayer.app.ui.screens.settings.SettingsViewModel
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
-import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.theme.foamSurface
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import androidx.lifecycle.Lifecycle
@@ -134,10 +133,12 @@ fun OnboardingScreen(
     val pagerState = rememberPagerState(pageCount = { OnboardingPageCount })
     val scope = rememberCoroutineScope()
 
+    // No background here: FoamBackdropHost paints it full-bleed OUTSIDE the
+    // modal shrink scale, so opening a modal shrinks this screen's content
+    // only — the background never scales.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .foamBackground()
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
