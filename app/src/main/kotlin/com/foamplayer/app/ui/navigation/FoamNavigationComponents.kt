@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,6 +92,7 @@ import kotlin.math.exp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Elevation of both bars' drop shadow. */
 private val NavBarShadowElevation = 6.dp
@@ -122,6 +122,12 @@ private val NavBarBubbleLiftAnimation =
  * of the surface that sits under the system action buttons (back, home, ...).
  */
 private const val DockedInsetScrimAlpha = 0.3f
+
+/** How long a finger must rest on the bar (without moving past the slop) before it grabs the bubble; shorter taps leave it alone. */
+private const val NavBarBubbleGrabDelayMs = 90L
+
+private const val GestureEnded = 1
+private const val GestureDragging = 2
 
 /** How much the bubble mode's selection pill grows while it is dragged. */
 private const val NavBarBubbleDragScale = 1.08f
@@ -1463,15 +1469,91 @@ private class NavBarBubbleController(
         }
         .onGloballyPositioned { rootPosition = it.positionInRoot() }
         .pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { offset -> onDragStart(offset) },
-                onDrag = { change, _ ->
-                    change.consume()
-                    followFinger(change.position)
-                },
-                onDragEnd = { finishDrag(navigate = true) },
-                onDragCancel = { finishDrag(navigate = false) }
-            )
+            val slop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var lastPos = down.position
+                var slopPassed = false
+                // Phase 1: a quick tap never grabs the bubble. It grabs once the finger
+                // has been down for NavBarBubbleGrabDelayMs or moves past the touch slop.
+                val ended = withTimeoutOrNull(NavBarBubbleGrabDelayMs) {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                            ?: return@withTimeoutOrNull true
+                        if (!change.pressed) return@withTimeoutOrNull true
+                        lastPos = change.position
+                        if ((change.position - down.position).getDistance() > slop) {
+                            slopPassed = true
+                            return@withTimeoutOrNull false
+                        }
+                    }
+                    @Suppress("UNREACHABLE_CODE")
+                    false
+                }
+                // Released (a tap, handled by the icon's click) or cancelled: nothing grabbed.
+                if (ended == true) return@awaitEachGesture
+
+                // Phase 2: the bubble is held by the finger.
+                onDragStart(lastPos)
+                try {
+                    if (!slopPassed) {
+                        // A still finger turns into a long press after the system timeout (the
+                        // icon's own long click fires then): the bubble lets go of the finger
+                        // and settles on the pressed item.
+                        val remaining = (viewConfiguration.longPressTimeoutMillis -
+                                NavBarBubbleGrabDelayMs).coerceAtLeast(0L)
+                        val result = withTimeoutOrNull(remaining) {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || !change.pressed) {
+                                    // Released without moving: a tap, left to the icon's click
+                                    finishDrag(navigate = false)
+                                    return@withTimeoutOrNull GestureEnded
+                                }
+                                if ((change.position - down.position).getDistance() > slop) {
+                                    slopPassed = true
+                                    change.consume()
+                                    followFinger(change.position)
+                                    return@withTimeoutOrNull GestureDragging
+                                }
+                                followFinger(change.position)
+                            }
+                            @Suppress("UNREACHABLE_CODE")
+                            GestureEnded
+                        }
+                        if (result == null) {
+                            // Long press: stop following, then wait for the finger to lift.
+                            finishDrag(navigate = false)
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                if (event.changes.none { it.pressed }) break
+                            }
+                            return@awaitEachGesture
+                        }
+                        if (result == GestureEnded) return@awaitEachGesture
+                    }
+
+                    // Real drag: the finger moved past the slop.
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            finishDrag(navigate = false)
+                            break
+                        }
+                        if (!change.pressed) {
+                            finishDrag(navigate = true)
+                            break
+                        }
+                        change.consume()
+                        followFinger(change.position)
+                    }
+                } finally {
+                    finishDrag(navigate = false)
+                }
+            }
         }
 
     /**
