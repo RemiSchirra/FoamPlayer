@@ -155,6 +155,8 @@ class SeekBarProgressState internal constructor(
     private var overrideJob: Job? = null
     private var overrideActive by mutableStateOf(false)
 
+    private var applyRequested = false
+
     // Waveform envelope swap (see the class doc). morphActive/morphDrivenByPager are
     // snapshot state because the host reads them in its draw-phase blend provider.
     private var morphAnimatable = Animatable(0f)
@@ -162,12 +164,6 @@ class SeekBarProgressState internal constructor(
     private var morphActive by mutableStateOf(false)
     private var morphDrivenByPager by mutableStateOf(false)
 
-    // Set once the host confirms the committed change has resolved (the playing track
-    // moved onto the pinned index); an in-flight swap tween finishes first and then
-    // clears, so the hand-back lands on a completed blend instead of popping
-    // mid-tween. Flip-driven morphs (see onPlayingIndexChanged) set it immediately:
-    // their flip already happened, so they are cosmetic catch-ups that self-clear.
-    // Plain var: every reader/writer is main-thread.
     private var envelopeSettleRequested = false
 
     private var envelopeSafetyNetJob: Job? = null
@@ -229,6 +225,7 @@ class SeekBarProgressState internal constructor(
     fun onDragging() {
         overrideJob?.cancel()
         overrideActive = false
+        applyRequested = false
         stopTrackChangeMorph()
     }
 
@@ -290,6 +287,11 @@ class SeekBarProgressState internal constructor(
                 overrideAnimatable.snapTo(0f)
                 overrideActive = true
             }
+            if (applyRequested) {
+                applyRequested = false
+                overrideActive = false
+                scheduleEnvelopeSafetyNet()
+            }
         }
         if (morphTargetPage != null) {
             aimTrackChangeMorph(
@@ -308,12 +310,22 @@ class SeekBarProgressState internal constructor(
      * [onTrackChangeCommitted] -- safe now, since `liveProgress` will already read as
      * (or essentially as) 0 for the new track.
      *
+     * If a commit tween is still animating the bar down to 0 when this lands (the
+     * full player's skip runs at release, well before the bar finishes its tween),
+     * the release is deferred to the tween's completion instead of cancelling it
+     * mid-flight into a snap -- by then `liveProgress` already reads ~0 for the new
+     * track, so the hand-back is seamless either way.
+     *
      * Deliberately does NOT release the envelope swap: the queue/track update trails
      * this call (the skip runs right after it), and releasing now would pop the bars
      * back to the old envelope for that gap. [onPlayingIndexChanged] settles the swap
      * when the flip actually lands; a safety net stops holding if it never comes.
      */
     fun onTrackChangeApplied() {
+        if (overrideJob?.isActive == true) {
+            applyRequested = true
+            return
+        }
         overrideJob?.cancel()
         overrideActive = false
         scheduleEnvelopeSafetyNet()
@@ -484,6 +496,7 @@ class SeekBarProgressState internal constructor(
         // the resting value instead of restarting a fresh 320ms tween each time.
         val alreadySettling = overrideActive
         overrideJob?.cancel()
+        applyRequested = false
         if (!animated || alreadySettling) {
             overrideActive = false
             return
