@@ -671,14 +671,6 @@ fun MiniPlayer(
         }
     }
 
-    // Keep the app-wide backdrop in lockstep with the pager, including while
-    // the finger is still dragging between two tracks. The page -> art mapping
-    // mirrors the pager content (jump override, then the departing track still
-    // pinned on its page, then the real queue): when a list pick replaces the
-    // queue, the page we are on keeps showing the OLD track's art until the
-    // slide runs, instead of cutting to whatever the new queue has at that page.
-    // Discrete cuts that still slip through are crossfaded by the backdrop
-    // itself (see BackdropCrossfadeDriver in FoamNavBackdrops.kt).
     LaunchedEffect(pagerState) {
         snapshotFlow {
             val jump = pendingJump
@@ -718,13 +710,6 @@ fun MiniPlayer(
         // Taking the token first turns a superseded run's `finally` into a no-op.
         val myToken = ++pagerSyncState.activeToken
 
-        // The user's finger (or the fling it just launched) owns the pager right now.
-        // The engine reports the track of a previous swipe with some delay; if that report
-        // lands while a second swipe is under way, syncing here would animate the pager back
-        // to the first swipe's page and cancel the second swipe. So wait until the pager has
-        // really stopped. The swipe's own settle (see the settledPage effect) then asks the
-        // engine for wherever the user actually ended up, which makes this sync pointless;
-        // it only still runs when the gesture ended on the page it started from.
         if (isDragged || pagerSyncState.userScrolling) {
             pendingJump = null
             pageShadow.inFlight = null
@@ -836,12 +821,6 @@ fun MiniPlayer(
         }
     }
 
-    // Commit the track change only once the finger actually releases — well
-    // before the pager's fling-to-settle visually finishes. Gating on
-    // `isDragged` going false (rather than on `targetPage` directly) matters:
-    // PagerState.targetPage already reflects its predicted destination while
-    // the finger is still down, so collecting it directly fired the commit
-    // mid-drag instead of on release.
     LaunchedEffect(pagerState) {
         snapshotFlow { isDragged to pagerState.isScrollInProgress }
             .collect { (dragged, scrolling) ->
@@ -849,16 +828,27 @@ fun MiniPlayer(
                 else if (!scrolling) pagerSyncState.userScrolling = false
             }
     }
+    var swipeCommitted by remember { mutableStateOf(false) }
     LaunchedEffect(pagerState) {
-        snapshotFlow { isDragged }
-            .collect { dragging ->
-                if (!dragging &&
-                    pendingJump == null &&
-                    pagerState.targetPage != latestCurrentIndex &&
-                    pagerState.targetPage in latestQueue.indices
-                ) {
-                    seekBarProgress.onTrackChangeCommitted(animated = latestIsAnimateSeekBarEnabled)
+        snapshotFlow { isDragged to pagerState.targetPage }
+            .collect { (dragging, targetPage) ->
+                if (dragging) {
+                    // A new gesture re-arms the commit for its own release.
+                    swipeCommitted = false
+                    return@collect
                 }
+                if (swipeCommitted ||
+                    pendingJump != null ||
+                    pagerSyncState.isSyncing ||
+                    targetPage !in latestQueue.indices ||
+                    targetPage == latestCurrentIndex ||
+                    (latestLoopModel.isGhostPage(targetPage) &&
+                            latestLoopModel.ghostTwinPage(targetPage) == latestCurrentIndex)
+                ) {
+                    return@collect
+                }
+                swipeCommitted = true
+                seekBarProgress.onTrackChangeCommitted(animated = latestIsAnimateSeekBarEnabled)
             }
     }
 
@@ -891,9 +881,9 @@ fun MiniPlayer(
 
         if (settled != latestCurrentIndex) {
             seekBarProgress.onTrackChangeApplied()
-            // Keep the swipe direction: a swipe back must walk further back
-            // past tracks that failed to load.
             onSkipToTrack(real, settled > latestCurrentIndex)
+        } else {
+            seekBarProgress.onTrackChangeApplied()
         }
     }
 
