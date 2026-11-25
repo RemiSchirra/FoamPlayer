@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -182,10 +183,8 @@ fun PlaylistsScreen(
         }
     }
 
-    // Non-saveable list states: always open at the top instead of restoring
-    // a stale scroll position from the nav back stack.
-    val lazyListState = remember { LazyListState() }
-    val lazyGridState = remember { LazyGridState() }
+    val lazyListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val lazyGridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() }
 
     val dragDropOnMove: (Int, Int) -> Unit = { from, to ->
         displayedPlaylists = displayedPlaylists.toMutableList().apply {
