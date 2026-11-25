@@ -60,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -993,24 +994,29 @@ private fun PluginInfoCard(title: String, lines: List<String>) {
     }
 }
 
+/**
+ * One author setting inside the parameters card, following the standard
+ * settings-row contract (FoamSwitchItem / FoamSliderItem): the single
+ * [verticalPadding] inset is applied symmetrically at the row level for
+ * every entry type — rows that carry a vertical padding of their own opt out
+ * of it (0.dp), so no entry type hardcodes its own spacing.
+ */
 @Composable
 private fun PluginSettingRow(
     setting: PluginSetting,
     value: String?,
-    onChange: (String) -> Unit
+    onChange: (String) -> Unit,
+    verticalPadding: Dp = FoamDimens.spacingStandard
 ) {
-    Column(modifier = Modifier.padding(vertical = FoamDimens.spacingSmall)) {
+    Column(modifier = Modifier.padding(vertical = verticalPadding)) {
         when (setting.type) {
-            PluginSettingType.TOGGLE -> {
-                FoamSwitchItem(
-                    title = setting.label,
-                    description = setting.description,
-                    checked = value?.toBooleanStrictOrNull() ?: false,
-                    onCheckedChange = { onChange(it.toString()) },
-                    verticalPadding = 0.dp
-                )
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-            }
+            PluginSettingType.TOGGLE -> FoamSwitchItem(
+                title = setting.label,
+                description = setting.description,
+                checked = value?.toBooleanStrictOrNull() ?: false,
+                onCheckedChange = { onChange(it.toString()) },
+                verticalPadding = 0.dp
+            )
             PluginSettingType.SELECT -> Column {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
                     BasicText(text = setting.label, style = FoamTheme.typography.titleMedium)
@@ -1051,7 +1057,6 @@ private fun PluginSettingRow(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             }
             PluginSettingType.RANGE -> {
                 val min = setting.min ?: 0f
@@ -1088,7 +1093,6 @@ private fun PluginSettingRow(
                     },
                     verticalPadding = 0.dp
                 )
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             }
             PluginSettingType.TEXT, PluginSettingType.COLOR -> Column {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
@@ -1104,7 +1108,6 @@ private fun PluginSettingRow(
                     placeholder = setting.defaultValue.orEmpty(),
                     modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
                 )
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             }
             PluginSettingType.UNKNOWN -> Unit
         }
