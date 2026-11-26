@@ -1,5 +1,6 @@
 package com.foamplayer.app.ui.components
 
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -28,6 +29,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
+ * Process-wide cache of decoded plugin images, keyed by plugin version and
+ * asset path. A hit lets [rememberPluginImage] return the image on the very
+ * first composition, so screens opened after the list (which already loaded
+ * the icon) never flash the fallback while an async load is in flight.
+ */
+private object PluginImageCache {
+    private val cache = LruCache<String, PluginImage>(48)
+
+    fun key(plugin: InstalledPlugin, relativePath: String) =
+        "${plugin.namespace}|${plugin.fingerprint}|$relativePath"
+
+    fun get(key: String): PluginImage? = cache.get(key)
+
+    fun put(key: String, image: PluginImage) {
+        cache.put(key, image)
+    }
+}
+
+/**
  * Loads a plugin asset image off the main thread and remembers it for the
  * plugin's current version. Returns null while loading and when the plugin
  * declares no image or a broken one — the caller owns the fallback chain
@@ -39,16 +59,18 @@ fun rememberPluginImage(
     relativePath: String?,
 ): PluginImage? {
     if (relativePath == null) return null
-    var image by remember(
-        plugin.namespace,
-        plugin.fingerprint,
-        relativePath
-    ) { mutableStateOf<PluginImage?>(null) }
+    val cacheKey = PluginImageCache.key(plugin, relativePath)
+    var image by remember(cacheKey) {
+        mutableStateOf(PluginImageCache.get(cacheKey))
+    }
     val context = LocalContext.current
-    LaunchedEffect(context, plugin.namespace, plugin.fingerprint, relativePath) {
-        image = withContext(Dispatchers.IO) {
+    LaunchedEffect(context, cacheKey) {
+        if (image != null) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
             PluginImageLoader.load(context, plugin, relativePath)
         }
+        if (loaded != null) PluginImageCache.put(cacheKey, loaded)
+        image = loaded
     }
     return image
 }

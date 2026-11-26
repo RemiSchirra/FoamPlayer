@@ -37,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -209,6 +210,12 @@ fun PluginDetailScreen(
         else emptyList()
     }
 
+    // The hero images are resolved here, at screen level, so their loading
+    // does not depend on the artwork layer's own composition, and the layer
+    // gets told when they arrive (see [PluginHeroArtwork]).
+    val bannerImage = rememberPluginImage(plugin, plugin.manifest.banner)
+    val heroIconImage = rememberPluginImage(plugin, plugin.manifest.icon)
+
     val listState = rememberLazyListState()
     val heroOverscroll = rememberCollectionHeroOverscroll()
     val density = LocalDensity.current
@@ -248,15 +255,23 @@ fun PluginDetailScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         // Hero artwork layer behind the list; the identity block below it is
         // the list's own leading item.
-        PluginHeroArtwork(
-            scrollOffsetPx = heroScrollOffsetPx,
-            overscrollPx = heroOverscroll.pullPx
-        ) {
-            PluginHeroArtworkContent(
-                plugin = plugin,
-                iconPack = iconPack,
-                fontFamily = fontFamily
-            )
+        // Keyed on the loaded images: when one arrives the whole artwork (and
+        // its offscreen graphics layer) is rebuilt, so it can never keep
+        // showing a stale recording with the letter fallback until a scroll
+        // forces a redraw.
+        key(bannerImage, heroIconImage) {
+            PluginHeroArtwork(
+                scrollOffsetPx = heroScrollOffsetPx,
+                overscrollPx = heroOverscroll.pullPx
+            ) {
+                PluginHeroArtworkContent(
+                    plugin = plugin,
+                    banner = bannerImage,
+                    iconImage = heroIconImage,
+                    iconPack = iconPack,
+                    fontFamily = fontFamily
+                )
+            }
         }
 
         LazyColumn(
@@ -686,11 +701,11 @@ private fun PluginHeroArtwork(
 @Composable
 private fun PluginHeroArtworkContent(
     plugin: InstalledPlugin,
+    banner: PluginImage?,
+    iconImage: PluginImage?,
     iconPack: FoamIconPack?,
     fontFamily: FontFamily?
 ) {
-    val banner = rememberPluginImage(plugin, plugin.manifest.banner)
-    val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
     when {
         banner is PluginImage.Raster -> PluginImageContent(
             image = banner,
