@@ -8,4 +8,6 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="notification_color">#FF6200EE</color>
+    <!-- Launch splash + loading veil background (the app's dark canvas). -->
+    <color name="splash_background">#FF000000</color>
 </resources>

@@ -38,7 +38,7 @@
             android:launchMode="singleTop"
             android:showWhenLocked="false"
             android:turnScreenOn="false"
-            android:theme="@style/Theme.FoamPlayer">
+            android:theme="@style/Theme.FoamPlayer.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -40,6 +40,9 @@ object FoamMotion {
 
         /** Programmatic long flights (mini<->full close), thumb dwell. */
         const val EXTENDED = 700
+
+        /** Launch veil radial wipe (center-out reveal of the app behind it). */
+        const val SPLASH_REVEAL = 450
     }
 
     /** Canonical easing curves. */

@@ -18,4 +18,13 @@
         <item name="android:windowBackground">#FFFAFAFA</item>
         <!-- Customize your theme here. -->
     </style>
+
+    <!-- Launch theme: system splash with the Foam logo. Applied to
+         MainActivity; the compat library swaps in Theme.FoamPlayer on
+         installSplashScreen(). -->
+    <style name="Theme.FoamPlayer.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.FoamPlayer</item>
+    </style>
 </resources>

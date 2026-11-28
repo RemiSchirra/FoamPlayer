@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -114,7 +115,8 @@ private class BackdropTransitionRef {
 fun FoamNavHost(
     modifier: Modifier = Modifier,
     startOnOnboarding: Boolean = false,
-    playerViewModel: PlayerViewModel = hiltViewModel()
+    playerViewModel: PlayerViewModel = hiltViewModel(),
+    onStartupReady: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -235,6 +237,10 @@ fun FoamNavHost(
             startupReady = true
         }
     }
+    // Launch veil sync: the activity veil (splash icon on black, radial
+    // wipe-out) must dissolve only when the first finished frame is actually
+    // composed underneath, not when the flows settle.
+    SideEffect { onStartupReady(startupReady) }
 
     // Per-view list density / sort / inversion setters (organisation modal).
     val densityFor: (MediaListView) -> MediaDensity = { view -> playerSettings.mediaDensity(view) }

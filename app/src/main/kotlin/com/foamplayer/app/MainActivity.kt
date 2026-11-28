@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
@@ -64,6 +65,7 @@ import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LightFoamColors
 import com.foamplayer.app.ui.theme.LocalAutomaticColorEnabled
+import com.foamplayer.app.ui.theme.SplashRevealOverlay
 import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.utils.AlbumArtPaletteCache
 import dagger.hilt.android.AndroidEntryPoint
@@ -275,6 +277,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Handles the launch-splash handoff: swaps the launch theme
+        // (Theme.FoamPlayer.Splash) for Theme.FoamPlayer. Must run before
+        // super.onCreate.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         // Edge-to-edge so the backdrop can cover the whole screen; Compose re-adds
         // insets where interactive elements need them.
@@ -622,6 +628,10 @@ private fun FoamApp(
         ThemeMode.LIGHT -> false
     }
 
+    // True once the nav host's launch gate opened (first finished frame
+    // composed underneath); drives the launch veil's radial wipe-out.
+    var navHostReady by remember { mutableStateOf(value = false) }
+
     // Navbar shader look: the selected plugin's compiled shader plus the two
     // backdrop worlds its `chrome` sampler reads. Both are null/inactive when
     // no navbar plugin is selected (the default solid look renders instead).
@@ -658,18 +668,26 @@ private fun FoamApp(
             manualAccentColor = settings.accentColor,
             playerViewModel = playerViewModel
         ) {
-            FoamBackdropHost {
-                if (onboardingCompleted == null) {
-                    // Hold a blank frame while settings load, never flash onboarding over
-                    // an existing user's library.
-                    Box(modifier = Modifier.fillMaxSize().foamBackground())
-                } else {
-                    FoamNavHost(
-                        modifier = Modifier.fillMaxSize(),
-                        startOnOnboarding = onboardingCompleted == false,
-                        playerViewModel = playerViewModel
-                    )
+            Box(modifier = Modifier.fillMaxSize()) {
+                FoamBackdropHost {
+                    if (onboardingCompleted == null) {
+                        // Hold a blank frame while settings load, never flash onboarding over
+                        // an existing user's library.
+                        Box(modifier = Modifier.fillMaxSize().foamBackground())
+                    } else {
+                        FoamNavHost(
+                            modifier = Modifier.fillMaxSize(),
+                            startOnOnboarding = onboardingCompleted == false,
+                            playerViewModel = playerViewModel,
+                            onStartupReady = { ready -> navHostReady = ready },
+                        )
+                    }
                 }
+                // Launch veil: covers the app from the first frame with the
+                // splash icon, then radial-wipes away only once the nav
+                // host's launch gate has composed the first finished frame
+                // underneath.
+                SplashRevealOverlay(contentReady = navHostReady)
             }
         }
     }
