@@ -1,5 +1,6 @@
 package com.foamplayer.app.ui.screens.home
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -39,20 +40,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
+import coil.request.ImageRequest
 import androidx.core.net.toUri
 import com.foamplayer.app.R
 import com.foamplayer.app.data.db.dao.AlbumSearchResult
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.data.scanner.ArtistCover
+import com.foamplayer.app.ui.components.AlbumArtRequestSize
 import com.foamplayer.app.ui.components.MediaArtKind
 import com.foamplayer.app.ui.components.NoAlbumArtLetter
+import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
 import com.foamplayer.app.ui.components.mediaArtPlaceholderIcon
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
@@ -528,11 +533,31 @@ private fun ShuffledArtwork(
     }
 }
 
+/**
+ * Coil request for one random card's artwork: [model] is an [EmbeddedAlbumArt]
+ * or a plain image-URL string, decoded at the app's shared [AlbumArtRequestSize]
+ * under the shared [albumArtMemoryCacheKey] slot, so a card reuses the same
+ * cached 480px bitmap as every other surface of its artwork.
+ */
+private fun shuffledArtImageRequest(context: Context, model: Any): ImageRequest {
+    val builder = ImageRequest.Builder(context)
+        .data(model)
+        .size(AlbumArtRequestSize)
+    val path = when (model) {
+        is EmbeddedAlbumArt -> model.trackUri.toString()
+        is String -> model
+        else -> return builder.build()
+    }
+    return builder.memoryCacheKey(albumArtMemoryCacheKey(path)).build()
+}
+
 /** A fully-loaded image layer, painted with no fade machinery. */
 @Composable
 private fun StaticImage(model: Any, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(model) { shuffledArtImageRequest(context, model) }
     AsyncImage(
-        model = model,
+        model = request,
         contentDescription = null,
         modifier = modifier,
         contentScale = ContentScale.Crop
@@ -561,6 +586,9 @@ private fun IncomingImage(
     val alphaState = remember(model) { mutableFloatStateOf(0f) }
     var settled by remember(model) { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    val request = remember(model) { shuffledArtImageRequest(context, model) }
+
     Box(modifier = modifier) {
         if (showPlaceholder && !settled) {
             Icon(
@@ -573,7 +601,7 @@ private fun IncomingImage(
             )
         }
         AsyncImage(
-            model = model,
+            model = request,
             contentDescription = contentDescription,
             modifier = Modifier
                 .fillMaxSize()
