@@ -299,7 +299,7 @@ data class AppSettings(
     val scrobbleNowPlayingEnabled: Boolean = true,
     val scrobbleOnlyFirstArtist: Boolean = true,
     /** Resolves a picture for the library's artists from Spotify (Settings > Library scan). */
-    val artistImageResolveEnabled: Boolean = false,
+    val artistImageResolveEnabled: Boolean = true,
     /**
      * How many artist pictures the on-demand cache keeps (0-50). A picture is
      * resolved when its artist page is opened, and the least-recently visited

@@ -267,7 +267,7 @@ object BackupJson {
         listenBrainzScrobblingEnabled = json.optBoolean("listenBrainzScrobblingEnabled", false),
         scrobbleNowPlayingEnabled = json.optBoolean("scrobbleNowPlayingEnabled", true),
         scrobbleOnlyFirstArtist = json.optBoolean("scrobbleOnlyFirstArtist", true),
-        artistImageResolveEnabled = json.optBoolean("artistImageResolveEnabled", false),
+        artistImageResolveEnabled = json.optBoolean("artistImageResolveEnabled", true),
         artistImageCacheLimit = json.optInt(
             "artistImageCacheLimit",
             AppSettings.DEFAULT_ARTIST_IMAGE_CACHE_LIMIT
