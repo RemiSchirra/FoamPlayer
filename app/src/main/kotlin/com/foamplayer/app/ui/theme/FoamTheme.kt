@@ -147,6 +147,23 @@ fun FoamTypography.withFontFamily(
     )
 }
 
+/**
+ * Rescales a typography set's font sizes by [scale], keeping each style's
+ * family, weights and colors (unlike [withFontFamily], which also sets the
+ * body weight). Used by the settings screen's live font-scale preview.
+ */
+fun FoamTypography.rescaled(scale: Float): FoamTypography {
+    if (scale == 1f) return this
+    fun TextStyle.scaled(): TextStyle = copy(fontSize = (fontSize.value * scale).sp)
+    return copy(
+        titleLarge = titleLarge.scaled(),
+        titleMedium = titleMedium.scaled(),
+        body = body.scaled(),
+        caption = caption.scaled(),
+        monospace = monospace.scaled()
+    )
+}
+
 val DefaultFoamTypography = foamTypography(
     titleColor = DarkFoamColors.textPrimary,
     bodyColor = DarkFoamColors.textSecondary,
@@ -244,6 +261,33 @@ class MiniPlayerRoundingPreviewState {
 val LocalMiniPlayerRoundingPreview =
     staticCompositionLocalOf { MiniPlayerRoundingPreviewState() }
 
+/**
+ * Live-preview override for the global font scale — the 0.85..1.15 nudge
+ * pushed by the font settings screen while its slider is dragged. Every
+ * [FoamTheme.typography] reader applies it on top of the persisted typography
+ * relative to [committedScale], so text across the app follows the slider in
+ * real time while the setting itself keeps its commit-on-release cadence.
+ * `null` = no override.
+ *
+ * Owned and provided by [FoamTheme]; the settings screen clears it when it
+ * leaves composition so the rest of the app only ever sees the committed value.
+ */
+@Stable
+class FontScalePreviewState {
+    var fontScale by mutableStateOf<Float?>(null)
+
+    /** The committed scale, written by [FoamTheme] so the preview applies relatively. */
+    var committedScale by mutableStateOf(1f)
+
+    /** Drops the override; the persisted scale drives the typography again. */
+    fun clear() {
+        fontScale = null
+    }
+}
+
+val LocalFontScalePreview =
+    staticCompositionLocalOf { FontScalePreviewState() }
+
 // Whether the accent derives from album art; row highlights read it to pick
 // between their own extracted art color and the single app accent.
 val LocalAutomaticColorEnabled = compositionLocalOf { true }
@@ -261,7 +305,15 @@ object FoamTheme {
         @Composable @ReadOnlyComposable get() = LocalFoamColors.current
 
     val typography: FoamTypography
-        @Composable @ReadOnlyComposable get() = LocalFoamTypography.current
+        @Composable get() {
+            val committed = LocalFoamTypography.current
+            val previewState = LocalFontScalePreview.current
+            return remember(committed, previewState.fontScale, previewState.committedScale) {
+                val relative =
+                    previewState.fontScale?.let { it / previewState.committedScale } ?: 1f
+                if (relative == 1f) committed else committed.rescaled(relative)
+            }
+        }
 
     val icons: FoamIcons
         @Composable get() = LocalFoamIcons.current
@@ -464,6 +516,8 @@ fun FoamTheme(
     // Live overrides pushed by the settings screens (see
     // [MiniPlayerRoundingPreviewState]); the holder itself never changes.
     val roundingPreview = remember { MiniPlayerRoundingPreviewState() }
+    val fontScalePreview = remember { FontScalePreviewState() }
+    fontScalePreview.committedScale = fontScale
 
     CompositionLocalProvider(
         LocalFoamColors provides baseColors,
@@ -474,6 +528,7 @@ fun FoamTheme(
         LocalPlayerFontFamily provides appFontFamily,
         LocalLyricsFontFamily provides appFontFamily,
         LocalMiniPlayerRoundingPreview provides roundingPreview,
+        LocalFontScalePreview provides fontScalePreview,
         LocalAccentTintState provides accentTint,
         content = content
     )

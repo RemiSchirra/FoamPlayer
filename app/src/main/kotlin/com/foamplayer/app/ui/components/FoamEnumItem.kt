@@ -49,6 +49,7 @@ fun <T : Enum<T>> FoamEnumItem(
     onOptionSelected: (T) -> Unit,
     getLabel: @Composable (T) -> String,
     getIcon: ((T) -> ImageVector)? = null,
+    getFontWeight: ((T) -> FontWeight)? = null,
     inactiveChipColor: Color? = null,
     modifier: Modifier = Modifier
 ) = FoamEnumItem(
@@ -59,6 +60,7 @@ fun <T : Enum<T>> FoamEnumItem(
     onOptionSelected = onOptionSelected,
     getLabel = getLabel,
     getIcon = getIcon,
+    getFontWeight = getFontWeight,
     inactiveChipColor = inactiveChipColor,
     modifier = modifier
 )
@@ -76,6 +78,7 @@ fun <T> FoamEnumItem(
     onOptionSelected: (T) -> Unit,
     getLabel: @Composable (T) -> String,
     getIcon: ((T) -> ImageVector)? = null,
+    getFontWeight: ((T) -> FontWeight)? = null,
     inactiveChipColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
@@ -136,7 +139,11 @@ fun <T> FoamEnumItem(
                             maxLines = 1,
                             style = FoamTheme.typography.body.copy(
                                 color = if (isSelected) FoamTheme.colors.background else FoamTheme.colors.textPrimary,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                // Per-option weight when provided (e.g. the font
+                                // weight chips preview their own weight); otherwise
+                                // bold for the selected chip, normal for the rest.
+                                fontWeight = getFontWeight?.invoke(option)
+                                    ?: if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         )
                     }

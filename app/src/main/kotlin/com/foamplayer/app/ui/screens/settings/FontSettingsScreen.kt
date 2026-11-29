@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,6 +40,7 @@ import com.foamplayer.app.ui.components.FoamSliderStateItem
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.LocalFontScalePreview
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.PluginKind
 import kotlinx.coroutines.launch
@@ -57,6 +59,12 @@ fun FontSettingsScreen(
     val settings by viewModel.settings.collectAsState()
     val plugins by viewModel.plugins.collectAsState()
     val scope = rememberCoroutineScope()
+    // Live font-size preview: pushes the drag value into the theme while the
+    // text-size slider is dragged, cleared when this screen leaves composition.
+    val fontScalePreview = LocalFontScalePreview.current
+    DisposableEffect(Unit) {
+        onDispose { fontScalePreview.clear() }
+    }
     // Disabled plugins are unavailable: the font list only shows enabled ones.
     val fonts = plugins.filter { it.kind == PluginKind.FONT && it.enabled }
 
@@ -109,7 +117,9 @@ fun FontSettingsScreen(
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         // Commit-on-release: the drag value lives in the row,
-                        // so dragging does not write through DataStore per frame.
+                        // so dragging does not write through DataStore per
+                        // frame. The live preview (see LocalFontScalePreview)
+                        // makes the text follow the slider in real time.
                         FoamSliderStateItem(
                             title = stringResource(R.string.text_size),
                             description = stringResource(R.string.text_size_desc),
@@ -117,6 +127,7 @@ fun FontSettingsScreen(
                             valueRange = 0.85f..1.15f,
                             steps = 5,
                             formatValue = { "${(it * 100).toInt()}%" },
+                            onValueChange = { fontScalePreview.fontScale = it },
                             onValueChangeFinished = viewModel::setFontScale
                         )
                         SettingsSectionDivider()
@@ -127,6 +138,7 @@ fun FontSettingsScreen(
                             selectedOption = settings.fontWeight,
                             onOptionSelected = viewModel::setFontWeight,
                             getLabel = { it.label },
+                            getFontWeight = { FontWeight(it.weight) },
                             inactiveChipColor = FoamTheme.tintedSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
