@@ -98,55 +98,6 @@ fun FontSettingsScreen(
             )
         ) {
             item {
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        FontRow(
-                            name = stringResource(R.string.system_font),
-                            detail = stringResource(R.string.system_font_desc),
-                            fontFamily = null,
-                            selected = settings.appFont == null,
-                            onClick = viewModel::useSystemFont
-                        )
-                        // Bundle fonts before the whole-font plugins: each
-                        // font of the bundle is offered and previewed alone.
-                        bundles.forEachIndexed { bundleIndex, bundle ->
-                            offerings.getOrNull(bundleIndex).orEmpty().forEach { fontName ->
-                                SettingsSectionDivider()
-                                BundleFontRow(
-                                    bundle = bundle,
-                                    fontName = fontName,
-                                    fontFamily = rememberBundleFontFamily(bundle, fontName),
-                                    selected = settings.appFont ==
-                                        buildBundleFontValue(bundle.namespace, fontName),
-                                    onClick = {
-                                        scope.launch {
-                                            viewModel.useBundleFontPlugin(bundle, fontName)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                        fonts.forEach { plugin ->
-                            SettingsSectionDivider()
-                            FontRow(
-                                name = plugin.manifest.name,
-                                detail = plugin.manifest.version +
-                                    if (plugin.isBuiltIn) " · " + stringResource(R.string.plugin_built_in)
-                                    else "",
-                                // Every row previews its own font, not the app font.
-                                fontFamily = rememberPluginFontFamily(plugin),
-                                selected = settings.appFont == plugin.namespace,
-                                onClick = {
-                                    scope.launch { viewModel.useFontPlugin(plugin) }
-                                }
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
-            }
-
-            item {
                 BasicText(
                     text = stringResource(R.string.font_behavior),
                     style = FoamTheme.typography.titleMedium
@@ -180,6 +131,60 @@ fun FontSettingsScreen(
                             inactiveChipColor = FoamTheme.tintedSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                    }
+                }
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+            }
+
+            item {
+                BasicText(
+                    text = stringResource(R.string.font_family),
+                    style = FoamTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                FoamCard(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        FontRow(
+                            name = stringResource(R.string.system_font),
+                            detail = stringResource(R.string.system_font_desc),
+                            fontFamily = null,
+                            selected = settings.appFont == null,
+                            onClick = viewModel::useSystemFont
+                        )
+                        // Bundle fonts before the whole-font plugins: each
+                        // font of the bundle is offered and previewed alone.
+                        bundles.forEachIndexed { bundleIndex, bundle ->
+                            offerings.getOrNull(bundleIndex).orEmpty().forEach { fontName ->
+                                SettingsSectionDivider()
+                                BundleFontRow(
+                                    bundle = bundle,
+                                    fontName = fontName,
+                                    fontFamily = rememberBundleFontFamily(bundle, fontName),
+                                    selected = settings.appFont ==
+                                            buildBundleFontValue(bundle.namespace, fontName),
+                                    onClick = {
+                                        scope.launch {
+                                            viewModel.useBundleFontPlugin(bundle, fontName)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        fonts.forEach { plugin ->
+                            SettingsSectionDivider()
+                            FontRow(
+                                name = plugin.manifest.name,
+                                detail = plugin.manifest.version +
+                                        if (plugin.isBuiltIn) " · " + stringResource(R.string.plugin_built_in)
+                                        else "",
+                                // Every row previews its own font, not the app font.
+                                fontFamily = rememberPluginFontFamily(plugin),
+                                selected = settings.appFont == plugin.namespace,
+                                onClick = {
+                                    scope.launch { viewModel.useFontPlugin(plugin) }
+                                }
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))

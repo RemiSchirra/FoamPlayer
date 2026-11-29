@@ -899,7 +899,8 @@
     <string name="plugin_fonts_in_bundle">Polices du pack</string>
     <string name="system_font">Système</string>
     <string name="system_font_desc">Utiliser la police de l\'appareil</string>
-    <string name="font_behavior">Texte</string>
+    <string name="font_behavior">Style de police</string>
+    <string name="font_family">Famille de police</string>
     <string name="text_size">Taille du texte</string>
     <string name="text_size_desc">Ajuste tous les styles de texte à la hausse ou à la baisse.</string>
     <string name="font_weight">Épaisseur</string>
