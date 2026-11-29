@@ -483,6 +483,46 @@
     <string name="lastfm_import_failed_generic">Impossible d\'importer votre historique Last.fm.</string>
     <string name="lastfm_disclaimer">À partir du 1er décembre 2026, le scrobbling natif de FoamPlayer ne sera plus pris en charge. Pour continuer à scrobler, configurez votre propre clé API ou utilisez une application tierce comme l\'application Last.fm officielle.</string>
 
+    <!-- Libre.fm -->
+    <string name="librefm_section">Libre.fm</string>
+    <string name="librefm_entry">Libre.fm</string>
+    <string name="librefm_log_in">Se connecter avec Libre.fm</string>
+    <string name="librefm_log_out">Se déconnecter</string>
+    <string name="librefm_logged_in_as">Connecté en tant que %1$s</string>
+    <string name="librefm_not_connected">Non connecté à Libre.fm</string>
+    <string name="librefm_waiting_authorization">En attente de l\'autorisation Libre.fm…</string>
+    <string name="librefm_connected">Connecté à Libre.fm</string>
+    <string name="librefm_authorization_failed">Échec de l\'autorisation Libre.fm</string>
+    <string name="librefm_scrobble">Scrobbler avec Libre.fm</string>
+    <string name="librefm_scrobble_desc">Envoie chaque titre à Libre.fm lorsqu\'il atteint le seuil d\'écoute (%1$d%%)</string>
+    <string name="librefm_scrobble_connect_first">Connectez votre compte Libre.fm ci-dessus pour commencer à scrobbler.</string>
+    <string name="librefm_disclaimer">Libre.fm est un service musical libre et communautaire. Votre historique d\'écoute est envoyé à libre.fm.</string>
+
+    <!-- ListenBrainz -->
+    <string name="listenbrainz_section">ListenBrainz</string>
+    <string name="listenbrainz_entry">ListenBrainz</string>
+    <string name="listenbrainz_log_in">Connecter ListenBrainz</string>
+    <string name="listenbrainz_log_out">Se déconnecter</string>
+    <string name="listenbrainz_logged_in_as">Connecté en tant que %1$s</string>
+    <string name="listenbrainz_not_connected">Non connecté à ListenBrainz</string>
+    <string name="listenbrainz_connected">Connecté à ListenBrainz</string>
+    <string name="listenbrainz_authorization_failed">Échec de la connexion ListenBrainz</string>
+    <string name="listenbrainz_token_label">Jeton utilisateur</string>
+    <string name="listenbrainz_token_hint">Collez votre jeton utilisateur ListenBrainz</string>
+    <string name="listenbrainz_token_desc">Générez un jeton utilisateur sur listenbrainz.org/settings, puis collez-le ici.</string>
+    <string name="listenbrainz_settings_link">Ouvrir listenbrainz.org/settings</string>
+    <string name="listenbrainz_validating">Vérification du jeton…</string>
+    <string name="listenbrainz_invalid_token">Ce jeton utilisateur n\'est pas valide.</string>
+    <string name="listenbrainz_token_required">Saisissez d\'abord un jeton utilisateur.</string>
+    <string name="listenbrainz_scrobble">Scrobbler avec ListenBrainz</string>
+    <string name="listenbrainz_scrobble_desc">Envoie chaque titre à ListenBrainz lorsqu\'il atteint le seuil d\'écoute (%1$d%%)</string>
+    <string name="listenbrainz_scrobble_connect_first">Connectez votre compte ListenBrainz ci-dessus pour commencer à scrobbler.</string>
+    <string name="listenbrainz_disclaimer">ListenBrainz est un service libre d\'historique d\'écoute géré par la MetaBrainz Foundation.</string>
+
+    <!-- Options de scrobbling communes -->
+    <string name="scrobble_first_artist">Scrobbler uniquement le premier artiste</string>
+    <string name="scrobble_first_artist_desc">Seul le premier nom crédité est envoyé aux services de scrobbling.</string>
+
     <!-- Boutons de notification -->
     <string name="notification_entry">Notification</string>
     <string name="notification_entry_desc">Boutons de la notification de lecture</string>

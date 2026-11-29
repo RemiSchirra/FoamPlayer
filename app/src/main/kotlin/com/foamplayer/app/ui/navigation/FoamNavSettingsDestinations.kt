@@ -20,6 +20,8 @@ import com.foamplayer.app.ui.screens.settings.FontSettingsScreen
 import com.foamplayer.app.ui.screens.settings.PluginDetailScreen
 import com.foamplayer.app.ui.screens.settings.PluginsSettingsScreen
 import com.foamplayer.app.ui.screens.settings.LastFmSettingsScreen
+import com.foamplayer.app.ui.screens.settings.LibreFmSettingsScreen
+import com.foamplayer.app.ui.screens.settings.ListenBrainzSettingsScreen
 import com.foamplayer.app.ui.screens.settings.LibrarySettingsScreen
 import com.foamplayer.app.ui.screens.settings.LyricsSettingsScreen
 import com.foamplayer.app.ui.screens.settings.MiscSettingsScreen
@@ -171,11 +173,17 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
             onNavigateToNotification = {
                 context.navController.navigate(Screen.SettingsNotification.route)
             },
+            onNavigateToDiscord = {
+                context.navController.navigate(Screen.SettingsDiscord.route)
+            },
             onNavigateToLastFm = {
                 context.navController.navigate(Screen.SettingsLastFm.route)
             },
-            onNavigateToDiscord = {
-                context.navController.navigate(Screen.SettingsDiscord.route)
+            onNavigateToLibreFm = {
+                context.navController.navigate(Screen.SettingsLibreFm.route)
+            },
+            onNavigateToListenBrainz = {
+                context.navController.navigate(Screen.SettingsListenBrainz.route)
             }
         )
     }
@@ -184,6 +192,12 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
     }
     composable(Screen.SettingsLastFm.route) {
         LastFmSettingsScreen(onBack = { context.back() })
+    }
+    composable(Screen.SettingsLibreFm.route) {
+        LibreFmSettingsScreen(onBack = { context.back() })
+    }
+    composable(Screen.SettingsListenBrainz.route) {
+        ListenBrainzSettingsScreen(onBack = { context.back() })
     }
     composable(Screen.SettingsDiscord.route) {
         DiscordSettingsScreen(onBack = { context.back() })

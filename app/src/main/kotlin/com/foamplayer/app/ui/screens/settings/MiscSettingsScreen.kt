@@ -36,8 +36,10 @@ import com.foamplayer.app.ui.theme.FoamTheme
 fun MiscSettingsScreen(
     onBack: () -> Unit,
     onNavigateToNotification: () -> Unit,
-    onNavigateToLastFm: () -> Unit,
     onNavigateToDiscord: () -> Unit,
+    onNavigateToLastFm: () -> Unit,
+    onNavigateToLibreFm: () -> Unit,
+    onNavigateToListenBrainz: () -> Unit,
     viewModel: MiscSettingsViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsState()
@@ -159,15 +161,27 @@ fun MiscSettingsScreen(
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         FoamNavigationButton(
+                            title = stringResource(R.string.discord_entry),
+                            leadingIcon = painterResource(R.drawable.ic_discord),
+                            onClick = onNavigateToDiscord
+                        )
+                        SettingsSectionDivider()
+                        FoamNavigationButton(
                             title = stringResource(R.string.lastfm_entry),
                             leadingIcon = painterResource(R.drawable.ic_lastfm),
                             onClick = onNavigateToLastFm
                         )
                         SettingsSectionDivider()
                         FoamNavigationButton(
-                            title = stringResource(R.string.discord_entry),
-                            leadingIcon = painterResource(R.drawable.ic_discord),
-                            onClick = onNavigateToDiscord
+                            title = stringResource(R.string.librefm_entry),
+                            leadingIcon = painterResource(R.drawable.ic_librefm),
+                            onClick = onNavigateToLibreFm
+                        )
+                        SettingsSectionDivider()
+                        FoamNavigationButton(
+                            title = stringResource(R.string.listenbrainz_entry),
+                            leadingIcon = painterResource(R.drawable.ic_listenbrainz),
+                            onClick = onNavigateToListenBrainz
                         )
                     }
                 }

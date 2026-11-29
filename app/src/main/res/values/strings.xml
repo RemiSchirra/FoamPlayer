@@ -486,6 +486,46 @@
     <string name="lastfm_import_failed_generic">Could not import your Last.fm history.</string>
     <string name="lastfm_disclaimer">From 1 December 2026, FoamPlayer\'s native scrobbling will no longer be supported. To keep scrobbling, set up your own API key or use a third-party app such as the official Last.fm app.</string>
 
+    <!-- Libre.fm -->
+    <string name="librefm_section">Libre.fm</string>
+    <string name="librefm_entry">Libre.fm</string>
+    <string name="librefm_log_in">Log in with Libre.fm</string>
+    <string name="librefm_log_out">Disconnect</string>
+    <string name="librefm_logged_in_as">Connected as %1$s</string>
+    <string name="librefm_not_connected">Not connected to Libre.fm</string>
+    <string name="librefm_waiting_authorization">Waiting for Libre.fm authorization…</string>
+    <string name="librefm_connected">Connected to Libre.fm</string>
+    <string name="librefm_authorization_failed">Libre.fm authorization failed</string>
+    <string name="librefm_scrobble">Scrobble with Libre.fm</string>
+    <string name="librefm_scrobble_desc">Send each track to Libre.fm once it passes the listening threshold (%1$d%%)</string>
+    <string name="librefm_scrobble_connect_first">Connect your Libre.fm account above to start scrobbling.</string>
+    <string name="librefm_disclaimer">Libre.fm is a free, community-run music service. Your listening history is sent to libre.fm.</string>
+
+    <!-- ListenBrainz -->
+    <string name="listenbrainz_section">ListenBrainz</string>
+    <string name="listenbrainz_entry">ListenBrainz</string>
+    <string name="listenbrainz_log_in">Connect ListenBrainz</string>
+    <string name="listenbrainz_log_out">Disconnect</string>
+    <string name="listenbrainz_logged_in_as">Connected as %1$s</string>
+    <string name="listenbrainz_not_connected">Not connected to ListenBrainz</string>
+    <string name="listenbrainz_connected">Connected to ListenBrainz</string>
+    <string name="listenbrainz_authorization_failed">ListenBrainz connection failed</string>
+    <string name="listenbrainz_token_label">User token</string>
+    <string name="listenbrainz_token_hint">Paste your ListenBrainz user token</string>
+    <string name="listenbrainz_token_desc">Generate a user token on listenbrainz.org/settings, then paste it here.</string>
+    <string name="listenbrainz_settings_link">Open listenbrainz.org/settings</string>
+    <string name="listenbrainz_validating">Checking your token…</string>
+    <string name="listenbrainz_invalid_token">This user token is not valid.</string>
+    <string name="listenbrainz_token_required">Enter a user token first.</string>
+    <string name="listenbrainz_scrobble">Scrobble with ListenBrainz</string>
+    <string name="listenbrainz_scrobble_desc">Send each track to ListenBrainz once it passes the listening threshold (%1$d%%)</string>
+    <string name="listenbrainz_scrobble_connect_first">Connect your ListenBrainz account above to start scrobbling.</string>
+    <string name="listenbrainz_disclaimer">ListenBrainz is a free, open listening history service run by the MetaBrainz Foundation.</string>
+
+    <!-- Shared scrobbling options -->
+    <string name="scrobble_first_artist">Scrobble only the first artist</string>
+    <string name="scrobble_first_artist_desc">Only the first credited name is submitted to scrobbling services.</string>
+
     <!-- Notification buttons -->
     <string name="notification_entry">Notification</string>
     <string name="notification_entry_desc">Buttons of the playback notification</string>

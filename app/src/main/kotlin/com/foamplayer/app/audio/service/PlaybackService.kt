@@ -31,7 +31,7 @@ import com.foamplayer.app.data.repository.SettingsRepository
 import com.foamplayer.app.data.repository.TrackRepository
 import com.foamplayer.app.data.settings.NotificationExtraButton
 import com.foamplayer.app.discord.DiscordPresenceController
-import com.foamplayer.app.lastfm.LastFmScrobbler
+import com.foamplayer.app.scrobble.ScrobbleManager
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -105,7 +105,7 @@ class PlaybackService : MediaSessionService() {
     lateinit var discordPresenceController: DiscordPresenceController
 
     @Inject
-    lateinit var lastFmScrobbler: LastFmScrobbler
+    lateinit var scrobbleManager: ScrobbleManager
 
     @Inject
     lateinit var settingsRepository: SettingsRepository
@@ -153,7 +153,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         discordPresenceController.start()
-        lastFmScrobbler.start()
+        scrobbleManager.start()
         registerScreenStateReceiver()
         observeLockScreenSetting()
         observeNotificationButtons()

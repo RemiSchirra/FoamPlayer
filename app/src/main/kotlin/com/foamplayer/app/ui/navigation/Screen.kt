@@ -44,6 +44,8 @@ sealed class Screen(val route: String, val title: String) {
     object SettingsMisc : Screen("settings/misc", "Misc Settings")
     object SettingsNotification : Screen("settings/misc/notification", "Notification Settings")
     object SettingsLastFm : Screen("settings/misc/lastfm", "Last.fm")
+    object SettingsLibreFm : Screen("settings/misc/librefm", "Libre.fm")
+    object SettingsListenBrainz : Screen("settings/misc/listenbrainz", "ListenBrainz")
     object SettingsDiscord : Screen("settings/misc/discord", "Discord")
     object SettingsAbout : Screen("settings/about", "About")
     object SettingsTest : Screen("settings/test", "Component Test")

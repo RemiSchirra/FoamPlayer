@@ -123,6 +123,8 @@ object BackupJson {
         put("discordPresenceEnabled", settings.discordPresenceEnabled)
         put("discordOnlineArt", settings.discordOnlineArt)
         put("lastFmScrobblingEnabled", settings.lastFmScrobblingEnabled)
+        put("libreFmScrobblingEnabled", settings.libreFmScrobblingEnabled)
+        put("listenBrainzScrobblingEnabled", settings.listenBrainzScrobblingEnabled)
         put("scrobbleOnlyFirstArtist", settings.scrobbleOnlyFirstArtist)
         put("artistImageResolveEnabled", settings.artistImageResolveEnabled)
         put("artistImageCacheLimit", settings.artistImageCacheLimit)
@@ -260,6 +262,8 @@ object BackupJson {
         discordPresenceEnabled = json.optBoolean("discordPresenceEnabled", false),
         discordOnlineArt = json.optBoolean("discordOnlineArt", true),
         lastFmScrobblingEnabled = json.optBoolean("lastFmScrobblingEnabled", false),
+        libreFmScrobblingEnabled = json.optBoolean("libreFmScrobblingEnabled", false),
+        listenBrainzScrobblingEnabled = json.optBoolean("listenBrainzScrobblingEnabled", false),
         scrobbleOnlyFirstArtist = json.optBoolean("scrobbleOnlyFirstArtist", true),
         artistImageResolveEnabled = json.optBoolean("artistImageResolveEnabled", false),
         artistImageCacheLimit = json.optInt(

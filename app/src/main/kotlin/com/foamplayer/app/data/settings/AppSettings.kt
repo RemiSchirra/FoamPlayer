@@ -276,6 +276,8 @@ data class AppSettings(
     val discordPresenceEnabled: Boolean = false,
     val discordOnlineArt: Boolean = true,
     val lastFmScrobblingEnabled: Boolean = false,
+    val libreFmScrobblingEnabled: Boolean = false,
+    val listenBrainzScrobblingEnabled: Boolean = false,
     val scrobbleOnlyFirstArtist: Boolean = true,
     /** Resolves a picture for the library's artists from Spotify (Settings > Library scan). */
     val artistImageResolveEnabled: Boolean = false,

@@ -183,7 +183,7 @@ dependencies {
     implementation(project(":spotify"))
     implementation(project(":plugins"))
     implementation(project(":discord"))
-    implementation(project(":lastfm"))
+    implementation(project(":scrobble"))
     implementation(project(":canvas:apple"))
     implementation(project(":canvas:echomusic"))
     implementation(project(":canvas:tidal"))
