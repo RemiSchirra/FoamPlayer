@@ -15,6 +15,14 @@ internal object PlayerDimens {
     val selectorRowRise = 12.dp
 
     /**
+     * Rise/sink of the full player's static blocks (seek bar + timers + audio info, the
+     * lyrics/play on/queue row) during the player's open/close flight: they start this
+     * far below their rest position and slide up into place as the player opens, and
+     * slide back down as it closes.
+     */
+    val uiEnterSlide = 24.dp
+
+    /**
      * The rise the bottom cluster's layout height (selector row slot) was originally sized
      * for. The selector row is moved by translation only, so when [selectorRowRise] drops
      * below this, the lyrics/queue content would stop short of the lowered row; it is

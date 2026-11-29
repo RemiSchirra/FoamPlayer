@@ -79,8 +79,10 @@ internal fun PlayerBottomControls(
                 )
                 .graphicsLayer {
                     alpha = uiAlpha()
-                    val progress = latestSubControlsProgress.value()
-                    translationY = selectorRowTranslationY(progress, latestNavbarExpandHeight.value())
+                    translationY = selectorRowTranslationY(
+                        latestSubControlsProgress.value(),
+                        latestNavbarExpandHeight.value()
+                    )
                 }
                 .onGloballyPositioned { selectorTopRoot?.floatValue = it.positionInRoot().y }
         }

@@ -710,6 +710,24 @@ fun FullPlayerScreen(
         }
     }
 
+    // Draw-phase slide of the whole player content (seek bar + timers + audio info,
+    // transport, the title/like/more row, the lyrics/play on/queue row): everything
+    // rises into place while the player opens and sinks back down as it closes, in
+    // lockstep with the shared uiAlpha fade. Applied on the content Column's own
+    // graphicsLayer (draw phase) so open/close frames never recompose anything.
+    val uiSlidePx = with(density) { PlayerDimens.uiEnterSlide.toPx() }
+    val uiTranslationY = remember(playerTransitionState, uiSlidePx) {
+        {
+            val raw = playerTransitionState.progress().coerceIn(0f, 1f)
+            val eased = if (playerTransitionState.targetState) {
+                EaseOutCubic.transform(raw)
+            } else {
+                EaseInCubic.transform(raw)
+            }
+            uiSlidePx * (1f - eased)
+        }
+    }
+
     val subControlsProgress = remember(upTransitionState) {
         {
             val raw = upTransitionState.progress().coerceIn(0f, 1f)
@@ -805,7 +823,10 @@ fun FullPlayerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = uiAlpha() }
+                    .graphicsLayer {
+                        alpha = uiAlpha()
+                        translationY = uiTranslationY()
+                    }
                     .statusBarsPadding()
             ) {
                 Box(modifier = Modifier.weight(1f)) {
