@@ -38,7 +38,7 @@ class BuiltinPlugins(private val context: Context) {
          * source of truth for its metadata.
          */
         val BuiltinFolders = listOf(
-            "builtin/font-sora",
+            "builtin/font-bundle",
             "builtin/icons-coolicons",
             "builtin/navbar-frosted",
             "builtin/navbar-glass"

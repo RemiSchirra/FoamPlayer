@@ -53,6 +53,23 @@ fun normalizeIconPackId(id: String): String = when (id) {
     else -> id
 }
 
+/** Separator between a font bundle's plugin namespace and its font name. */
+const val BUNDLE_FONT_SEPARATOR = "#"
+
+/**
+ * Splits the `appFont` setting value selecting one font of a font bundle
+ * ("namespace#name") into its two parts, or null when it does not select a
+ * bundle font.
+ */
+fun parseBundleFontValue(appFont: String?): Pair<String, String>? =
+    appFont?.trim()?.split(BUNDLE_FONT_SEPARATOR, limit = 2)
+        ?.takeIf { it.size == 2 && it[0].isNotBlank() && it[1].isNotBlank() }
+        ?.let { (namespace, fontName) -> namespace to fontName }
+
+/** Builds the `appFont` value selecting [fontName] from the bundle at [namespace]. */
+fun buildBundleFontValue(namespace: String, fontName: String): String =
+    "$namespace$BUNDLE_FONT_SEPARATOR$fontName"
+
 /** The complete, validated set of user-configurable application preferences. */
 enum class FoamIconStyle(val label: String) {
     SOLID("Solid"),

@@ -891,10 +891,12 @@
     <string name="plugin_remove_desc">Ses fichiers et ses paramètres sont supprimés. S\'il est utilisé, l\'application revient à l\'apparence par défaut.</string>
     <string name="plugin_kind_icons">Packs d\'icônes</string>
     <string name="plugin_kind_fonts">Polices</string>
+    <string name="plugin_kind_font_bundles">Packs de polices</string>
     <string name="plugin_kind_navbars">Shaders de barre de navigation</string>
 
     <!-- Icônes / polices -->
     <string name="font">Police</string>
+    <string name="plugin_fonts_in_bundle">Polices du pack</string>
     <string name="system_font">Système</string>
     <string name="system_font_desc">Utiliser la police de l\'appareil</string>
     <string name="font_behavior">Texte</string>

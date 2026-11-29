@@ -56,6 +56,8 @@ import com.foamplayer.app.ui.screens.player.PlayerViewModel
 import com.foamplayer.app.ui.screens.settings.SettingsViewModel
 import com.foamplayer.app.ui.iconpacks.rememberInstalledIconPacks
 import com.foamplayer.app.data.settings.AppFontWeight
+import com.foamplayer.app.data.settings.parseBundleFontValue
+import com.foamplayer.app.ui.theme.rememberBundleFontFamily
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.InstalledPlugin
 import com.foamplayer.plugins.PluginKind
@@ -737,14 +739,25 @@ private fun AccentThemedApp(
         else -> albumArtPath == null || AlbumArtPaletteCache.colors[albumArtPath] == null
     }
 
+    // The font setting selects a whole font plugin, or one font of a font
+    // bundle through its "namespace#name" value.
+    val bundleValue = parseBundleFontValue(appFontNamespace)
+    val bundlePlugin = bundleValue?.first?.let { namespace ->
+        plugins.firstOrNull { it.namespace == namespace && it.enabled }
+    }
+
     FoamTheme(
         darkTheme = darkTheme,
         iconStyle = iconStyleForPack(iconPackId),
         iconPackId = iconPackId,
         extraIconPacks = rememberInstalledIconPacks(plugins),
-        appFontFamily = rememberPluginFontFamily(
-            plugins.firstOrNull { it.namespace == appFontNamespace && it.enabled }
-        ),
+        appFontFamily = if (bundlePlugin != null) {
+            rememberBundleFontFamily(bundlePlugin, bundleValue.second)
+        } else {
+            rememberPluginFontFamily(
+                plugins.firstOrNull { it.namespace == appFontNamespace && it.enabled }
+            )
+        },
         fontScale = fontScale,
         appFontWeight = appFontWeight,
         miniPlayerRounding = miniPlayerRounding,

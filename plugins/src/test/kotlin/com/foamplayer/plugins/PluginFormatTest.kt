@@ -148,6 +148,35 @@ class PluginFormatTest {
     }
 
     @Test
+    fun `font bundle needs one regular face and parses its fonts`() {
+        try {
+            PluginParser.parse("""{ "id":"a", "name":"A", "version":"1", "kind":"fontBundle" }""")
+            fail("a font bundle without fonts must be refused")
+        } catch (_: PluginException) {
+        }
+        try {
+            PluginParser.parse(
+                """{ "id":"a", "name":"A", "version":"1", "kind":"fontBundle",
+                     "bundles": { "Domine": { "bold": "d-bold.ttf" } } }"""
+            )
+            fail("a font bundle without a regular face must be refused")
+        } catch (_: PluginException) {
+        }
+        val manifest = PluginParser.parse(
+            """{ "id":"bundle", "name":"Bundle", "version":"1", "kind":"fontBundle",
+                 "bundles": {
+                   "Domine": { "regular": "domine.ttf" },
+                   "Rubik": { "regular": "r.ttf", "bold": "r-bold.ttf" }
+                 } }"""
+        )
+        assertEquals(PluginKind.FONT_BUNDLE, manifest.kind)
+        assertEquals(listOf("Domine", "Rubik"), manifest.bundles.keys.toList())
+        assertEquals("domine.ttf", manifest.bundles["Domine"]?.get("regular"))
+        assertEquals("r-bold.ttf", manifest.bundles["Rubik"]?.get("bold"))
+        assertEquals(setOf("domine.ttf", "r.ttf", "r-bold.ttf"), manifest.referencedAssets())
+    }
+
+    @Test
     fun `unknown settings and duplicate keys are ignored`() {
         val manifest = PluginParser.parse(
             """{ "id":"a", "name":"A", "version":"1", "kind":"icons",

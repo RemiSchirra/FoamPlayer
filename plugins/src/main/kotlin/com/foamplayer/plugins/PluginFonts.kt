@@ -38,15 +38,7 @@ object PluginFonts {
         }
         val warnings = mutableListOf<String>()
         val faces = mutableListOf<PluginFontFace>()
-
-        StyleKeys.forEach { (key, spec) ->
-            val path = plugin.manifest.fontAssets[key] ?: return@forEach
-            if (!PluginPaths.isFont(path)) {
-                warnings += "'$key' is not a .ttf or .otf file"
-                return@forEach
-            }
-            addFace(context, plugin, path, spec.first, spec.second, faces, warnings)
-        }
+        resolveFaces(plugin.manifest.fontAssets, context, plugin, faces, warnings)
 
         plugin.manifest.weights.forEach { (weightText, path) ->
             val weight = weightText.toIntOrNull()?.coerceIn(1, 1000) ?: return@forEach
@@ -64,11 +56,70 @@ object PluginFonts {
         return PluginFontResolution(distinct, warnings)
     }
 
+    /** The font names a font bundle selects between, in manifest order. */
+    fun bundleNames(plugin: InstalledPlugin): List<String> =
+        plugin.kind.takeIf { it == PluginKind.FONT_BUNDLE }
+            ?.let { plugin.manifest.bundles.keys.toList() }
+            ?: emptyList()
+
+    /**
+     * Resolves one font of a font bundle to loadable files. The broken-
+     * regular handling matches [resolve]: optional weights that fail to load
+     * are skipped and flagged; a broken regular face makes the font unusable.
+     */
+    fun resolveFont(
+        context: Context,
+        plugin: InstalledPlugin,
+        fontName: String
+    ): PluginFontResolution {
+        if (plugin.kind != PluginKind.FONT_BUNDLE) {
+            return PluginFontResolution(emptyList(), listOf("Not a font bundle"))
+        }
+        val fontFaces = plugin.manifest.bundles[fontName]
+            ?: return PluginFontResolution(emptyList(), listOf("Unknown font '$fontName'"))
+        val warnings = mutableListOf<String>()
+        val faces = mutableListOf<PluginFontFace>()
+        resolveFaces(fontFaces, context, plugin, faces, warnings)
+
+        val distinct = faces.distinctBy { it.weight to it.italic }
+        if (distinct.none { it.weight == 400 && !it.italic }) {
+            warnings += "The regular font file could not be loaded"
+        }
+        return PluginFontResolution(distinct, warnings)
+    }
+
     /** The regular face, for callers that only need one typeface. */
     fun loadTypeface(context: Context, plugin: InstalledPlugin): Typeface? {
         val face = resolve(context, plugin).faces.firstOrNull { it.weight == 400 && !it.italic }
             ?: return null
         return runCatching { Typeface.createFromFile(face.file) }.getOrNull()
+    }
+
+    /** Resolves one font's style map: style keys first, then numeric weights. */
+    private fun resolveFaces(
+        fontAssets: Map<String, String>,
+        context: Context,
+        plugin: InstalledPlugin,
+        faces: MutableList<PluginFontFace>,
+        warnings: MutableList<String>
+    ) {
+        StyleKeys.forEach { (key, spec) ->
+            val path = fontAssets[key] ?: return@forEach
+            if (!PluginPaths.isFont(path)) {
+                warnings += "'$key' is not a .ttf or .otf file"
+                return@forEach
+            }
+            addFace(context, plugin, path, spec.first, spec.second, faces, warnings)
+        }
+
+        fontAssets.forEach { (key, path) ->
+            val weight = key.toIntOrNull()?.coerceIn(1, 1000) ?: return@forEach
+            if (!PluginPaths.isFont(path)) {
+                warnings += "Weight $key is not a .ttf or .otf file"
+                return@forEach
+            }
+            addFace(context, plugin, path, weight, italic = false, faces, warnings)
+        }
     }
 
     private fun addFace(

@@ -33,3 +33,27 @@ fun rememberPluginFontFamily(plugin: InstalledPlugin?): FontFamily? {
         )
     }
 }
+
+/**
+ * Builds a Compose [FontFamily] from one font of a font bundle by name.
+ * Returns null when the font has no loadable regular face, in which case the
+ * system font stays in use.
+ */
+@Composable
+fun rememberBundleFontFamily(plugin: InstalledPlugin?, fontName: String?): FontFamily? {
+    val context = LocalContext.current
+    return remember(plugin?.namespace, plugin?.fingerprint, fontName, context) {
+        if (plugin == null || fontName == null) return@remember null
+        val resolution = PluginFonts.resolveFont(context, plugin, fontName)
+        if (resolution.faces.isEmpty()) return@remember null
+        FontFamily(
+            resolution.faces.map { face ->
+                Font(
+                    file = face.file,
+                    weight = FontWeight(face.weight),
+                    style = if (face.italic) FontStyle.Italic else FontStyle.Normal
+                )
+            }
+        )
+    }
+}

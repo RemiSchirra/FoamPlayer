@@ -65,6 +65,12 @@ data class PluginManifest(
     val fontAssets: Map<String, String> = emptyMap(),
     /** Numeric weight (for example `"300"`) -> relative asset path. */
     val weights: Map<String, String> = emptyMap(),
+    /**
+     * Font bundle plugin only: font name -> style key (the keys of
+     * [fontAssets] plus numeric weights) -> relative asset path. Each font of
+     * the bundle is selected independently by name.
+     */
+    val bundles: Map<String, Map<String, String>> = emptyMap(),
     val license: String? = null,
     val licenseUrl: String? = null,
     /** The raw manifest object, kept for fingerprinting and display. */
@@ -82,6 +88,7 @@ data class PluginManifest(
         icons.values.forEach { it.values.forEach(::add) }
         fontAssets.values.forEach(::add)
         weights.values.forEach(::add)
+        bundles.values.forEach { it.values.forEach(::add) }
     }
 
     /** The parameter values a fresh install starts with. */

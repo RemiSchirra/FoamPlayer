@@ -29,6 +29,7 @@ import com.foamplayer.app.data.scanner.ArtistImageScanner
 import com.foamplayer.app.data.scanner.ScanStatus
 import com.foamplayer.app.data.settings.AppSettings
 import com.foamplayer.app.data.settings.AppFontWeight
+import com.foamplayer.app.data.settings.buildBundleFontValue
 import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
@@ -160,6 +161,18 @@ class SettingsViewModel @Inject constructor(
     suspend fun useFontPlugin(plugin: InstalledPlugin) {
         settingsRepository.selectFontPlugin(
             plugin.namespace,
+            PluginSecondaryValues.fromParameters(plugin.effectiveParameters)
+        )
+    }
+
+    /**
+     * Selects one font of a font bundle: the normal font setting carries the
+     * "namespace#name" value selecting the font, plus the plugin's secondary
+     * values.
+ */
+    suspend fun useBundleFontPlugin(plugin: InstalledPlugin, fontName: String) {
+        settingsRepository.selectFontPlugin(
+            buildBundleFontValue(plugin.namespace, fontName),
             PluginSecondaryValues.fromParameters(plugin.effectiveParameters)
         )
     }

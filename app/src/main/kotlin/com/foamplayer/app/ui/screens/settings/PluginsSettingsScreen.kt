@@ -32,10 +32,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
+import com.foamplayer.app.data.settings.parseBundleFontValue
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.PluginImageContent
 import com.foamplayer.app.ui.components.PluginImageSlot
@@ -45,6 +48,8 @@ import com.foamplayer.app.ui.modals.FoamBottomModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.rememberBundleFontFamily
+import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.InstalledPlugin
 import com.foamplayer.plugins.PluginKind
 import com.foamplayer.plugins.PluginPreview
@@ -62,6 +67,7 @@ fun PluginsSettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val plugins by viewModel.plugins.collectAsState()
+    val settings by viewModel.settings.collectAsState()
     val scope = rememberCoroutineScope()
 
     var showAdd by remember { mutableStateOf(false) }
@@ -144,6 +150,7 @@ fun PluginsSettingsScreen(
                             ofKind.forEach { plugin ->
                                 PluginCard(
                                     plugin = plugin,
+                                    fontFamily = pluginFontFamily(plugin, settings.appFont),
                                     onClick = { onOpenPlugin(plugin.namespace) }
                                 )
                             }
@@ -230,7 +237,10 @@ internal fun pluginInUse(
     navbarPlugin: String
 ): Boolean = when (kind) {
     PluginKind.ICONS -> iconPackId == plugin.namespace
+    // A bundle is in use when the app font value selects it by namespace,
+    // regardless of which of its fonts is active.
     PluginKind.FONT -> appFont == plugin.namespace
+    PluginKind.FONT_BUNDLE -> parseBundleFontValue(appFont)?.first == plugin.namespace
     PluginKind.NAVBAR -> navbarPlugin == plugin.namespace
     else -> false
 }
@@ -239,8 +249,29 @@ internal fun pluginInUse(
 internal fun kindSectionTitle(kind: PluginKind): String = when (kind) {
     PluginKind.ICONS -> stringResource(R.string.plugin_kind_icons)
     PluginKind.FONT -> stringResource(R.string.plugin_kind_fonts)
+    PluginKind.FONT_BUNDLE -> stringResource(R.string.plugin_kind_font_bundles)
     else -> kind.label
 }
+
+/**
+ * The "Aa" mark's font for a plugin card: the font of a font plugin, the
+ * font the app font value selects for a font bundle - falling back to the
+ * bundle's first font when none is - or null otherwise. Matches the full
+ * screen's preview font.
+ */
+@Composable
+private fun pluginFontFamily(plugin: InstalledPlugin, appFont: String?): FontFamily? =
+    when (plugin.kind) {
+        PluginKind.FONT -> rememberPluginFontFamily(plugin)
+        PluginKind.FONT_BUNDLE -> {
+            val fontName = parseBundleFontValue(appFont)
+                ?.takeIf { it.first == plugin.namespace }
+                ?.second
+                ?: plugin.manifest.bundles.keys.firstOrNull()
+            rememberBundleFontFamily(plugin, fontName)
+        }
+        else -> null
+    }
 
 /**
  * One plugin's card. The whole card opens the plugin page, with the ripple
@@ -250,6 +281,7 @@ internal fun kindSectionTitle(kind: PluginKind): String = when (kind) {
 @Composable
 private fun PluginCard(
     plugin: InstalledPlugin,
+    fontFamily: FontFamily?,
     onClick: () -> Unit
 ) {
     val author = plugin.manifest.author.ifEmpty { stringResource(R.string.plugin_unknown_author) }
@@ -262,17 +294,33 @@ private fun PluginCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // The plugin's declared image; the first letter when there is none.
+            // The plugin's declared image; the font's "Aa" mark, then the
+            // first letter when there is none.
             val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
-            if (iconImage != null) {
-                PluginImageContent(
+            when {
+                iconImage != null -> PluginImageContent(
                     image = iconImage,
                     modifier = Modifier
                         .size(PluginImageSlot)
                         .clip(RoundedCornerShape(FoamDimens.buttonRounding))
                 )
-            } else {
-                PluginLetterAvatar(
+                fontFamily != null -> Box(
+                    modifier = Modifier
+                        .size(PluginImageSlot)
+                        .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                        .background(FoamTheme.tintedSurfaceVariant),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BasicText(
+                        text = "Aa",
+                        style = FoamTheme.typography.titleLarge.copy(
+                            fontFamily = fontFamily,
+                            fontSize = 16.sp,
+                            color = FoamTheme.accentColor
+                        )
+                    )
+                }
+                else -> PluginLetterAvatar(
                     text = plugin.manifest.name.take(1),
                     modifier = Modifier.size(PluginImageSlot)
                 )

@@ -893,10 +893,12 @@
     <string name="plugin_remove_desc">Its files and parameters are deleted. If it is in use, the app falls back to the default look.</string>
     <string name="plugin_kind_icons">Icon packs</string>
     <string name="plugin_kind_fonts">Fonts</string>
+    <string name="plugin_kind_font_bundles">Font bundles</string>
     <string name="plugin_kind_navbars">Navigation bar shaders</string>
 
     <!-- Icons / fonts -->
     <string name="font">Font</string>
+    <string name="plugin_fonts_in_bundle">Fonts in this bundle</string>
     <string name="system_font">System</string>
     <string name="system_font_desc">Use the device font</string>
     <string name="font_behavior">Text</string>

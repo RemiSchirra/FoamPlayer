@@ -63,12 +63,17 @@ object PluginParser {
             .mapValues { (_, path) -> normalizeOrThrow(path) }
         val weights = parseStringMap(root, "weights")
             .mapValues { (_, path) -> normalizeOrThrow(path) }
+        val bundles = parseNestedStringMap(root, "bundles")
+            .mapValues { (_, fonts) -> fonts.mapValues { (_, path) -> normalizeOrThrow(path) } }
 
         if (kind == PluginKind.ICONS && icons.isEmpty()) {
             throw PluginException("An icon plugin must declare at least one icon variant")
         }
         if (kind == PluginKind.FONT && fontAssets["regular"] == null) {
             throw PluginException("A font plugin must declare a regular font file")
+        }
+        if (kind == PluginKind.FONT_BUNDLE && bundles.values.none { it.containsKey("regular") }) {
+            throw PluginException("A font bundle must declare a regular font file for at least one font")
         }
         if (kind == PluginKind.NAVBAR && shader == null) {
             throw PluginException("A navigation bar plugin must declare a shader file")
@@ -91,6 +96,7 @@ object PluginParser {
             icons = icons,
             fontAssets = fontAssets,
             weights = weights,
+            bundles = bundles,
             license = PluginJson.string(root, "license")?.trim()?.takeIf { it.isNotEmpty() },
             licenseUrl = PluginJson.string(root, "licenseUrl")?.trim()?.takeIf { it.isNotEmpty() },
             raw = raw

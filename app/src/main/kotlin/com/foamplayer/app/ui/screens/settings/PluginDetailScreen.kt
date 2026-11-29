@@ -106,7 +106,10 @@ import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import com.foamplayer.app.ui.theme.rememberFoamIcons
 import com.foamplayer.app.ui.theme.rememberPackRoleIcon
+import com.foamplayer.app.ui.theme.rememberBundleFontFamily
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
+import com.foamplayer.app.data.settings.buildBundleFontValue
+import com.foamplayer.app.data.settings.parseBundleFontValue
 import com.foamplayer.plugins.InstalledPlugin
 import com.foamplayer.plugins.PluginFonts
 import com.foamplayer.plugins.PluginImage
@@ -192,6 +195,7 @@ fun PluginDetailScreen(
             if (!enabled && inUse) {
                 when (plugin.kind) {
                     PluginKind.FONT -> viewModel.useSystemFont()
+                    PluginKind.FONT_BUNDLE -> viewModel.useSystemFont()
                     PluginKind.ICONS -> viewModel.setIconPack(DEFAULT_ICON_PACK_ID)
                     PluginKind.NAVBAR -> viewModel.setNavBarPlugin(DEFAULT_NAVBAR_PLUGIN_ID)
                     else -> Unit
@@ -200,14 +204,35 @@ fun PluginDetailScreen(
             viewModel.setPluginEnabled(plugin, enabled)
         }
     }
+    // A bundle's hero previews the font the app font value selects, or the
+    // bundle's first font when none is selected.
+    val bundleFontName = if (plugin.kind == PluginKind.FONT_BUNDLE) {
+        parseBundleFontValue(settings.appFont)
+            ?.takeIf { it.first == plugin.namespace }
+            ?.second
+            ?: plugin.manifest.bundles.keys.firstOrNull()
+    } else {
+        null
+    }
     val iconPack = if (plugin.kind == PluginKind.ICONS) rememberInstalledIconPack(plugin) else null
-    val fontFamily = if (plugin.kind == PluginKind.FONT) rememberPluginFontFamily(plugin) else null
+    val fontFamily = when (plugin.kind) {
+        PluginKind.FONT -> rememberPluginFontFamily(plugin)
+        PluginKind.FONT_BUNDLE -> rememberBundleFontFamily(plugin, bundleFontName)
+        else -> null
+    }
     // Resource lookups stay out of composition; the context here is only
     // handed to PluginFonts.resolve, not used to query resources.
     val fontContext = LocalContext.current
     val fontWarnings = remember(fontContext, plugin.namespace, plugin.fingerprint) {
-        if (plugin.kind == PluginKind.FONT) PluginFonts.resolve(fontContext, plugin).warnings
-        else emptyList()
+        when (plugin.kind) {
+            PluginKind.FONT -> PluginFonts.resolve(fontContext, plugin).warnings
+            // A bundle font that did not load is simply not offered below;
+            // surface it as a warning instead of failing the whole plugin.
+            PluginKind.FONT_BUNDLE -> PluginFonts.bundleNames(plugin)
+                .filterNot { it in bundleFontOffering(plugin, fontContext) }
+                .map { "The font '$it' could not be loaded" }
+            else -> emptyList()
+        }
     }
 
     // The hero images are resolved here, at screen level, so their loading
@@ -339,6 +364,12 @@ fun PluginDetailScreen(
                             when (plugin.kind) {
                                 PluginKind.ICONS -> viewModel.useIconPlugin(plugin)
                                 PluginKind.FONT -> viewModel.useFontPlugin(plugin)
+                                // Using a bundle selects its first font; the
+                                // font picker switches between the fonts.
+                                PluginKind.FONT_BUNDLE -> viewModel.useBundleFontPlugin(
+                                    plugin,
+                                    plugin.manifest.bundles.keys.firstOrNull() ?: return@launch
+                                )
                                 PluginKind.NAVBAR -> viewModel.setNavBarPlugin(plugin.namespace)
                                 else -> Unit
                             }
@@ -390,6 +421,48 @@ fun PluginDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FontPreviewCard(fontFamily)
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                }
+            }
+
+            // A font bundle previews the selected font and lists its fonts:
+            // each font's name is rendered with that font's own file, and
+            // tapping it selects it as the app font.
+            if (plugin.kind == PluginKind.FONT_BUNDLE) {
+                item {
+                    BasicText(
+                        text = stringResource(R.string.plugin_live_preview),
+                        style = FoamTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                    FontPreviewCard(fontFamily)
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                }
+                item {
+                    BasicText(
+                        text = stringResource(R.string.plugin_fonts_in_bundle),
+                        style = FoamTheme.typography.titleMedium
+                    )
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                    FoamCard(modifier = Modifier.fillMaxWidth()) {
+                        Column {
+                            bundleFontOffering(plugin, fontContext).forEachIndexed { index, fontName ->
+                                if (index > 0) SettingsSectionDivider()
+                                BundleFontRow(
+                                    bundle = plugin,
+                                    fontName = fontName,
+                                    fontFamily = rememberBundleFontFamily(plugin, fontName),
+                                    selected = settings.appFont ==
+                                        buildBundleFontValue(plugin.namespace, fontName),
+                                    onClick = {
+                                        scope.launch {
+                                            viewModel.useBundleFontPlugin(plugin, fontName)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
                 }
             }
@@ -558,7 +631,10 @@ fun PluginDetailScreen(
                     onClick = {
                         showRemove = false
                         val wasIcon = settings.iconPackId == plugin.namespace
-                        val wasFont = settings.appFont == plugin.namespace
+                        // A font bundle stays in use while the app font value
+                        // selects it, regardless of the active font.
+                        val wasFont = settings.appFont == plugin.namespace ||
+                            parseBundleFontValue(settings.appFont)?.first == plugin.namespace
                         val wasNavbar = settings.navbarPlugin == plugin.namespace
                         scope.launch {
                             if (viewModel.removePlugin(plugin)) {
