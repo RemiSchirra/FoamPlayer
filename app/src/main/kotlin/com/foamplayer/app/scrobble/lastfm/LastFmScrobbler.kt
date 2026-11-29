@@ -56,6 +56,7 @@ class LastFmScrobbler @Inject constructor(
                 ScrobblingState(
                     enabled = settings.lastFmScrobblingEnabled,
                     scrobbleOnlyFirstArtist = settings.scrobbleOnlyFirstArtist,
+                    nowPlayingEnabled = settings.scrobbleNowPlayingEnabled,
                     session = session,
                     credentials = credentials
                 )
@@ -74,6 +75,7 @@ class LastFmScrobbler @Inject constructor(
                             connectivityObserver = connectivityObserver,
                             target = LastFmTarget(client, session, tokenStore),
                             scrobbleOnlyFirstArtist = state.scrobbleOnlyFirstArtist,
+                            nowPlayingEnabled = state.nowPlayingEnabled,
                             logTag = LOG_TAG
                         )
                     } finally {
@@ -93,6 +95,7 @@ class LastFmScrobbler @Inject constructor(
     private data class ScrobblingState(
         val enabled: Boolean,
         val scrobbleOnlyFirstArtist: Boolean,
+        val nowPlayingEnabled: Boolean,
         val session: LastFmSession?,
         val credentials: LastFmCredentials
     )

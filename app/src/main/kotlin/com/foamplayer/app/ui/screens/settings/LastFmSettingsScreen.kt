@@ -1,19 +1,16 @@
 package com.foamplayer.app.ui.screens.settings
 
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.CircularProgressIndicator
@@ -21,8 +18,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,15 +25,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
-import com.foamplayer.app.scrobble.lastfm.LastFmCredentialSource
+import com.foamplayer.scrobble.lastfm.LastFmApi
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.components.Quote
@@ -46,15 +40,17 @@ import com.foamplayer.app.ui.modals.LastFmCredentialsModal
 import com.foamplayer.app.ui.modals.LastFmImportChoiceModal
 import com.foamplayer.app.ui.modals.LastFmImportProgressModal
 import com.foamplayer.app.ui.modals.LastFmImportResultModal
+import com.foamplayer.app.ui.modals.LastFmLoginModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import kotlinx.coroutines.delay
 
 /**
- * Settings > Misc > Last.fm: connect an account, enable scrobbling and import
- * the account's scrobble history. Tracks are submitted once they pass the
- * listening threshold configured in Settings > Library.
+ * Settings > Misc > Last.fm: an account card (sign in, scrobbling, profile,
+ * sign out) and a listening card (now-playing updates and first-artist
+ * scrobbles), plus the scrobble history import. Tracks are submitted once they
+ * pass the listening threshold configured in Settings > Library.
  */
 @Composable
 fun LastFmSettingsScreen(
@@ -69,9 +65,10 @@ fun LastFmSettingsScreen(
     val authState by viewModel.authState.collectAsState()
     val importState by viewModel.importState.collectAsState()
     val context = LocalContext.current
-    val isConfigured = credentials.isConfigured
+    val signedIn = session != null
     var showCredentialsModal by remember { mutableStateOf(false) }
     var showImportChoiceModal by remember { mutableStateOf(false) }
+    var showLoginModal by remember { mutableStateOf(false) }
 
     BackHandler(enabled = authState is LastFmAuthUiState.Waiting) {
         viewModel.cancelAuthorization()
@@ -99,61 +96,57 @@ fun LastFmSettingsScreen(
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    ApiKeyRow(
-                        title = stringResource(R.string.lastfm_api_key),
-                        description = when {
-                            credentials.source == LastFmCredentialSource.APP &&
-                                    !credentials.isConfigured ->
-                                stringResource(R.string.lastfm_api_key_app_missing)
-                            credentials.source == LastFmCredentialSource.APP ->
-                                stringResource(R.string.lastfm_api_key_app)
-                            else -> stringResource(R.string.lastfm_api_key_custom)
-                        },
-                        onClick = { showCredentialsModal = true }
-                    )
-                }
+                    val username = session?.username?.takeIf { it.isNotBlank() }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        if (signedIn) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(FoamDimens.paddingMedium)
+                            ) {
+                                BasicText(
+                                    text = if (username != null) {
+                                        stringResource(R.string.lastfm_logged_in_as, username)
+                                    } else {
+                                        stringResource(R.string.lastfm_connected)
+                                    },
+                                    style = FoamTheme.typography.titleMedium
+                                )
+                            }
 
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                            SettingsSectionDivider()
 
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(FoamDimens.paddingMedium)
-                    ) {
-                        if (session != null) {
-                            val username = session?.username?.takeIf { it.isNotBlank() }
-                            BasicText(
-                                text = if (username != null) {
-                                    stringResource(R.string.lastfm_logged_in_as, username)
-                                } else {
-                                    stringResource(R.string.lastfm_connected)
-                                },
-                                style = FoamTheme.typography.titleMedium
+                            FoamSwitchItem(
+                                title = stringResource(R.string.lastfm_scrobble),
+                                description = stringResource(
+                                    settings.listenedThresholdPercent
+                                ),
+                                checked = settings.lastFmScrobblingEnabled,
+                                onCheckedChange = viewModel::setScrobblingEnabled
                             )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                            SettingsActionButton(
+
+                            SettingsSectionDivider()
+
+                            if (username != null) {
+                                SettingsTextActionRow(
+                                    label = stringResource(R.string.lastfm_open_profile),
+                                    onClick = {
+                                        openUrl(context, LastFmApi.profileUrl(username))
+                                    }
+                                )
+
+                                SettingsSectionDivider()
+                            }
+
+                            SettingsTextActionRow(
                                 label = stringResource(R.string.lastfm_log_out),
                                 onClick = viewModel::disconnect
                             )
                         } else {
-                            BasicText(
-                                text = stringResource(R.string.lastfm_not_connected),
-                                style = FoamTheme.typography.titleMedium
-                            )
-                            if (!isConfigured) {
-                                Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-                                BasicText(
-                                    text = stringResource(R.string.lastfm_not_configured),
-                                    style = FoamTheme.typography.body
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                            SettingsActionButton(
+                            SettingsTextActionRow(
                                 label = stringResource(R.string.lastfm_log_in),
-                                enabled = isConfigured &&
-                                        authState !is LastFmAuthUiState.Waiting,
-                                onClick = { viewModel.startAuthorization(context) }
+                                enabled = authState !is LastFmAuthUiState.Waiting,
+                                onClick = { showLoginModal = true }
                             )
                         }
                     }
@@ -208,6 +201,28 @@ fun LastFmSettingsScreen(
 
             item {
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        FoamSwitchItem(
+                            title = stringResource(R.string.scrobble_now_playing),
+                            checked = settings.scrobbleNowPlayingEnabled,
+                            onCheckedChange = viewModel::setNowPlayingEnabled
+                        )
+
+                        SettingsSectionDivider()
+
+                        FoamSwitchItem(
+                            title = stringResource(R.string.lastfm_scrobble_first_artist),
+                            checked = settings.scrobbleOnlyFirstArtist,
+                            onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            }
+
+            item {
+                FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -240,39 +255,21 @@ fun LastFmSettingsScreen(
 
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             }
-
-            item {
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    FoamSwitchItem(
-                        title = stringResource(R.string.lastfm_scrobble),
-                        description = if (session != null) {
-                            stringResource(
-                                R.string.lastfm_scrobble_desc,
-                                settings.listenedThresholdPercent
-                            )
-                        } else {
-                            stringResource(R.string.lastfm_scrobble_connect_first)
-                        },
-                        checked = settings.lastFmScrobblingEnabled,
-                        onCheckedChange = viewModel::setScrobblingEnabled
-                    )
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    FoamSwitchItem(
-                        title = stringResource(R.string.lastfm_scrobble_first_artist),
-                        description = stringResource(R.string.lastfm_scrobble_first_artist_desc),
-                        checked = settings.scrobbleOnlyFirstArtist,
-                        onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
-                    )
-                }
-            }
         }
     }
+
+    LastFmLoginModal(
+        visible = showLoginModal,
+        credentialSource = credentials.source,
+        credentialsConfigured = credentials.isConfigured,
+        waiting = authState is LastFmAuthUiState.Waiting,
+        onDismiss = { showLoginModal = false },
+        onOpenCredentials = { showCredentialsModal = true },
+        onSignIn = {
+            showLoginModal = false
+            viewModel.startAuthorization(context)
+        }
+    )
 
     LastFmCredentialsModal(
         visible = showCredentialsModal,
@@ -309,40 +306,12 @@ fun LastFmSettingsScreen(
     )
 }
 
-/**
- * Header row that opens the credential sheet: title + current source, with a
- * downward chevron since the choice opens a bottom sheet rather than a screen.
- */
-@Composable
-private fun ApiKeyRow(
-    title: String,
-    description: String,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(color = FoamTheme.colors.textPrimary),
-                role = Role.Button,
-                onClick = onClick
-            )
-            .padding(FoamDimens.spacingStandard),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            BasicText(text = title, style = FoamTheme.typography.titleMedium)
-            BasicText(text = description, style = FoamTheme.typography.body)
-        }
-        Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
-        Icon(
-            imageVector = Icons.Rounded.ExpandMore,
-            contentDescription = null,
-            tint = FoamTheme.colors.textSecondary,
-            modifier = Modifier.size(20.dp)
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
         )
     }
 }

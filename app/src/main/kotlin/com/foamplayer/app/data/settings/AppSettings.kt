@@ -278,6 +278,8 @@ data class AppSettings(
     val lastFmScrobblingEnabled: Boolean = false,
     val libreFmScrobblingEnabled: Boolean = false,
     val listenBrainzScrobblingEnabled: Boolean = false,
+    /** Sends a now-playing update when the track changes, alongside scrobbles. */
+    val scrobbleNowPlayingEnabled: Boolean = true,
     val scrobbleOnlyFirstArtist: Boolean = true,
     /** Resolves a picture for the library's artists from Spotify (Settings > Library scan). */
     val artistImageResolveEnabled: Boolean = false,

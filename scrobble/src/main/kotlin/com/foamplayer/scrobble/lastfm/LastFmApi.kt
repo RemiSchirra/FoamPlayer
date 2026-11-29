@@ -8,6 +8,9 @@ object LastFmApi {
     const val BASE_URL = "https://ws.audioscrobbler.com/2.0/"
     const val AUTH_PAGE_URL = "https://www.last.fm/api/auth/"
 
+    /** The user's public profile page on the Last.fm website. */
+    fun profileUrl(username: String): String = "https://www.last.fm/user/$username"
+
     /** The session key was revoked or the user disconnected the app. */
     const val ERROR_INVALID_SESSION = 9
 

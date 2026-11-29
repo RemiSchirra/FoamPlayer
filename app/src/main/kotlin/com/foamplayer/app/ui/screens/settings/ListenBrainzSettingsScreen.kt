@@ -1,7 +1,7 @@
 package com.foamplayer.app.ui.screens.settings
 
+import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
@@ -26,10 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,17 +34,18 @@ import com.foamplayer.app.R
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.components.Quote
+import com.foamplayer.app.ui.modals.ListenBrainzLoginModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
-import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import com.foamplayer.scrobble.listenbrainz.ListenBrainzApi
 import kotlinx.coroutines.delay
 
 /**
- * Settings > Misc > ListenBrainz: paste a user token, then enable scrobbling.
- * Tracks are submitted once they pass the listening threshold configured in
- * Settings > Library.
+ * Settings > Misc > ListenBrainz: an account card (paste a user token to sign
+ * in, scrobbling, profile, sign out) and a listening card (now-playing updates
+ * and first-artist scrobbles). Tracks are submitted once they pass the
+ * listening threshold configured in Settings > Library.
  */
 @Composable
 fun ListenBrainzSettingsScreen(
@@ -60,7 +56,7 @@ fun ListenBrainzSettingsScreen(
     val account by viewModel.account.collectAsState()
     val connectState by viewModel.connectState.collectAsState()
     val context = LocalContext.current
-    var token by remember { mutableStateOf("") }
+    var showLoginModal by remember { mutableStateOf(false) }
 
     SettingsPage(
         title = stringResource(R.string.listenbrainz_section),
@@ -76,82 +72,60 @@ fun ListenBrainzSettingsScreen(
             )
         ) {
             item {
-                Quote(
-                    text = stringResource(R.string.listenbrainz_disclaimer),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(FoamDimens.paddingMedium)
-                    ) {
-                        val connected = account
+                    val connected = account
+                    val username = connected?.username?.takeIf { it.isNotBlank() }
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         if (connected != null) {
-                            val username = connected.username.takeIf { it.isNotBlank() }
-                            BasicText(
-                                text = if (username != null) {
-                                    stringResource(
-                                        R.string.listenbrainz_logged_in_as,
-                                        username
-                                    )
-                                } else {
-                                    stringResource(R.string.listenbrainz_connected)
-                                },
-                                style = FoamTheme.typography.titleMedium
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(FoamDimens.paddingMedium)
+                            ) {
+                                BasicText(
+                                    text = if (username != null) {
+                                        stringResource(
+                                            R.string.listenbrainz_logged_in_as,
+                                            username
+                                        )
+                                    } else {
+                                        stringResource(R.string.listenbrainz_connected)
+                                    },
+                                    style = FoamTheme.typography.titleMedium
+                                )
+                            }
+
+                            SettingsSectionDivider()
+
+                            FoamSwitchItem(
+                                title = stringResource(R.string.listenbrainz_scrobble),
+                                checked = settings.listenBrainzScrobblingEnabled,
+                                onCheckedChange = viewModel::setScrobblingEnabled
                             )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                            SettingsActionButton(
+
+                            SettingsSectionDivider()
+
+                            if (username != null) {
+                                SettingsTextActionRow(
+                                    label = stringResource(R.string.listenbrainz_open_profile),
+                                    onClick = {
+                                        openUrl(context, ListenBrainzApi.profileUrl(username))
+                                    }
+                                )
+
+                                SettingsSectionDivider()
+                            }
+
+                            SettingsTextActionRow(
                                 label = stringResource(R.string.listenbrainz_log_out),
                                 onClick = viewModel::disconnect
                             )
                         } else {
-                            BasicText(
-                                text = stringResource(R.string.listenbrainz_not_connected),
-                                style = FoamTheme.typography.titleMedium
-                            )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-                            BasicText(
-                                text = stringResource(R.string.listenbrainz_token_desc),
-                                style = FoamTheme.typography.body
-                            )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
-                            BasicText(
-                                text = stringResource(R.string.listenbrainz_token_label),
-                                style = FoamTheme.typography.caption
-                            )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-                            TokenTextField(
-                                value = token,
-                                onValueChange = { token = it },
-                                hint = stringResource(R.string.listenbrainz_token_hint)
-                            )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                            SettingsActionButton(
+                            SettingsTextActionRow(
                                 label = stringResource(R.string.listenbrainz_log_in),
-                                enabled = token.isNotBlank() &&
-                                        connectState !is ListenBrainzConnectUiState.Validating,
-                                onClick = { viewModel.connect(token) }
-                            )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-                            SettingsActionButton(
-                                label = stringResource(R.string.listenbrainz_settings_link),
-                                accent = false,
-                                onClick = {
-                                    runCatching {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                ListenBrainzApi.SETTINGS_URL.toUri()
-                                            ).apply {
-                                                addCategory(Intent.CATEGORY_BROWSABLE)
-                                            }
-                                        )
-                                    }
-                                }
+                                onClick = { showLoginModal = true }
                             )
                         }
                     }
@@ -196,7 +170,6 @@ fun ListenBrainzSettingsScreen(
 
                 LaunchedEffect(connectState) {
                     if (connectState is ListenBrainzConnectUiState.Success) {
-                        token = ""
                         delay(SUCCESS_STATE_RESET_DELAY_MS)
                         viewModel.resetConnectState()
                     }
@@ -207,69 +180,43 @@ fun ListenBrainzSettingsScreen(
 
             item {
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    FoamSwitchItem(
-                        title = stringResource(R.string.listenbrainz_scrobble),
-                        description = if (account != null) {
-                            stringResource(
-                                R.string.listenbrainz_scrobble_desc,
-                                settings.listenedThresholdPercent
-                            )
-                        } else {
-                            stringResource(R.string.listenbrainz_scrobble_connect_first)
-                        },
-                        checked = settings.listenBrainzScrobblingEnabled,
-                        onCheckedChange = viewModel::setScrobblingEnabled
-                    )
-                }
-            }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        FoamSwitchItem(
+                            title = stringResource(R.string.scrobble_now_playing),
+                            checked = settings.scrobbleNowPlayingEnabled,
+                            onCheckedChange = viewModel::setNowPlayingEnabled
+                        )
 
-            item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                        SettingsSectionDivider()
 
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    FoamSwitchItem(
-                        title = stringResource(R.string.scrobble_first_artist),
-                        description = stringResource(R.string.scrobble_first_artist_desc),
-                        checked = settings.scrobbleOnlyFirstArtist,
-                        onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
-                    )
+                        FoamSwitchItem(
+                            title = stringResource(R.string.scrobble_first_artist),
+                            checked = settings.scrobbleOnlyFirstArtist,
+                            onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
+                        )
+                    }
                 }
             }
         }
     }
+
+    ListenBrainzLoginModal(
+        visible = showLoginModal,
+        validating = connectState is ListenBrainzConnectUiState.Validating,
+        onDismiss = { showLoginModal = false },
+        onConnect = { token ->
+            showLoginModal = false
+            viewModel.connect(token)
+        }
+    )
 }
 
-/** Pill-shaped single-line input matching the settings modal fields. */
-@Composable
-private fun TokenTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    hint: String
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .foamSurfaceVariant()
-            .padding(
-                horizontal = FoamDimens.paddingLarge,
-                vertical = FoamDimens.spacingStandard
-            ),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        if (value.isEmpty()) {
-            BasicText(
-                text = hint,
-                style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textSecondary)
-            )
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = FoamTheme.typography.body.copy(color = FoamTheme.colors.textPrimary),
-            cursorBrush = SolidColor(FoamTheme.accentColor),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
         )
     }
 }

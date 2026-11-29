@@ -1,5 +1,7 @@
 package com.foamplayer.app.ui.screens.settings
 
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,24 +22,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.components.Quote
+import com.foamplayer.app.ui.modals.LibreFmLoginModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.scrobble.librefm.LibreFmApi
 import kotlinx.coroutines.delay
 
 /**
- * Settings > Misc > Libre.fm: connect an account and enable scrobbling.
- * Tracks are submitted once they pass the listening threshold configured in
- * Settings > Library.
+ * Settings > Misc > Libre.fm: an account card (sign in, scrobbling, profile,
+ * sign out) and a listening card (now-playing updates and first-artist
+ * scrobbles). Tracks are submitted once they pass the listening threshold
+ * configured in Settings > Library.
  */
 @Composable
 fun LibreFmSettingsScreen(
@@ -48,6 +57,7 @@ fun LibreFmSettingsScreen(
     val session by viewModel.session.collectAsState()
     val authState by viewModel.authState.collectAsState()
     val context = LocalContext.current
+    var showLoginModal by remember { mutableStateOf(false) }
 
     BackHandler(enabled = authState is LibreFmAuthUiState.Waiting) {
         viewModel.cancelAuthorization()
@@ -67,44 +77,55 @@ fun LibreFmSettingsScreen(
             )
         ) {
             item {
-                Quote(
-                    text = stringResource(R.string.librefm_disclaimer),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(FoamDimens.paddingMedium)
-                    ) {
+                    val username = session?.username?.takeIf { it.isNotBlank() }
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         if (session != null) {
-                            val username = session?.username?.takeIf { it.isNotBlank() }
-                            BasicText(
-                                text = if (username != null) {
-                                    stringResource(R.string.librefm_logged_in_as, username)
-                                } else {
-                                    stringResource(R.string.librefm_connected)
-                                },
-                                style = FoamTheme.typography.titleMedium
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(FoamDimens.paddingMedium)
+                            ) {
+                                BasicText(
+                                    text = if (username != null) {
+                                        stringResource(R.string.librefm_logged_in_as, username)
+                                    } else {
+                                        stringResource(R.string.librefm_connected)
+                                    },
+                                    style = FoamTheme.typography.titleMedium
+                                )
+                            }
+
+                            SettingsSectionDivider()
+
+                            FoamSwitchItem(
+                                title = stringResource(R.string.librefm_scrobble),
+                                checked = settings.libreFmScrobblingEnabled,
+                                onCheckedChange = viewModel::setScrobblingEnabled
                             )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                            SettingsActionButton(
+
+                            SettingsSectionDivider()
+
+                            if (username != null) {
+                                SettingsTextActionRow(
+                                    label = stringResource(R.string.librefm_open_profile),
+                                    onClick = {
+                                        openUrl(context, LibreFmApi.profileUrl(username))
+                                    }
+                                )
+
+                                SettingsSectionDivider()
+                            }
+
+                            SettingsTextActionRow(
                                 label = stringResource(R.string.librefm_log_out),
                                 onClick = viewModel::disconnect
                             )
                         } else {
-                            BasicText(
-                                text = stringResource(R.string.librefm_not_connected),
-                                style = FoamTheme.typography.titleMedium
-                            )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                            SettingsActionButton(
+                            SettingsTextActionRow(
                                 label = stringResource(R.string.librefm_log_in),
                                 enabled = authState !is LibreFmAuthUiState.Waiting,
-                                onClick = { viewModel.startAuthorization(context) }
+                                onClick = { showLoginModal = true }
                             )
                         }
                     }
@@ -159,35 +180,44 @@ fun LibreFmSettingsScreen(
 
             item {
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    FoamSwitchItem(
-                        title = stringResource(R.string.librefm_scrobble),
-                        description = if (session != null) {
-                            stringResource(
-                                R.string.librefm_scrobble_desc,
-                                settings.listenedThresholdPercent
-                            )
-                        } else {
-                            stringResource(R.string.librefm_scrobble_connect_first)
-                        },
-                        checked = settings.libreFmScrobblingEnabled,
-                        onCheckedChange = viewModel::setScrobblingEnabled
-                    )
-                }
-            }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        FoamSwitchItem(
+                            title = stringResource(R.string.scrobble_now_playing),
+                            checked = settings.scrobbleNowPlayingEnabled,
+                            onCheckedChange = viewModel::setNowPlayingEnabled
+                        )
 
-            item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                        SettingsSectionDivider()
 
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    FoamSwitchItem(
-                        title = stringResource(R.string.scrobble_first_artist),
-                        description = stringResource(R.string.scrobble_first_artist_desc),
-                        checked = settings.scrobbleOnlyFirstArtist,
-                        onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
-                    )
+                        FoamSwitchItem(
+                            title = stringResource(R.string.scrobble_first_artist),
+                            checked = settings.scrobbleOnlyFirstArtist,
+                            onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
+                        )
+                    }
                 }
             }
         }
+    }
+
+    LibreFmLoginModal(
+        visible = showLoginModal,
+        waiting = authState is LibreFmAuthUiState.Waiting,
+        onDismiss = { showLoginModal = false },
+        onSignIn = {
+            showLoginModal = false
+            viewModel.startAuthorization(context)
+        }
+    )
+}
+
+private fun openUrl(context: Context, url: String) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, url.toUri()).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+            }
+        )
     }
 }
 

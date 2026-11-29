@@ -55,6 +55,12 @@ class LibreFmSettingsViewModel @Inject constructor(
         }
     }
 
+    fun setNowPlayingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setScrobbleNowPlayingEnabled(enabled)
+        }
+    }
+
     fun setScrobbleOnlyFirstArtist(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setScrobbleOnlyFirstArtist(enabled)

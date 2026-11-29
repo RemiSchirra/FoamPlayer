@@ -48,6 +48,7 @@ class LibreFmScrobbler @Inject constructor(
                 ScrobblingState(
                     enabled = settings.libreFmScrobblingEnabled,
                     scrobbleOnlyFirstArtist = settings.scrobbleOnlyFirstArtist,
+                    nowPlayingEnabled = settings.scrobbleNowPlayingEnabled,
                     session = session
                 )
             }
@@ -63,6 +64,7 @@ class LibreFmScrobbler @Inject constructor(
                             connectivityObserver = connectivityObserver,
                             target = LibreFmTarget(client, session, tokenStore),
                             scrobbleOnlyFirstArtist = state.scrobbleOnlyFirstArtist,
+                            nowPlayingEnabled = state.nowPlayingEnabled,
                             logTag = LOG_TAG
                         )
                     } finally {
@@ -82,6 +84,7 @@ class LibreFmScrobbler @Inject constructor(
     private data class ScrobblingState(
         val enabled: Boolean,
         val scrobbleOnlyFirstArtist: Boolean,
+        val nowPlayingEnabled: Boolean,
         val session: LibreFmSession?
     )
 

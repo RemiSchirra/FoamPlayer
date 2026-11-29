@@ -48,6 +48,7 @@ class ListenBrainzScrobbler @Inject constructor(
                 ScrobblingState(
                     enabled = settings.listenBrainzScrobblingEnabled,
                     scrobbleOnlyFirstArtist = settings.scrobbleOnlyFirstArtist,
+                    nowPlayingEnabled = settings.scrobbleNowPlayingEnabled,
                     account = account
                 )
             }
@@ -63,6 +64,7 @@ class ListenBrainzScrobbler @Inject constructor(
                             connectivityObserver = connectivityObserver,
                             target = ListenBrainzTarget(client, account, tokenStore),
                             scrobbleOnlyFirstArtist = state.scrobbleOnlyFirstArtist,
+                            nowPlayingEnabled = state.nowPlayingEnabled,
                             logTag = LOG_TAG
                         )
                     } finally {
@@ -82,6 +84,7 @@ class ListenBrainzScrobbler @Inject constructor(
     private data class ScrobblingState(
         val enabled: Boolean,
         val scrobbleOnlyFirstArtist: Boolean,
+        val nowPlayingEnabled: Boolean,
         val account: ListenBrainzAccount?
     )
 

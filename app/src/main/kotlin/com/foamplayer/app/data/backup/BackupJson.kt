@@ -125,6 +125,7 @@ object BackupJson {
         put("lastFmScrobblingEnabled", settings.lastFmScrobblingEnabled)
         put("libreFmScrobblingEnabled", settings.libreFmScrobblingEnabled)
         put("listenBrainzScrobblingEnabled", settings.listenBrainzScrobblingEnabled)
+        put("scrobbleNowPlayingEnabled", settings.scrobbleNowPlayingEnabled)
         put("scrobbleOnlyFirstArtist", settings.scrobbleOnlyFirstArtist)
         put("artistImageResolveEnabled", settings.artistImageResolveEnabled)
         put("artistImageCacheLimit", settings.artistImageCacheLimit)
@@ -264,6 +265,7 @@ object BackupJson {
         lastFmScrobblingEnabled = json.optBoolean("lastFmScrobblingEnabled", false),
         libreFmScrobblingEnabled = json.optBoolean("libreFmScrobblingEnabled", false),
         listenBrainzScrobblingEnabled = json.optBoolean("listenBrainzScrobblingEnabled", false),
+        scrobbleNowPlayingEnabled = json.optBoolean("scrobbleNowPlayingEnabled", true),
         scrobbleOnlyFirstArtist = json.optBoolean("scrobbleOnlyFirstArtist", true),
         artistImageResolveEnabled = json.optBoolean("artistImageResolveEnabled", false),
         artistImageCacheLimit = json.optInt(

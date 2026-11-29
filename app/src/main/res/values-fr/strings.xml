@@ -438,19 +438,16 @@
     <!-- Last.fm -->
     <string name="lastfm_section">Last.fm</string>
     <string name="lastfm_entry">Last.fm</string>
-    <string name="lastfm_log_in">Se connecter avec Last.fm</string>
+    <string name="lastfm_log_in">Se connecter à Last.fm</string>
+    <string name="lastfm_login_desc">FoamPlayer ouvre last.fm dans votre navigateur pour autoriser votre compte, puis se connecte automatiquement.</string>
     <string name="lastfm_log_out">Se déconnecter</string>
     <string name="lastfm_logged_in_as">Connecté en tant que %1$s</string>
-    <string name="lastfm_not_connected">Non connecté à Last.fm</string>
+    <string name="lastfm_open_profile">Ouvrir votre profil Last.fm</string>
     <string name="lastfm_waiting_authorization">En attente de l\'autorisation Last.fm…</string>
     <string name="lastfm_connected">Connecté à Last.fm</string>
     <string name="lastfm_authorization_failed">Échec de l\'autorisation Last.fm</string>
-    <string name="lastfm_not_configured">Last.fm n\'est pas configuré. Choisissez une clé API ci-dessus ou définissez LASTFM_API_KEY et LASTFM_API_SECRET dans local.properties.</string>
     <string name="lastfm_scrobble">Scrobbler avec Last.fm</string>
-    <string name="lastfm_scrobble_desc">Envoie chaque titre à Last.fm lorsqu\'il atteint le seuil d\'écoute (%1$d%%)</string>
-    <string name="lastfm_scrobble_connect_first">Connectez votre compte Last.fm ci-dessus pour commencer à scrobbler.</string>
     <string name="lastfm_scrobble_first_artist">Scrobber uniquement le premier artiste</string>
-    <string name="lastfm_scrobble_first_artist_desc">Seul le premier nom crédité est envoyé à Last.fm.</string>
     <string name="lastfm_api_key">Clé API</string>
     <string name="lastfm_api_key_app">Clé fournie par l\'application</string>
     <string name="lastfm_api_key_app_desc">Utilise la clé API Last.fm configurée pour cette version.</string>
@@ -486,25 +483,23 @@
     <!-- Libre.fm -->
     <string name="librefm_section">Libre.fm</string>
     <string name="librefm_entry">Libre.fm</string>
-    <string name="librefm_log_in">Se connecter avec Libre.fm</string>
+    <string name="librefm_log_in">Se connecter à Libre.fm</string>
+    <string name="librefm_login_desc">FoamPlayer ouvre libre.fm dans votre navigateur pour autoriser votre compte, puis se connecte automatiquement.</string>
     <string name="librefm_log_out">Se déconnecter</string>
     <string name="librefm_logged_in_as">Connecté en tant que %1$s</string>
-    <string name="librefm_not_connected">Non connecté à Libre.fm</string>
+    <string name="librefm_open_profile">Ouvrir votre profil Libre.fm</string>
     <string name="librefm_waiting_authorization">En attente de l\'autorisation Libre.fm…</string>
     <string name="librefm_connected">Connecté à Libre.fm</string>
     <string name="librefm_authorization_failed">Échec de l\'autorisation Libre.fm</string>
     <string name="librefm_scrobble">Scrobbler avec Libre.fm</string>
-    <string name="librefm_scrobble_desc">Envoie chaque titre à Libre.fm lorsqu\'il atteint le seuil d\'écoute (%1$d%%)</string>
-    <string name="librefm_scrobble_connect_first">Connectez votre compte Libre.fm ci-dessus pour commencer à scrobbler.</string>
-    <string name="librefm_disclaimer">Libre.fm est un service musical libre et communautaire. Votre historique d\'écoute est envoyé à libre.fm.</string>
 
     <!-- ListenBrainz -->
     <string name="listenbrainz_section">ListenBrainz</string>
     <string name="listenbrainz_entry">ListenBrainz</string>
-    <string name="listenbrainz_log_in">Connecter ListenBrainz</string>
+    <string name="listenbrainz_log_in">Se connecter à ListenBrainz</string>
     <string name="listenbrainz_log_out">Se déconnecter</string>
     <string name="listenbrainz_logged_in_as">Connecté en tant que %1$s</string>
-    <string name="listenbrainz_not_connected">Non connecté à ListenBrainz</string>
+    <string name="listenbrainz_open_profile">Ouvrir votre profil ListenBrainz</string>
     <string name="listenbrainz_connected">Connecté à ListenBrainz</string>
     <string name="listenbrainz_authorization_failed">Échec de la connexion ListenBrainz</string>
     <string name="listenbrainz_token_label">Jeton utilisateur</string>
@@ -515,13 +510,11 @@
     <string name="listenbrainz_invalid_token">Ce jeton utilisateur n\'est pas valide.</string>
     <string name="listenbrainz_token_required">Saisissez d\'abord un jeton utilisateur.</string>
     <string name="listenbrainz_scrobble">Scrobbler avec ListenBrainz</string>
-    <string name="listenbrainz_scrobble_desc">Envoie chaque titre à ListenBrainz lorsqu\'il atteint le seuil d\'écoute (%1$d%%)</string>
-    <string name="listenbrainz_scrobble_connect_first">Connectez votre compte ListenBrainz ci-dessus pour commencer à scrobbler.</string>
-    <string name="listenbrainz_disclaimer">ListenBrainz est un service libre d\'historique d\'écoute géré par la MetaBrainz Foundation.</string>
 
     <!-- Options de scrobbling communes -->
+    <string name="scrobble_sign_in">Se connecter</string>
+    <string name="scrobble_now_playing">En cours d\'écoute</string>
     <string name="scrobble_first_artist">Scrobbler uniquement le premier artiste</string>
-    <string name="scrobble_first_artist_desc">Seul le premier nom crédité est envoyé aux services de scrobbling.</string>
 
     <!-- Boutons de notification -->
     <string name="notification_entry">Notification</string>

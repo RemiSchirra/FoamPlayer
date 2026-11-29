@@ -385,6 +385,10 @@ class SettingsRepository @Inject constructor(
         it.copy(listenBrainzScrobblingEnabled = enabled)
     }
 
+    suspend fun setScrobbleNowPlayingEnabled(enabled: Boolean) = update {
+        it.copy(scrobbleNowPlayingEnabled = enabled)
+    }
+
     suspend fun setScrobbleOnlyFirstArtist(enabled: Boolean) = update {
         it.copy(scrobbleOnlyFirstArtist = enabled)
     }
@@ -587,6 +591,8 @@ class SettingsRepository @Inject constructor(
             ?: AppSettings().libreFmScrobblingEnabled,
         listenBrainzScrobblingEnabled = this[Keys.LISTENBRAINZ_SCROBBLING_ENABLED]
             ?: AppSettings().listenBrainzScrobblingEnabled,
+        scrobbleNowPlayingEnabled = this[Keys.SCROBBLE_NOW_PLAYING_ENABLED]
+            ?: AppSettings().scrobbleNowPlayingEnabled,
         scrobbleOnlyFirstArtist = this[Keys.LASTFM_SCROBBLE_ONLY_FIRST_ARTIST]
             ?: AppSettings().scrobbleOnlyFirstArtist,
         artistImageResolveEnabled = this[Keys.ARTIST_IMAGE_RESOLVE_ENABLED] ?: AppSettings().artistImageResolveEnabled,
@@ -692,6 +698,7 @@ class SettingsRepository @Inject constructor(
         this[Keys.LASTFM_SCROBBLING_ENABLED] = settings.lastFmScrobblingEnabled
         this[Keys.LIBREFM_SCROBBLING_ENABLED] = settings.libreFmScrobblingEnabled
         this[Keys.LISTENBRAINZ_SCROBBLING_ENABLED] = settings.listenBrainzScrobblingEnabled
+        this[Keys.SCROBBLE_NOW_PLAYING_ENABLED] = settings.scrobbleNowPlayingEnabled
         this[Keys.LASTFM_SCROBBLE_ONLY_FIRST_ARTIST] = settings.scrobbleOnlyFirstArtist
         this[Keys.ARTIST_IMAGE_RESOLVE_ENABLED] = settings.artistImageResolveEnabled
         this[Keys.ARTIST_IMAGE_CACHE_LIMIT] = settings.artistImageCacheLimit
@@ -796,6 +803,7 @@ class SettingsRepository @Inject constructor(
         val LIBREFM_SCROBBLING_ENABLED = booleanPreferencesKey("librefm_scrobbling_enabled")
         val LISTENBRAINZ_SCROBBLING_ENABLED =
             booleanPreferencesKey("listenbrainz_scrobbling_enabled")
+        val SCROBBLE_NOW_PLAYING_ENABLED = booleanPreferencesKey("scrobble_now_playing_enabled")
         val LASTFM_SCROBBLE_ONLY_FIRST_ARTIST = booleanPreferencesKey("lastfm_scrobble_only_first_artist")
         val ARTIST_IMAGE_RESOLVE_ENABLED = booleanPreferencesKey("artist_image_resolve_enabled")
         val ARTIST_IMAGE_CACHE_LIMIT = intPreferencesKey("artist_image_cache_limit")

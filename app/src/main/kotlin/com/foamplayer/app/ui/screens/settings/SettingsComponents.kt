@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamBorderOverlay
@@ -105,6 +108,44 @@ internal fun SettingsActionButton(
                 fontWeight = FontWeight.Bold
             )
         )
+    }
+}
+
+/**
+ * Plain clickable text row used for in-card actions such as sign in, open
+ * profile and sign out: full-width ripple like the project's navigation rows,
+ * without a chevron or filled button background.
+ */
+@Composable
+internal fun SettingsTextActionRow(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    enabled: Boolean = true
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(color = FoamTheme.colors.textPrimary),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .padding(FoamDimens.spacingStandard),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            BasicText(text = label, style = FoamTheme.typography.titleMedium)
+            description?.let {
+                Spacer(modifier = Modifier.height(2.dp))
+                BasicText(text = it, style = FoamTheme.typography.body)
+            }
+        }
     }
 }
 

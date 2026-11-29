@@ -37,7 +37,8 @@ internal interface ScrobbleTarget {
  * Bridges [AudioEngine] playback to one scrobbling service while its feature is
  * enabled and an account is connected.
  *
- * - Sends a now-playing update when the playing track changes.
+ * - Sends a now-playing update when the playing track changes, unless
+ *   [nowPlayingEnabled] is off.
  * - Submits one scrobble per track, driven by the same listen threshold as the
  *   library's play counter ([AudioEngine.listenedTrackEvents]).
  * - When "scrobble only the first artist" is enabled, multi-artist tracks
@@ -52,28 +53,31 @@ internal suspend fun monitorScrobbling(
     connectivityObserver: ConnectivityObserver,
     target: ScrobbleTarget,
     scrobbleOnlyFirstArtist: Boolean,
+    nowPlayingEnabled: Boolean,
     logTag: String
 ) = coroutineScope {
-    var lastNowPlayingSignature: String? = null
+    if (nowPlayingEnabled) {
+        var lastNowPlayingSignature: String? = null
 
-    launch {
-        audioEngine.playbackState.collectLatest { state ->
-            val track = state.currentTrack
-            if (!state.isPlaying || track == null || !track.canScrobble) {
-                return@collectLatest
-            }
+        launch {
+            audioEngine.playbackState.collectLatest { state ->
+                val track = state.currentTrack
+                if (!state.isPlaying || track == null || !track.canScrobble) {
+                    return@collectLatest
+                }
 
-            val signature = "${track.id}:${track.title}:${track.artist}"
-            if (signature == lastNowPlayingSignature) return@collectLatest
+                val signature = "${track.id}:${track.title}:${track.artist}"
+                if (signature == lastNowPlayingSignature) return@collectLatest
 
-            // Collapse rapid skips into a single now-playing update.
-            delay(NOW_PLAYING_DEBOUNCE_MS.milliseconds)
-            val result = target.updateNowPlaying(track.toScrobbleTrack(scrobbleOnlyFirstArtist))
-            if (result.isSuccess) {
-                lastNowPlayingSignature = signature
-                Log.d(logTag, "now playing: ${track.artist} - ${track.title}")
-            } else {
-                handleFailure(logTag, target, "updateNowPlaying", result.exceptionOrNull())
+                // Collapse rapid skips into a single now-playing update.
+                delay(NOW_PLAYING_DEBOUNCE_MS.milliseconds)
+                val result = target.updateNowPlaying(track.toScrobbleTrack(scrobbleOnlyFirstArtist))
+                if (result.isSuccess) {
+                    lastNowPlayingSignature = signature
+                    Log.d(logTag, "now playing: ${track.artist} - ${track.title}")
+                } else {
+                    handleFailure(logTag, target, "updateNowPlaying", result.exceptionOrNull())
+                }
             }
         }
     }

@@ -13,6 +13,9 @@ object LibreFmApi {
     const val BASE_URL = "https://libre.fm/2.0/"
     const val AUTH_PAGE_URL = "https://libre.fm/api/auth/"
 
+    /** The user's public profile page on the Libre.fm website. */
+    fun profileUrl(username: String): String = "https://libre.fm/user/$username"
+
     /** Fixed 32-character API key accepted by GNU FM. */
     const val API_KEY = "foamplayer0000000000000000000000"
 
