@@ -27,9 +27,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.foamplayer.app.R
+import com.foamplayer.app.ui.components.FoamCard
+import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamBorderOverlay
@@ -48,6 +52,40 @@ internal fun SettingsSectionDivider() {
             .height(FoamDimens.separatorHeight)
             .foamBorderOverlay()
     )
+}
+
+/**
+ * Listening card shared by the three scrobbling screens: now-playing updates
+ * and first-artist-only scrobbles. Both single-line [FoamSwitchItem] rows
+ * pass [FoamDimens.spacingSmall] so the stacked switches stay tight.
+ */
+@Composable
+internal fun ScrobbleListeningCard(
+    nowPlayingEnabled: Boolean,
+    onNowPlayingChange: (Boolean) -> Unit,
+    firstArtistOnlyEnabled: Boolean,
+    onFirstArtistOnlyChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    FoamCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            FoamSwitchItem(
+                title = stringResource(R.string.scrobble_now_playing),
+                checked = nowPlayingEnabled,
+                onCheckedChange = onNowPlayingChange,
+                verticalPadding = FoamDimens.spacingSmall
+            )
+
+            SettingsSectionDivider()
+
+            FoamSwitchItem(
+                title = stringResource(R.string.scrobble_first_artist),
+                checked = firstArtistOnlyEnabled,
+                onCheckedChange = onFirstArtistOnlyChange,
+                verticalPadding = FoamDimens.spacingSmall
+            )
+        }
+    }
 }
 
 /** [AnimatedVisibility] whose transitions are disabled until [animate] is first set. */

@@ -200,23 +200,12 @@ fun LastFmSettingsScreen(
             }
 
             item {
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        FoamSwitchItem(
-                            title = stringResource(R.string.scrobble_now_playing),
-                            checked = settings.scrobbleNowPlayingEnabled,
-                            onCheckedChange = viewModel::setNowPlayingEnabled
-                        )
-
-                        SettingsSectionDivider()
-
-                        FoamSwitchItem(
-                            title = stringResource(R.string.lastfm_scrobble_first_artist),
-                            checked = settings.scrobbleOnlyFirstArtist,
-                            onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
-                        )
-                    }
-                }
+                ScrobbleListeningCard(
+                    nowPlayingEnabled = settings.scrobbleNowPlayingEnabled,
+                    onNowPlayingChange = viewModel::setNowPlayingEnabled,
+                    firstArtistOnlyEnabled = settings.scrobbleOnlyFirstArtist,
+                    onFirstArtistOnlyChange = viewModel::setScrobbleOnlyFirstArtist
+                )
 
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             }

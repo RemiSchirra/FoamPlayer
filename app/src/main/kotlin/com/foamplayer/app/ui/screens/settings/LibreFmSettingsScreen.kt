@@ -34,7 +34,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSwitchItem
-import com.foamplayer.app.ui.components.Quote
 import com.foamplayer.app.ui.modals.LibreFmLoginModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
@@ -179,23 +178,12 @@ fun LibreFmSettingsScreen(
             }
 
             item {
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        FoamSwitchItem(
-                            title = stringResource(R.string.scrobble_now_playing),
-                            checked = settings.scrobbleNowPlayingEnabled,
-                            onCheckedChange = viewModel::setNowPlayingEnabled
-                        )
-
-                        SettingsSectionDivider()
-
-                        FoamSwitchItem(
-                            title = stringResource(R.string.scrobble_first_artist),
-                            checked = settings.scrobbleOnlyFirstArtist,
-                            onCheckedChange = viewModel::setScrobbleOnlyFirstArtist
-                        )
-                    }
-                }
+                ScrobbleListeningCard(
+                    nowPlayingEnabled = settings.scrobbleNowPlayingEnabled,
+                    onNowPlayingChange = viewModel::setNowPlayingEnabled,
+                    firstArtistOnlyEnabled = settings.scrobbleOnlyFirstArtist,
+                    onFirstArtistOnlyChange = viewModel::setScrobbleOnlyFirstArtist
+                )
             }
         }
     }

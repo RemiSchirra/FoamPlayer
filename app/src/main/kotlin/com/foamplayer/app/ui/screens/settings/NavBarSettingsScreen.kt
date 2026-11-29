@@ -217,8 +217,7 @@ fun NavBarSettingsScreen(
                             FoamSwitchItem(
                                 title = stringResource(R.string.transparent_when_player_open),
                                 checked = settings.navBarTransparentWhenPlayerOpen,
-                                onCheckedChange = { viewModel.setNavBarTransparentWhenPlayerOpen(it) },
-                                verticalPadding = FoamDimens.spacingMedium
+                                onCheckedChange = { viewModel.setNavBarTransparentWhenPlayerOpen(it) }
                             )
                             SettingsSectionDivider()
                             FoamSwitchItem(

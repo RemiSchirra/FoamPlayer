@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -64,8 +63,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -78,7 +75,7 @@ import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.app.data.settings.GradientStop
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSliderStateItem
-import com.foamplayer.app.ui.components.FoamSwitch
+import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.components.buildGradientImage
 import com.foamplayer.app.ui.modals.DefaultStopPalette
 import com.foamplayer.app.ui.modals.GradientColorPickerModal
@@ -236,7 +233,7 @@ fun BackgroundSettingsScreen(
             // The two "force dynamic" toggles are only meaningful in CUSTOM or
             // GRADIENT mode: in DYNAMIC mode the art already drives every backdrop.
             // Compact layout: one shared title + summary line, then two slim
-            // single-line [CompactSwitchRow]s so the whole group fits one card
+            // single-line FoamSwitchItems so the whole group fits one card
             // without airy gaps.
             AnimatedVisibility(
                 visible = mode != BackgroundMode.DYNAMIC,
@@ -269,22 +266,24 @@ fun BackgroundSettingsScreen(
                                     style = FoamTheme.typography.body
                                 )
                             }
-                            CompactSwitchRow(
+                            FoamSwitchItem(
                                 title = stringResource(R.string.collections),
                                 checked = forceDynamicInCollections,
                                 onCheckedChange = {
                                     animateModeChanges = true
                                     viewModel.setForceDynamicBackgroundInCollections(it)
                                 },
+                                verticalPadding = FoamDimens.spacingSmall
                             )
                             SettingsSectionDivider()
-                            CompactSwitchRow(
+                            FoamSwitchItem(
                                 title = stringResource(R.string.player),
                                 checked = forceDynamicInPlayer,
                                 onCheckedChange = {
                                     animateModeChanges = true
                                     viewModel.setForceDynamicBackgroundInPlayer(it)
                                 },
+                                verticalPadding = FoamDimens.spacingSmall
                             )
                         }
                     }
@@ -359,47 +358,6 @@ fun BackgroundSettingsScreen(
 
             Spacer(modifier = Modifier.height(FoamDimens.spacingExtraLarge))
         }
-    }
-}
-
-/**
- * Slim single-line toggle row used inside the "force dynamic" card, where two
- * stacked rows must sit close together. Same look and behavior as the shared
- * FoamSwitchItem (bounded ripple, accent-colored switch, switch hidden from
- * semantics because the row is toggleable) but with tighter vertical padding:
- * FoamSwitchItem's fixed row padding is too airy for a card that stacks a
- * header plus two rows.
- */
-@Composable
-private fun CompactSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = FoamTheme.colors.textPrimary),
-                role = Role.Switch,
-                onValueChange = onCheckedChange
-            )
-            .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingTiny),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BasicText(
-            text = title,
-            style = FoamTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f)
-        )
-
-        FoamSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.clearAndSetSemantics {}
-        )
     }
 }
 

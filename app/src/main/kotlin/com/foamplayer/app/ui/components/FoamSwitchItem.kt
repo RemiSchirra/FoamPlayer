@@ -22,10 +22,14 @@ import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 
 /**
- * Toggle row with a bounded ripple. When the caller supplies an
- * [interactionSource] it also owns the ripple (typically drawn at card level
- * with [Modifier.indication] so it reaches the card's borders) and the row
- * itself draws none.
+ * Toggle row with a bounded ripple. The default [verticalPadding] of
+ * [FoamDimens.spacingMedium] yields a 72dp row around the switch's 48dp
+ * minimum touch target — roomy without the airy 80dp the old 16dp default
+ * produced. Cards that stack several single-line switches (listening
+ * toggles, mode groups) pass [FoamDimens.spacingSmall] to keep the group
+ * tight. When the caller supplies an [interactionSource] it also owns the
+ * ripple (typically drawn at card level with [Modifier.indication] so it
+ * reaches the card's borders) and the row itself draws none.
  */
 @Composable
 fun FoamSwitchItem(
@@ -35,7 +39,7 @@ fun FoamSwitchItem(
     modifier: Modifier = Modifier,
     description: String? = null,
     interactionSource: MutableInteractionSource? = null,
-    verticalPadding: Dp = FoamDimens.spacingStandard
+    verticalPadding: Dp = FoamDimens.spacingMedium,
 ) {
     val rowInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val rowIndication = if (interactionSource != null) {
