@@ -19,7 +19,6 @@ import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
-import com.foamplayer.app.ui.theme.FoamTheme
 
 /**
  * Behavior settings (subscreen of Settings > Audio): automatic playback
@@ -53,35 +52,30 @@ fun AudioBehaviorSettingsScreen(
                     Column {
                         FoamSwitchItem(
                             title = stringResource(R.string.resume_on_startup),
-                            description = stringResource(R.string.resume_on_startup_desc),
                             checked = settings.resumeOnStartup,
                             onCheckedChange = { viewModel.setResumeOnStartup(it) }
                         )
                         SettingsSectionDivider()
                         FoamSwitchItem(
                             title = stringResource(R.string.resume_on_device_connected),
-                            description = stringResource(R.string.resume_on_device_connected_desc),
                             checked = settings.resumeOnDeviceConnected,
                             onCheckedChange = { viewModel.setResumeOnDeviceConnected(it) }
                         )
                         SettingsSectionDivider()
                         FoamSwitchItem(
                             title = stringResource(R.string.pause_on_device_disconnected),
-                            description = stringResource(R.string.pause_on_device_disconnected_desc),
                             checked = settings.pauseOnDeviceDisconnected,
                             onCheckedChange = { viewModel.setPauseOnDeviceDisconnected(it) }
                         )
                         SettingsSectionDivider()
                         FoamSwitchItem(
                             title = stringResource(R.string.pause_on_focus_loss),
-                            description = stringResource(R.string.pause_on_focus_loss_desc),
                             checked = settings.pauseOnFocusLoss,
                             onCheckedChange = { viewModel.setPauseOnFocusLoss(it) }
                         )
                         SettingsSectionDivider()
                         FoamSwitchItem(
                             title = stringResource(R.string.resume_on_focus_regain),
-                            description = stringResource(R.string.resume_on_focus_regain_desc),
                             checked = settings.resumeOnFocusRegain,
                             onCheckedChange = { viewModel.setResumeOnFocusRegain(it) }
                         )

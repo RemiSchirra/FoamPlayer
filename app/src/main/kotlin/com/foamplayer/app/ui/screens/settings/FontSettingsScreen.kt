@@ -111,7 +111,6 @@ fun FontSettingsScreen(
                         // makes the text follow the slider in real time.
                         FoamSliderStateItem(
                             title = stringResource(R.string.text_size),
-                            description = stringResource(R.string.text_size_desc),
                             initialValue = settings.fontScale,
                             valueRange = 0.85f..1.15f,
                             steps = 5,

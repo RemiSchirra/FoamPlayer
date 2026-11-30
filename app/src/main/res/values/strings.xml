@@ -29,7 +29,6 @@
     <string name="search">Search</string>
     <string name="playlists">Playlists</string>
     <string name="equalizer_dsp">Equalizer &amp; DSP</string>
-    <string name="equalizer_dsp_desc">Band layout, presets, tone and volume</string>
     <string name="home">Home</string>
     <string name="home_see_all">See all</string>
     <string name="home_row_start_playing">Start playing</string>
@@ -146,12 +145,10 @@
     <string name="navigation_bar">Navigation Bar</string>
     <string name="collections">Collections</string>
     <string name="navbar_mode">Navbar Mode</string>
-    <string name="navbar_mode_desc">Choose how the bottom navigation looks</string>
     <string name="navbar_mode_docked">Docked</string>
     <string name="navbar_mode_floating">Floating</string>
     <string name="navbar_mode_attached">Attached</string>
-    <string name="navbar_plugin">Navbar Shader</string>
-    <string name="navbar_plugin_desc">Render the bar with a shader plugin; Default keeps the solid look</string>
+    <string name="navbar_plugin">Navbar Style</string>
     <string name="navbar_plugin_default">Default</string>
     <string name="transparent_when_player_open">Transparent when player open</string>
     <string name="bubble_mode">Bubble mode</string>
@@ -209,33 +206,25 @@
     <string name="direct_volume_control">Direct Volume Control</string>
     <string name="direct_volume_control_desc">Apply volume in the 32-bit float DSP chain, keeping the output path full scale</string>
     <string name="output_devices">Output Devices</string>
-    <string name="audio_devices_desc">Per-device audio settings</string>
     <string name="no_output_devices">No output device detected</string>
     <string name="device_active">ACTIVE</string>
     <string name="device_bit_perfect_mode">Bit-Perfect Mode</string>
     <string name="device_sample_rate_override">Sample Rate Override</string>
     <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="audio_pipeline_desc">Visualize the live audio rendering path</string>
 
     <!-- Audio settings: playback (fades + inter-track silence) -->
+    <string name="effects">Effects</string>
     <string name="playback">Playback</string>
-    <string name="playback_desc">Crossfade, quick fade and silence between tracks</string>
     <string name="silence_between_tracks">Silence Between Tracks</string>
     <string name="silence_between_tracks_desc">Wait between the end of a track and the start of the next one. Disables the automatic crossfade</string>
 
     <!-- Audio settings: behavior (resume/pause on startup and device changes) -->
     <string name="audio_behavior">Behavior</string>
-    <string name="audio_behavior_desc">Automatic resume and pause on app start and device changes</string>
-    <string name="resume_on_startup">Resume on Startup</string>
-    <string name="resume_on_startup_desc">Automatically resume the last played audio when opening the app</string>
+    <string name="resume_on_startup">Resume on App Startup</string>
     <string name="resume_on_device_connected">Resume on Device Connected</string>
-    <string name="resume_on_device_connected_desc">Automatically resume playback when an audio device is connected</string>
     <string name="pause_on_device_disconnected">Pause on Device Disconnected</string>
-    <string name="pause_on_device_disconnected_desc">Automatically pause playback when the audio device in use is disconnected</string>
     <string name="pause_on_focus_loss">Pause on Focus Loss</string>
-    <string name="pause_on_focus_loss_desc">Pause when another app starts playing audio</string>
     <string name="resume_on_focus_regain">Resume on Focus Regain</string>
-    <string name="resume_on_focus_regain_desc">Resume when the other audio stops and focus is available again</string>
 
     <!-- Fades -->
     <string name="crossfade">Crossfade</string>
@@ -895,16 +884,15 @@
     <string name="plugin_kind_icons">Icon packs</string>
     <string name="plugin_kind_fonts">Fonts</string>
     <string name="plugin_kind_font_bundles">Font bundles</string>
-    <string name="plugin_kind_navbars">Navigation bar shaders</string>
+    <string name="plugin_kind_navbar">Navigation bar</string>
 
     <!-- Icons / fonts -->
     <string name="font">Font</string>
     <string name="plugin_fonts_in_bundle">Fonts in this bundle</string>
     <string name="system_font">System</string>
-    <string name="system_font_desc">Use the device font</string>
+    <string name="system_font_desc">System font</string>
     <string name="font_behavior">Font style</string>
     <string name="font_family">Font family</string>
     <string name="text_size">Text size</string>
-    <string name="text_size_desc">Nudges every text style up or down.</string>
     <string name="font_weight">Weight</string>
 </resources>

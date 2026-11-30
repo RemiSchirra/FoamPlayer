@@ -181,7 +181,6 @@ fun NavBarSettingsScreen(
             item {
                 FoamEnumItem(
                     title = stringResource(R.string.navbar_mode),
-                    description = stringResource(R.string.navbar_mode_desc),
                     options = NavigationBarMode.entries.toTypedArray(),
                     selectedOption = settings.navigationBarMode,
                     onOptionSelected = { viewModel.setNavigationBarMode(it) },
@@ -196,7 +195,6 @@ fun NavBarSettingsScreen(
                 Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
                 FoamEnumItem(
                     title = stringResource(R.string.navbar_plugin),
-                    description = stringResource(R.string.navbar_plugin_desc),
                     options = navbarPluginOptions,
                     selectedOption = selectedNavbarPluginOption,
                     onOptionSelected = { viewModel.setNavBarPlugin(it.id) },

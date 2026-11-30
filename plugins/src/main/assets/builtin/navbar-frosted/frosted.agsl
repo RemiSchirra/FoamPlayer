@@ -45,7 +45,7 @@ half4 main(float2 coord) {
 
     // Grain: fine per-pixel noise, scaled with how frosted the surface is.
     float g = hash12(floor(coord)) - 0.5;
-    float grainAmt = 0.04 * mix(0.35, 1.0, clamp(dim, 0.0, 1.0));
+    float grainAmt = 0.05 * mix(0.35, 1.0, clamp(dim, 0.0, 1.0));
     rgb += g * grainAmt;
 
     // Thin outline with 5% accentColor addition

@@ -28,7 +28,6 @@
     <string name="search">Rechercher</string>
     <string name="playlists">Playlists</string>
     <string name="equalizer_dsp">Égaliseur &amp; DSP</string>
-    <string name="equalizer_dsp_desc">Bandes, préréglages, tonalité et volume</string>
     <string name="home">Accueil</string>
     <string name="home_see_all">Voir tout</string>
     <string name="home_row_start_playing">Commencer à écouter</string>
@@ -145,12 +144,10 @@
     <string name="navigation_bar">Barre de navigation</string>
     <string name="collections">Collections</string>
     <string name="navbar_mode">Mode de la barre</string>
-    <string name="navbar_mode_desc">Choisissez l\'apparence de la navigation basse</string>
     <string name="navbar_mode_docked">Ancrée</string>
     <string name="navbar_mode_floating">Flottante</string>
     <string name="navbar_mode_attached">Attachée</string>
-    <string name="navbar_plugin">Shader de la barre</string>
-    <string name="navbar_plugin_desc">Rendre la barre avec un plugin shader ; Par défaut garde l\'apparence unie</string>
+    <string name="navbar_plugin">Style de la barre</string>
     <string name="navbar_plugin_default">Par défaut</string>
     <string name="transparent_when_player_open">Transparent quand le lecteur est ouvert</string>
     <string name="bubble_mode">Mode bulle</string>
@@ -208,33 +205,25 @@
     <string name="direct_volume_control">Contrôle direct du volume</string>
     <string name="direct_volume_control_desc">Appliquer le volume dans la chaîne DSP en flottant 32 bits, en gardant le chemin de sortie à pleine échelle</string>
     <string name="output_devices">Appareils de sortie</string>
-    <string name="audio_devices_desc">Paramètres audio par appareil</string>
     <string name="no_output_devices">Aucun appareil de sortie détecté</string>
     <string name="device_active">ACTIF</string>
     <string name="device_bit_perfect_mode">Mode Bit-Perfect</string>
     <string name="device_sample_rate_override">Fréquence d\'échantillonnage imposée</string>
     <string name="audio_pipeline">Piepline audio</string>
-    <string name="audio_pipeline_desc">Visualiser le chemin de rendu audio en direct</string>
 
     <!-- Audio : lecture (fondus + silence inter-pistes) -->
+    <string name="effects">Effets</string>
     <string name="playback">Lecture</string>
-    <string name="playback_desc">Enchaînement fondu, fondu rapide et silence entre les pistes</string>
     <string name="silence_between_tracks">Silence entre les pistes</string>
     <string name="silence_between_tracks_desc">Attendre entre la fin d\'une piste et le début de la suivante. Désactive l\'enchaînement fondu automatique</string>
 
     <!-- Audio : comportement (reprise/pause au démarrage et lors des changements d\'appareil) -->
     <string name="audio_behavior">Comportement</string>
-    <string name="audio_behavior_desc">Reprise et pause automatiques au démarrage et lors des changements d\'appareil</string>
-    <string name="resume_on_startup">Reprendre au démarrage</string>
-    <string name="resume_on_startup_desc">Reprendre automatiquement le dernier audio lu à l\'ouverture de l\'application</string>
+    <string name="resume_on_startup">Reprendre au démarrage de l\'app</string>
     <string name="resume_on_device_connected">Reprendre à la connexion d\'un appareil</string>
-    <string name="resume_on_device_connected_desc">Reprendre automatiquement la lecture lorsqu\'un appareil audio est connecté</string>
     <string name="pause_on_device_disconnected">Mettre en pause à la déconnexion d\'un appareil</string>
-    <string name="pause_on_device_disconnected_desc">Mettre automatiquement la lecture en pause lorsque l\'appareil audio utilisé est déconnecté</string>
     <string name="pause_on_focus_loss">Mettre en pause à la perte du focus</string>
-    <string name="pause_on_focus_loss_desc">Mettre automatiquement la lecture en pause lorsqu\'une autre application prend le focus audio</string>
     <string name="resume_on_focus_regain">Reprendre à la récupération du focus</string>
-    <string name="resume_on_focus_regain_desc">Reprendre automatiquement la lecture lorsque l\'audio interrompu s\'arrête et que le focus est de nouveau disponible</string>
 
     <!-- Fondus -->
     <string name="crossfade">Enchaînement fondu</string>
@@ -893,16 +882,15 @@
     <string name="plugin_kind_icons">Packs d\'icônes</string>
     <string name="plugin_kind_fonts">Polices</string>
     <string name="plugin_kind_font_bundles">Packs de polices</string>
-    <string name="plugin_kind_navbars">Shaders de barre de navigation</string>
+    <string name="plugin_kind_navbar">Barre de navigation</string>
 
     <!-- Icônes / polices -->
     <string name="font">Police</string>
     <string name="plugin_fonts_in_bundle">Polices du pack</string>
     <string name="system_font">Système</string>
-    <string name="system_font_desc">Utiliser la police de l\'appareil</string>
+    <string name="system_font_desc">Police système</string>
     <string name="font_behavior">Style de police</string>
     <string name="font_family">Famille de police</string>
     <string name="text_size">Taille du texte</string>
-    <string name="text_size_desc">Ajuste tous les styles de texte à la hausse ou à la baisse.</string>
     <string name="font_weight">Épaisseur</string>
 </resources>

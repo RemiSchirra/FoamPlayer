@@ -4,7 +4,7 @@
   "name": "Frosted",
   "version": "1.0.0",
   "author": "Remouss",
-  "description": "A frosted glass navigation bar: shows what is behind it, blurred and softly tinted with the app's colors. Shipped with FoamPlayer as a built-in navbar shader.",
+  "description": "Frosted glass navigation bar.",
   "kind": "navbar",
   "icon": "assets/icon.jpg",
   "shader": "frosted.agsl",
@@ -15,9 +15,9 @@
       "label": "Blur",
       "type": "range",
       "min": 0,
-      "max": 30,
+      "max": 50,
       "step": 1,
-      "default": 20,
+      "default": 40,
       "description": "Radius of the backdrop blur, in pixels"
     },
     {

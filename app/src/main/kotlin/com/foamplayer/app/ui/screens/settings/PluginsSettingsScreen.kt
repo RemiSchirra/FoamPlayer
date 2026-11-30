@@ -256,7 +256,18 @@ internal fun kindSectionTitle(kind: PluginKind): String = when (kind) {
     PluginKind.ICONS -> stringResource(R.string.plugin_kind_icons)
     PluginKind.FONT -> stringResource(R.string.plugin_kind_fonts)
     PluginKind.FONT_BUNDLE -> stringResource(R.string.plugin_kind_font_bundles)
+    PluginKind.NAVBAR -> stringResource(R.string.plugin_kind_navbar)
     else -> kind.label
+}
+
+/**
+ * Localized kind label for UI use; the enum's [PluginKind.label] stays
+ * English for non-UI use.
+ */
+@Composable
+internal fun PluginKind.displayLabel(): String = when (this) {
+    PluginKind.NAVBAR -> stringResource(R.string.plugin_kind_navbar)
+    else -> label
 }
 
 /**
@@ -448,7 +459,7 @@ internal fun PluginPreviewSheet(
             )
             Spacer(modifier = Modifier.height(2.dp))
             BasicText(
-                text = "${preview.kind.label} · ${preview.manifest.version} · $author",
+                text = "${preview.kind.displayLabel()} · ${preview.manifest.version} · $author",
                 style = FoamTheme.typography.caption
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))

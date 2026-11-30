@@ -49,7 +49,7 @@
       "key": "rimLight",
       "label": "Rim light",
       "type": "select",
-      "default": "low",
+      "default": "medium",
       "description": "The lit edge of the glass",
       "options": [
         { "value": "none", "label": "None", "description": "No edge light" },
@@ -62,7 +62,7 @@
       "key": "fringeLevel",
       "label": "Colour fringe",
       "type": "select",
-      "default": "off",
+      "default": "medium",
       "description": "Splits colours where the rim bends the backdrop. More levels cost more on weak phones",
       "options": [
         { "value": "off", "label": "None" },
