@@ -31,9 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -51,8 +53,12 @@ import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.rememberBundleFontFamily
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.InstalledPlugin
+import com.foamplayer.plugins.PluginFonts
 import com.foamplayer.plugins.PluginKind
 import com.foamplayer.plugins.PluginPreview
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 /**
@@ -273,6 +279,58 @@ private fun pluginFontFamily(plugin: InstalledPlugin, appFont: String?): FontFam
         else -> null
     }
 
+/** Letters ringed around a font bundle's mark. */
+private const val BundleFontMarkRingCount = 7
+
+/** Radius of the ring letters' circle, as a fraction of the mark's size. */
+private const val BundleFontMarkRingRadius = 0.32f
+
+/**
+ * A font bundle's mark: the first font's initial in the center and seven
+ * initials ringed around it — one per font in manifest order, looping back
+ * to the first font under seven and ignoring the rest over seven — each
+ * drawn in its own font. The ring letters sit evenly on a circle around the
+ * center letter, each kept upright.
+ */
+@Composable
+internal fun BundleFontMark(
+    bundle: InstalledPlugin,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val fonts = PluginFonts.bundleNames(bundle)
+        .take(BundleFontMarkRingCount)
+        .map { name -> name to rememberBundleFontFamily(bundle, name) }
+    if (fonts.isEmpty()) return
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        List(BundleFontMarkRingCount) { index -> fonts[index % fonts.size] }
+            .forEachIndexed { index, (fontName, family) ->
+                BasicText(
+                    text = fontName.take(1),
+                    style = FoamTheme.typography.titleLarge.copy(
+                        fontFamily = family,
+                        fontSize = (size.value * 0.17f).sp,
+                        color = FoamTheme.accentColor
+                    ),
+                    modifier = Modifier.graphicsLayer {
+                        val angle = (2.0 * PI * index / BundleFontMarkRingCount).toFloat()
+                        val radius = size.toPx() * BundleFontMarkRingRadius
+                        translationX = radius * sin(angle)
+                        translationY = -radius * cos(angle)
+                    }
+                )
+            }
+        BasicText(
+            text = fonts.first().first.take(1),
+            style = FoamTheme.typography.titleLarge.copy(
+                fontFamily = fonts.first().second,
+                fontSize = (size.value * 0.34f).sp,
+                color = FoamTheme.accentColor
+            )
+        )
+    }
+}
+
 /**
  * One plugin's card. The whole card opens the plugin page, with the ripple
  * bounded to the card via FoamCard's onClick; the switch toggles availability
@@ -311,14 +369,20 @@ private fun PluginCard(
                         .background(FoamTheme.tintedSurfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    BasicText(
-                        text = "Aa",
-                        style = FoamTheme.typography.titleLarge.copy(
-                            fontFamily = fontFamily,
-                            fontSize = 16.sp,
-                            color = FoamTheme.accentColor
+                    if (plugin.kind == PluginKind.FONT_BUNDLE &&
+                        PluginFonts.bundleNames(plugin).isNotEmpty()
+                    ) {
+                        BundleFontMark(bundle = plugin, size = PluginImageSlot)
+                    } else {
+                        BasicText(
+                            text = "Aa",
+                            style = FoamTheme.typography.titleLarge.copy(
+                                fontFamily = fontFamily,
+                                fontSize = 16.sp,
+                                color = FoamTheme.accentColor
+                            )
                         )
-                    )
+                    }
                 }
                 else -> PluginLetterAvatar(
                     text = plugin.manifest.name.take(1),

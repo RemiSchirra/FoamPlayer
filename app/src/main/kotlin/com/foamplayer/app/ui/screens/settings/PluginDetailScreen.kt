@@ -454,6 +454,7 @@ fun PluginDetailScreen(
                                     fontFamily = rememberBundleFontFamily(plugin, fontName),
                                     selected = settings.appFont ==
                                         buildBundleFontValue(plugin.namespace, fontName),
+                                    showBundleName = false,
                                     onClick = {
                                         scope.launch {
                                             viewModel.useBundleFontPlugin(plugin, fontName)
@@ -803,14 +804,20 @@ private fun PluginHeroArtworkContent(
         ) {
             PluginImageContent(image = iconImage, modifier = Modifier.fillMaxSize())
         }
-        fontFamily != null -> BasicText(
-            text = "Aa",
-            style = FoamTheme.typography.titleLarge.copy(
-                fontFamily = fontFamily,
-                fontSize = 44.sp,
-                color = FoamTheme.accentColor
+        fontFamily != null -> if (plugin.kind == PluginKind.FONT_BUNDLE &&
+            PluginFonts.bundleNames(plugin).isNotEmpty()
+        ) {
+            BundleFontMark(bundle = plugin, size = 72.dp)
+        } else {
+            BasicText(
+                text = "Aa",
+                style = FoamTheme.typography.titleLarge.copy(
+                    fontFamily = fontFamily,
+                    fontSize = 44.sp,
+                    color = FoamTheme.accentColor
+                )
             )
-        )
+        }
         iconPack != null -> {
             val icon = rememberFoamIcons(
                 iconPack,
@@ -913,14 +920,20 @@ private fun PluginIdentityIcon(
                 image = iconImage,
                 modifier = Modifier.fillMaxSize()
             )
-            fontFamily != null -> BasicText(
-                text = "Aa",
-                style = FoamTheme.typography.titleLarge.copy(
-                    fontFamily = fontFamily,
-                    fontSize = 20.sp,
-                    color = FoamTheme.accentColor
+            fontFamily != null -> if (plugin.kind == PluginKind.FONT_BUNDLE &&
+                PluginFonts.bundleNames(plugin).isNotEmpty()
+            ) {
+                BundleFontMark(bundle = plugin, size = PluginIdentityIconSize)
+            } else {
+                BasicText(
+                    text = "Aa",
+                    style = FoamTheme.typography.titleLarge.copy(
+                        fontFamily = fontFamily,
+                        fontSize = 20.sp,
+                        color = FoamTheme.accentColor
+                    )
                 )
-            )
+            }
             iconPack != null -> {
                 val icon = rememberFoamIcons(
                     iconPack,

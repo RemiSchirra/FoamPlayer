@@ -240,8 +240,8 @@ private fun FontRow(
 }
 
 /**
- * One bundle font's row: the font name over its bundle's name. Selection
- * writes the "namespace#name" value to `appFont`.
+ * One bundle font's row: the font name, optionally over its bundle's name.
+ * Selection writes the "namespace#name" value to `appFont`.
  */
 @Composable
 internal fun BundleFontRow(
@@ -249,6 +249,7 @@ internal fun BundleFontRow(
     fontName: String,
     fontFamily: FontFamily?,
     selected: Boolean,
+    showBundleName: Boolean = true,
     onClick: () -> Unit
 ) {
     Row(
@@ -271,8 +272,10 @@ internal fun BundleFontRow(
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                 )
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            BasicText(text = bundle.manifest.name, style = FoamTheme.typography.caption)
+            if (showBundleName) {
+                Spacer(modifier = Modifier.height(2.dp))
+                BasicText(text = bundle.manifest.name, style = FoamTheme.typography.caption)
+            }
         }
         if (selected) {
             Icon(
