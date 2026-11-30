@@ -119,6 +119,7 @@ fun LastFmSettingsScreen(
                             FoamSwitchItem(
                                 title = stringResource(R.string.lastfm_scrobble),
                                 description = stringResource(
+                                    R.string.lastfm_scrobble_threshold,
                                     settings.listenedThresholdPercent
                                 ),
                                 checked = settings.lastFmScrobblingEnabled,

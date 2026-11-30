@@ -450,6 +450,7 @@
     <string name="lastfm_connected">Connected to Last.fm</string>
     <string name="lastfm_authorization_failed">Last.fm authorization failed</string>
     <string name="lastfm_scrobble">Scrobble with Last.fm</string>
+    <string name="lastfm_scrobble_threshold">Scrobble once %1$d%% of a track has played</string>
     <string name="lastfm_api_key">API key</string>
     <string name="lastfm_api_key_app">App-provided key</string>
     <string name="lastfm_api_key_app_desc">Use the Last.fm API key configured for this build.</string>

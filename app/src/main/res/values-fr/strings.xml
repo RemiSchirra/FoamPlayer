@@ -447,6 +447,7 @@
     <string name="lastfm_connected">Connecté à Last.fm</string>
     <string name="lastfm_authorization_failed">Échec de l\'autorisation Last.fm</string>
     <string name="lastfm_scrobble">Scrobbler avec Last.fm</string>
+    <string name="lastfm_scrobble_threshold">Scrobble une fois que %1$d %% d\'une piste a été lu</string>
     <string name="lastfm_api_key">Clé API</string>
     <string name="lastfm_api_key_app">Clé fournie par l\'application</string>
     <string name="lastfm_api_key_app_desc">Utilise la clé API Last.fm configurée pour cette version.</string>
