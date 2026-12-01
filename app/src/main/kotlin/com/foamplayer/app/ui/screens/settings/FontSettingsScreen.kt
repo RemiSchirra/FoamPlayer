@@ -98,10 +98,7 @@ fun FontSettingsScreen(
             )
         ) {
             item {
-                BasicText(
-                    text = stringResource(R.string.font_behavior),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.font_behavior))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
@@ -136,10 +133,7 @@ fun FontSettingsScreen(
             }
 
             item {
-                BasicText(
-                    text = stringResource(R.string.font_family),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.font_family))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {

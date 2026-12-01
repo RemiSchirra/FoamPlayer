@@ -51,7 +51,7 @@ fun FoamSliderItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                BasicText(text = title, style = FoamTheme.typography.titleMedium)
+                BasicText(text = title, style = FoamTheme.typography.itemTitle)
                 description?.let {
                     Spacer(modifier = Modifier.height(2.dp))
                     BasicText(text = it, style = FoamTheme.typography.body)
@@ -59,7 +59,7 @@ fun FoamSliderItem(
             }
             BasicText(
                 text = valueDisplay,
-                style = FoamTheme.typography.titleMedium.copy(color = FoamTheme.accentColor)
+                style = FoamTheme.typography.itemTitle.copy(color = FoamTheme.accentColor)
             )
         }
 

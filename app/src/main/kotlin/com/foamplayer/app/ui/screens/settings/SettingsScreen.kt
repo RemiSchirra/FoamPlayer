@@ -231,7 +231,7 @@ fun SettingsCategoryItem(
             )
             Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
             Column {
-                BasicText(text = title, style = FoamTheme.typography.titleMedium)
+                BasicText(text = title, style = FoamTheme.typography.itemTitle)
             }
         }
     }

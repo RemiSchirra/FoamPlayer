@@ -84,7 +84,7 @@ fun <T> FoamEnumItem(
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-            BasicText(text = title, style = FoamTheme.typography.titleMedium)
+            BasicText(text = title, style = FoamTheme.typography.itemTitle)
             if (description != null) {
                 BasicText(text = description, style = FoamTheme.typography.body)
             }

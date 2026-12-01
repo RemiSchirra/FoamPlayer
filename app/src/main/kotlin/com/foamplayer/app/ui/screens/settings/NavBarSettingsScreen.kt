@@ -205,10 +205,7 @@ fun NavBarSettingsScreen(
 
             item {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-                    BasicText(
-                        text = stringResource(R.string.appearance),
-                        style = FoamTheme.typography.titleMedium
-                    )
+                    SettingsSectionTitle(text = stringResource(R.string.appearance))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
@@ -369,10 +366,10 @@ private fun NavBarSectionHeader(
     description: String,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(horizontal = FoamDimens.paddingMedium)) {
+    Column(modifier = modifier.padding(horizontal = FoamDimens.paddingMedium).padding(start = FoamDimens.cornerRadiusMedium)) {
         BasicText(
             text = title,
-            style = FoamTheme.typography.titleMedium
+            style = FoamTheme.typography.sectionTitle
         )
         Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
         BasicText(

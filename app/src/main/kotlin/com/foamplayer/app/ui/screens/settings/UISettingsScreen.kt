@@ -71,7 +71,7 @@ fun UISettingsScreen(
         ) {
             item {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-                    BasicText(text = stringResource(R.string.application), style = FoamTheme.typography.titleMedium)
+                    SettingsSectionTitle(text = stringResource(R.string.application))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
@@ -108,7 +108,7 @@ fun UISettingsScreen(
 
             item {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-                    BasicText(text = stringResource(R.string.screens), style = FoamTheme.typography.titleMedium)
+                    SettingsSectionTitle(text = stringResource(R.string.screens))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
@@ -135,7 +135,7 @@ fun UISettingsScreen(
 
             item {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-                    BasicText(text = stringResource(R.string.language), style = FoamTheme.typography.titleMedium)
+                    SettingsSectionTitle(text = stringResource(R.string.language))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     LanguageSelector(
                         currentLanguage = settings.language,

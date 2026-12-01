@@ -75,7 +75,7 @@ fun LyricsSettingsScreen(
                 .padding(top = SettingsHeaderZoneHeight)
                 .padding(bottom = LocalBottomBarClearance.current)
         ) {
-            BasicText(text = stringResource(R.string.lyrics_sources), style = FoamTheme.typography.titleMedium)
+            SettingsSectionTitle(text = stringResource(R.string.lyrics_sources))
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
             LyricsSourcesList(
@@ -87,7 +87,7 @@ fun LyricsSettingsScreen(
 
             Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
 
-            BasicText(text = stringResource(R.string.lyrics_providers), style = FoamTheme.typography.titleMedium)
+            SettingsSectionTitle(text = stringResource(R.string.lyrics_providers))
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
             FoamCard(
@@ -99,7 +99,7 @@ fun LyricsSettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         BasicText(
                             text = stringResource(R.string.lyrics_providers_title),
-                            style = FoamTheme.typography.titleMedium
+                            style = FoamTheme.typography.itemTitle
                         )
                         Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
                         BasicText(
@@ -117,7 +117,7 @@ fun LyricsSettingsScreen(
 
             Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
 
-            BasicText(text = stringResource(R.string.display), style = FoamTheme.typography.titleMedium)
+            SettingsSectionTitle(text = stringResource(R.string.display))
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
             FoamCard(modifier = Modifier.fillMaxWidth()) {
@@ -142,7 +142,7 @@ fun LyricsSettingsScreen(
 
             Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
 
-            BasicText(text = stringResource(R.string.manager), style = FoamTheme.typography.titleMedium)
+            SettingsSectionTitle(text = stringResource(R.string.manager))
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
             FoamCard(modifier = Modifier.fillMaxWidth()) {

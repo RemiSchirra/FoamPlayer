@@ -110,7 +110,7 @@ fun LastFmSettingsScreen(
                                     } else {
                                         stringResource(R.string.lastfm_connected)
                                     },
-                                    style = FoamTheme.typography.titleMedium
+                                    style = FoamTheme.typography.itemTitle
                                 )
                             }
 
@@ -220,7 +220,7 @@ fun LastFmSettingsScreen(
                     ) {
                         BasicText(
                             text = stringResource(R.string.lastfm_import_history_title),
-                            style = FoamTheme.typography.titleMedium
+                            style = FoamTheme.typography.itemTitle
                         )
                         Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
                         BasicText(

@@ -81,6 +81,10 @@ val DefaultPrimaryAccent = Color(0xFFFF5252)
 data class FoamTypography(
     val titleLarge: TextStyle,
     val titleMedium: TextStyle,
+    /** Title of a row inside a settings card: [titleMedium]'s size at regular weight. */
+    val itemTitle: TextStyle,
+    /** Section title right above a settings card: [titleMedium]'s style in the body text color. */
+    val sectionTitle: TextStyle,
     val body: TextStyle,
     val caption: TextStyle,
     val monospace: TextStyle
@@ -105,6 +109,18 @@ private fun foamTypography(
         fontWeight = FontWeight.SemiBold,
         fontSize = (18 * scale).sp,
         color = titleColor
+    ),
+    itemTitle = TextStyle(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = (18 * scale).sp,
+        color = titleColor
+    ),
+    sectionTitle = TextStyle(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = (18 * scale).sp,
+        color = bodyColor
     ),
     body = TextStyle(
         fontFamily = fontFamily,
@@ -141,6 +157,8 @@ fun FoamTypography.withFontFamily(
     return copy(
         titleLarge = titleLarge.adjusted().copy(fontWeight = FontWeight.Bold),
         titleMedium = titleMedium.adjusted().copy(fontWeight = FontWeight.SemiBold),
+        itemTitle = itemTitle.adjusted().copy(fontWeight = FontWeight.Normal),
+        sectionTitle = sectionTitle.adjusted().copy(fontWeight = FontWeight.SemiBold),
         body = body.adjusted(),
         caption = caption.adjusted(),
         monospace = monospace.copy(fontSize = (monospace.fontSize.value * scale).sp)
@@ -158,6 +176,8 @@ fun FoamTypography.rescaled(scale: Float): FoamTypography {
     return copy(
         titleLarge = titleLarge.scaled(),
         titleMedium = titleMedium.scaled(),
+        itemTitle = itemTitle.scaled(),
+        sectionTitle = sectionTitle.scaled(),
         body = body.scaled(),
         caption = caption.scaled(),
         monospace = monospace.scaled()

@@ -88,10 +88,7 @@ fun MiscSettingsScreen(
             }
 
             item {
-                BasicText(
-                    text = stringResource(R.string.lock_screen_section),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.lock_screen_section))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
@@ -152,10 +149,7 @@ fun MiscSettingsScreen(
             }
 
             item {
-                BasicText(
-                    text = stringResource(R.string.integrations_section),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.integrations_section))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {

@@ -164,9 +164,8 @@ fun BackgroundSettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = LocalBottomBarClearance.current),
         ) {
-            BasicText(
+            SettingsSectionTitle(
                 text = stringResource(R.string.dynamic_effects),
-                style = FoamTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -258,7 +257,7 @@ fun BackgroundSettingsScreen(
                             ) {
                                 BasicText(
                                     text = stringResource(R.string.force_dynamic_background_title),
-                                    style = FoamTheme.typography.titleMedium
+                                    style = FoamTheme.typography.itemTitle
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 BasicText(
@@ -292,9 +291,8 @@ fun BackgroundSettingsScreen(
 
             Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
 
-            BasicText(
+            SettingsSectionTitle(
                 text = stringResource(R.string.appearance),
-                style = FoamTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -418,7 +416,7 @@ private fun ModeOptionRow(
         Spacer(modifier = Modifier.size(FoamDimens.paddingMedium))
 
         Column(modifier = Modifier.weight(1f)) {
-            BasicText(text = title, style = FoamTheme.typography.titleMedium)
+            BasicText(text = title, style = FoamTheme.typography.itemTitle)
             BasicText(
                 text = description,
                 style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textSecondary)
@@ -479,7 +477,7 @@ private fun CustomImageSection(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = stringResource(R.string.background_custom_image),
-                    style = FoamTheme.typography.titleMedium
+                    style = FoamTheme.typography.itemTitle
                 )
                 BasicText(
                     text = imageUri?.substringAfterLast('/') ?: stringResource(R.string.background_custom_pick_hint),

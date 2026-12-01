@@ -91,7 +91,7 @@ fun LibreFmSettingsScreen(
                                     } else {
                                         stringResource(R.string.librefm_connected)
                                     },
-                                    style = FoamTheme.typography.titleMedium
+                                    style = FoamTheme.typography.itemTitle
                                 )
                             }
 

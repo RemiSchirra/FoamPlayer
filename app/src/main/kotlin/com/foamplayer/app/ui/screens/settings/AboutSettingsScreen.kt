@@ -160,7 +160,7 @@ fun AboutSettingsScreen(
                             Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
                             BasicText(
                                 text = stringResource(R.string.about_checking),
-                                style = FoamTheme.typography.titleMedium
+                                style = FoamTheme.typography.itemTitle
                             )
                         }
                     } else {
@@ -205,7 +205,7 @@ private fun VersionRow(label: String, version: String) {
     Column {
         BasicText(text = label, style = FoamTheme.typography.body)
         Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-        BasicText(text = version, style = FoamTheme.typography.titleMedium)
+        BasicText(text = version, style = FoamTheme.typography.itemTitle)
     }
 }
 
@@ -296,7 +296,7 @@ private fun ReleaseNotesEntry(release: GitHubRelease, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             BasicText(
                 text = stringResource(R.string.about_release_notes),
-                style = FoamTheme.typography.titleMedium
+                style = FoamTheme.typography.itemTitle
             )
             release.name?.takeIf { it.isNotBlank() }?.let { title ->
                 Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
@@ -332,7 +332,7 @@ private fun UpdateRow(title: String, icon: ImageVector, onClick: () -> Unit) {
             modifier = Modifier.size(FoamDimens.iconMedium)
         )
         Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
-        BasicText(text = title, style = FoamTheme.typography.titleMedium)
+        BasicText(text = title, style = FoamTheme.typography.itemTitle)
     }
 }
 
@@ -352,7 +352,7 @@ private fun StatusRowCard(text: String, icon: ImageVector) {
                 modifier = Modifier.size(FoamDimens.iconSmall)
             )
             Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
-            BasicText(text = text, style = FoamTheme.typography.titleMedium)
+            BasicText(text = text, style = FoamTheme.typography.itemTitle)
         }
     }
 }

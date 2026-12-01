@@ -92,7 +92,7 @@ fun ListenBrainzSettingsScreen(
                                     } else {
                                         stringResource(R.string.listenbrainz_connected)
                                     },
-                                    style = FoamTheme.typography.titleMedium
+                                    style = FoamTheme.typography.itemTitle
                                 )
                             }
 

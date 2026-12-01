@@ -43,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -143,7 +142,7 @@ fun LibrarySettingsScreen(
 
             // Metadata Separators
             item {
-                BasicText(text = stringResource(R.string.metadata_separators), style = FoamTheme.typography.titleMedium)
+                SettingsSectionTitle(text = stringResource(R.string.metadata_separators))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 SeparatorListSection(
@@ -167,7 +166,7 @@ fun LibrarySettingsScreen(
 
             // Statistics
             item {
-                BasicText(text = stringResource(R.string.statistics), style = FoamTheme.typography.titleMedium)
+                SettingsSectionTitle(text = stringResource(R.string.statistics))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     FoamSliderStateItem(
@@ -267,7 +266,7 @@ private fun SeparatorListSection(
             ) {
                 BasicText(
                     text = title,
-                    style = FoamTheme.typography.body.copy(fontWeight = FontWeight.Bold, color = FoamTheme.colors.textPrimary),
+                    style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textPrimary),
                     modifier = Modifier.weight(1f)
                 )
                 PickerHeaderButton(

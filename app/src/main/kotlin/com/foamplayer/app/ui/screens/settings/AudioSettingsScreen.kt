@@ -76,10 +76,7 @@ fun AudioSettingsScreen(
             )
         ) {
             item {
-                BasicText(
-                    text = stringResource(R.string.audio_fidelity_score),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.audio_fidelity_score))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FidelityScoreCard(
                     score = playbackState.audioOutputInfo?.fidelity,
@@ -89,10 +86,7 @@ fun AudioSettingsScreen(
             }
 
             item {
-                BasicText(
-                    text = stringResource(R.string.engine_settings),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.engine_settings))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
@@ -153,7 +147,8 @@ fun AudioSettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         BasicText(
                             text = stringResource(R.string.audio_pipeline),
-                            style = FoamTheme.typography.titleMedium
+                            style = FoamTheme.typography.itemTitle,
+                            modifier = Modifier.weight(1f)
                         )
                         Icon(
                             imageVector = Icons.Rounded.ExpandMore,

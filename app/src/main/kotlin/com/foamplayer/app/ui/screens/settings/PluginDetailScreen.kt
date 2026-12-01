@@ -383,10 +383,7 @@ fun PluginDetailScreen(
                 item {
                     val preferredStyle = settings.iconStyleFor(plugin.namespace)
                     val effective = iconPack.effectiveVariant(preferredStyle)
-                    BasicText(
-                        text = stringResource(R.string.plugin_live_preview),
-                        style = FoamTheme.typography.titleMedium
-                    )
+                    SettingsSectionTitle(text = stringResource(R.string.plugin_live_preview))
                     if (iconPack.variants.size > 1) {
                         Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                         Row(
@@ -415,10 +412,7 @@ fun PluginDetailScreen(
 
             if (plugin.kind == PluginKind.FONT) {
                 item {
-                    BasicText(
-                        text = stringResource(R.string.plugin_live_preview),
-                        style = FoamTheme.typography.titleMedium
-                    )
+                    SettingsSectionTitle(text = stringResource(R.string.plugin_live_preview))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FontPreviewCard(fontFamily)
                     Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
@@ -430,19 +424,13 @@ fun PluginDetailScreen(
             // tapping it selects it as the app font.
             if (plugin.kind == PluginKind.FONT_BUNDLE) {
                 item {
-                    BasicText(
-                        text = stringResource(R.string.plugin_live_preview),
-                        style = FoamTheme.typography.titleMedium
-                    )
+                    SettingsSectionTitle(text = stringResource(R.string.plugin_live_preview))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FontPreviewCard(fontFamily)
                     Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
                 }
                 item {
-                    BasicText(
-                        text = stringResource(R.string.plugin_fonts_in_bundle),
-                        style = FoamTheme.typography.titleMedium
-                    )
+                    SettingsSectionTitle(text = stringResource(R.string.plugin_fonts_in_bundle))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
@@ -470,10 +458,7 @@ fun PluginDetailScreen(
 
             if (plugin.manifest.settings.isNotEmpty()) {
                 item {
-                    BasicText(
-                        text = stringResource(R.string.plugin_parameters),
-                        style = FoamTheme.typography.titleMedium
-                    )
+                    SettingsSectionTitle(text = stringResource(R.string.plugin_parameters))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
@@ -1088,7 +1073,7 @@ private fun FontPreviewCard(family: FontFamily?) {
 private fun PluginInfoCard(title: String, lines: List<String>) {
     FoamCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(FoamDimens.paddingMedium)) {
-            BasicText(text = title, style = FoamTheme.typography.titleMedium)
+            BasicText(text = title, style = FoamTheme.typography.itemTitle)
             Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             lines.forEach { line ->
                 BasicText(text = line, style = FoamTheme.typography.caption)
@@ -1123,7 +1108,7 @@ private fun PluginSettingRow(
             )
             PluginSettingType.SELECT -> Column {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-                    BasicText(text = setting.label, style = FoamTheme.typography.titleMedium)
+                    BasicText(text = setting.label, style = FoamTheme.typography.itemTitle)
                     setting.description?.let {
                         BasicText(text = it, style = FoamTheme.typography.body)
                     }
@@ -1200,7 +1185,7 @@ private fun PluginSettingRow(
             }
             PluginSettingType.TEXT, PluginSettingType.COLOR -> Column {
                 Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-                    BasicText(text = setting.label, style = FoamTheme.typography.titleMedium)
+                    BasicText(text = setting.label, style = FoamTheme.typography.itemTitle)
                     setting.description?.let {
                         BasicText(text = it, style = FoamTheme.typography.body)
                     }

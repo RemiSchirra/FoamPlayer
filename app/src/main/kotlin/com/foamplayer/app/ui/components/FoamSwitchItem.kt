@@ -64,7 +64,7 @@ fun FoamSwitchItem(
         Column(modifier = Modifier.weight(1f)) {
             BasicText(
                 text = title,
-                style = FoamTheme.typography.titleMedium
+                style = FoamTheme.typography.itemTitle
             )
             description?.let {
                 Spacer(modifier = Modifier.height(2.dp))

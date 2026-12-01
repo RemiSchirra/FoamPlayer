@@ -39,6 +39,24 @@ import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamBorderOverlay
 
 /**
+ * Section title right above a settings card: the sectionTitle text style,
+ * inset on the start by the card rounding ([FoamDimens.cornerRadiusMedium])
+ * so the text lines up with the rounded corner's visual edge instead of the
+ * card's raw left border.
+ */
+@Composable
+internal fun SettingsSectionTitle(
+    text: String,
+    modifier: Modifier = Modifier
+) {
+    BasicText(
+        text = text,
+        style = FoamTheme.typography.sectionTitle,
+        modifier = modifier.padding(start = FoamDimens.paddingMedium)
+    )
+}
+
+/**
  * Hairline separator between rows of a settings card. Inset horizontally by
  * [FoamDimens.paddingMedium] so it lines up with the row content instead of
  * running the full width of the card.
@@ -50,7 +68,7 @@ internal fun SettingsSectionDivider() {
             .fillMaxWidth()
             .padding(horizontal = FoamDimens.paddingMedium)
             .height(FoamDimens.separatorHeight)
-            .foamBorderOverlay()
+            .foamBorderOverlay(alpha = 0.4f)
     )
 }
 
@@ -178,7 +196,7 @@ internal fun SettingsTextActionRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            BasicText(text = label, style = FoamTheme.typography.titleMedium)
+            BasicText(text = label, style = FoamTheme.typography.itemTitle)
             description?.let {
                 Spacer(modifier = Modifier.height(2.dp))
                 BasicText(text = it, style = FoamTheme.typography.body)

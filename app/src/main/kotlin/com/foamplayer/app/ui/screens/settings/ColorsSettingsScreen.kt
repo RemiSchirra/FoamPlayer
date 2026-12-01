@@ -110,7 +110,7 @@ fun ColorsSettingsScreen(
             )
         ) {
             item {
-                BasicText(text = stringResource(R.string.theme), style = FoamTheme.typography.titleMedium)
+                SettingsSectionTitle(text = stringResource(R.string.theme))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 ThemeSelector(
                     currentTheme = themeMode,
@@ -120,7 +120,7 @@ fun ColorsSettingsScreen(
             }
 
             item {
-                BasicText(text = stringResource(R.string.system_colors), style = FoamTheme.typography.titleMedium)
+                SettingsSectionTitle(text = stringResource(R.string.system_colors))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
@@ -152,7 +152,7 @@ fun ColorsSettingsScreen(
                     exit = if (animatePalette) shrinkVertically() + fadeOut() else ExitTransition.None
                 ) {
                     Column {
-                        BasicText(text = stringResource(R.string.accent_palette), style = FoamTheme.typography.titleMedium)
+                        SettingsSectionTitle(text = stringResource(R.string.accent_palette))
                         Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                         FoamCard(

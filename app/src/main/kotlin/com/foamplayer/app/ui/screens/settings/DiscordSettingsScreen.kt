@@ -111,7 +111,7 @@ fun DiscordSettingsScreen(
                                                 ?.takeIf { it.isNotBlank() }
                                                 ?: account?.username.orEmpty()
                                         ),
-                                        style = FoamTheme.typography.titleMedium
+                                        style = FoamTheme.typography.itemTitle
                                     )
                                     account?.username?.takeIf { it.isNotBlank() }?.let { username ->
                                         Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
@@ -134,7 +134,7 @@ fun DiscordSettingsScreen(
                                 ) {
                                     BasicText(
                                         text = stringResource(R.string.discord_not_connected),
-                                        style = FoamTheme.typography.titleMedium
+                                        style = FoamTheme.typography.itemTitle
                                     )
                                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                                     SettingsActionButton(

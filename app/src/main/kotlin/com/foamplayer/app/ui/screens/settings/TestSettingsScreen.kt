@@ -98,10 +98,7 @@ fun TestSettingsScreen(
         ) {
             // ------------------------------------------------ developer tools
             item {
-                BasicText(
-                    text = stringResource(R.string.dev_tools_section),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.dev_tools_section))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             }
 
@@ -135,7 +132,7 @@ fun TestSettingsScreen(
 
             // ------------------------------------------------ component demos
             item {
-                BasicText(text = stringResource(R.string.switches), style = FoamTheme.typography.titleMedium)
+                SettingsSectionTitle(text = stringResource(R.string.switches))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     FoamSwitchItem(
@@ -149,7 +146,7 @@ fun TestSettingsScreen(
             }
 
             item {
-                BasicText(text = stringResource(R.string.sliders), style = FoamTheme.typography.titleMedium)
+                SettingsSectionTitle(text = stringResource(R.string.sliders))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
@@ -176,7 +173,7 @@ fun TestSettingsScreen(
 
             // Auto EQ
             item {
-                BasicText(text = stringResource(R.string.test_autoeq), style = FoamTheme.typography.titleMedium)
+                SettingsSectionTitle(text = stringResource(R.string.test_autoeq))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {

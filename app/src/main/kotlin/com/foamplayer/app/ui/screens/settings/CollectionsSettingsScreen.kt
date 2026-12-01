@@ -104,9 +104,8 @@ fun CollectionsSettingsScreen(
                 key = { target -> "collection_layout_${target.name}" }
             ) { target ->
                 Column {
-                    BasicText(
+                    SettingsSectionTitle(
                         text = collectionHeroTargetLabel(target),
-                        style = FoamTheme.typography.titleMedium,
                         modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
                     )
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))

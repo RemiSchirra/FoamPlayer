@@ -86,7 +86,7 @@ fun PlayerSettingsScreen(
                 Column(
                     modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
                 ) {
-                    BasicText(text = stringResource(R.string.behaviour), style = FoamTheme.typography.titleMedium)
+                    SettingsSectionTitle(text = stringResource(R.string.behaviour))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
                         FoamSwitchItem(
@@ -103,9 +103,9 @@ fun PlayerSettingsScreen(
             item {
                 Column {
                     Column(
-                        modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
+                        modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium).padding(start = FoamDimens.cornerRadiusMedium)
                     ) {
-                        BasicText(text = stringResource(R.string.visuals), style = FoamTheme.typography.titleMedium)
+                        BasicText(text = stringResource(R.string.visuals), style = FoamTheme.typography.sectionTitle)
                         BasicText(text = stringResource(R.string.player_mode_desc), style = FoamTheme.typography.body)
                     }
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -213,7 +213,7 @@ fun PlayerSettingsScreen(
                 Column(
                     modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
                 ) {
-                    BasicText(text = stringResource(R.string.interface_rounding), style = FoamTheme.typography.titleMedium)
+                    SettingsSectionTitle(text = stringResource(R.string.interface_rounding))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
                         Column {

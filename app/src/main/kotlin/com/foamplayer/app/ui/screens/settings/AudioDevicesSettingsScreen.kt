@@ -165,7 +165,7 @@ private fun DeviceConfigCard(
                     Column(modifier = Modifier.weight(1f)) {
                         BasicText(
                             text = device.name,
-                            style = FoamTheme.typography.titleMedium.copy(
+                            style = FoamTheme.typography.itemTitle.copy(
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
                             )
                         )

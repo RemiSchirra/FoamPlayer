@@ -131,7 +131,7 @@ private fun IconPackSection(
                     Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
                     BasicText(
                         text = pack.label,
-                        style = FoamTheme.typography.titleMedium.copy(
+                        style = FoamTheme.typography.itemTitle.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
                     )

@@ -143,10 +143,7 @@ fun PluginsSettingsScreen(
                     val ofKind = plugins.filter { it.kind == kind }
                     if (ofKind.isEmpty()) return@forEach
                     item(key = "header-${kind.name}") {
-                        BasicText(
-                            text = kindSectionTitle(kind),
-                            style = FoamTheme.typography.titleMedium
-                        )
+                        SettingsSectionTitle(text = kindSectionTitle(kind))
                         Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     }
                     item(key = "list-${kind.name}") {
