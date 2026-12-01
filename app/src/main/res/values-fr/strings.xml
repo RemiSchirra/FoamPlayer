@@ -357,7 +357,6 @@
     <string name="auto_open_player">Ouvrir auto. le lecteur</string>
     <string name="auto_open_player_desc">Ouvrir le lecteur au lancement d\'une piste</string>
     <string name="player_mode">Mode du lecteur</string>
-    <string name="player_mode_desc">Apparence du lecteur complet</string>
     <string name="player_mode_normal">Normal</string>
     <string name="player_mode_immersive">Immersif</string>
     <string name="player_mode_vinyl">Vinyle</string>

@@ -366,11 +366,8 @@ private fun NavBarSectionHeader(
     description: String,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(horizontal = FoamDimens.paddingMedium).padding(start = FoamDimens.cornerRadiusMedium)) {
-        BasicText(
-            text = title,
-            style = FoamTheme.typography.sectionTitle
-        )
+    Column(modifier = modifier.padding(horizontal = FoamDimens.paddingMedium)) {
+        SettingsSectionTitle(text = title)
         Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
         BasicText(
             text = description,
