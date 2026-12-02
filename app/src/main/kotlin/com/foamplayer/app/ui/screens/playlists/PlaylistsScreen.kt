@@ -286,6 +286,8 @@ fun PlaylistsScreen(
                     style = FoamTheme.typography.body
                 )
             }
+        } else if (displayedPlaylists.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize())
         } else if (density.isGrid) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(density.gridColumns),
