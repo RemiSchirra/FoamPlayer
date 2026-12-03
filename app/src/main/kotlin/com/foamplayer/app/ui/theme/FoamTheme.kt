@@ -112,7 +112,7 @@ private fun foamTypography(
     ),
     itemTitle = TextStyle(
         fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Medium,
         fontSize = (18 * scale).sp,
         color = titleColor
     ),
