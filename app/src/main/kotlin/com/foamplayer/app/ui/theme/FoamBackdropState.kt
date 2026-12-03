@@ -1,16 +1,18 @@
 package com.foamplayer.app.ui.theme
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInCubic
 import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,10 +44,29 @@ class FoamBackdropState {
 
     /**
      * Live sheet presence while dragging: 1 = full size, 0 = gone. Non-null
-     * overrides the tween so the scale follows the finger; null hands
-     * control back to the tween.
+     * overrides the tweens so the scrim and scale follow the finger; null
+     * hands control back to the tweens. Write via [updateDragPresence] /
+     * [handBackDragPresence] only — never assign directly.
      */
     var dragPresence by mutableStateOf<Float?>(null)
+        private set
+
+    /**
+     * Last value written to [dragPresence]. On handback the scrim/scale
+     * animations continue from here instead of from their own tween, whose
+     * value may have drained underneath the override while the modal's exit
+     * animation ran.
+     */
+    var lastDragPresence = 0f
+        private set
+
+    /**
+     * Bumped every time [dragPresence] is cleared from a non-null value, so
+     * the scrim/scale animations can tell a handback restart apart from a
+     * plain open/close restart.
+     */
+    var gestureHandback by mutableStateOf(0)
+        private set
 
     private var depth = 0
 
@@ -59,6 +80,31 @@ class FoamBackdropState {
     fun release() {
         depth = (depth - 1).coerceAtLeast(0)
         if (depth == 0) active = false
+    }
+
+    /**
+     * Gesture-driven presence update while the sheet is dragged or settling.
+     * Ignored once the modal is closing: from the dismiss moment on, the
+     * scrim/scale tweens own the draw, so a settle still running in the
+     * background cannot drag the values back up mid-close.
+     */
+    fun updateDragPresence(presence: Float) {
+        if (!active) return
+        val p = presence.coerceIn(0f, 1f)
+        dragPresence = p
+        lastDragPresence = p
+    }
+
+    /**
+     * Clears the gesture override, if any, and bumps [gestureHandback] so the
+     * scrim/scale animations restart from [lastDragPresence] — continuing from
+     * the finger's value instead of snapping to a drained tween.
+     */
+    fun handBackDragPresence() {
+        if (dragPresence != null) {
+            dragPresence = null
+            gestureHandback++
+        }
     }
 }
 
@@ -143,22 +189,42 @@ fun Modifier.foamBackdropScale(): Modifier {
 @Composable
 private fun rememberFoamBackdropLiveScale(): () -> Float {
     val backdrop = LocalFoamBackdropState.current
-    val scale by animateFloatAsState(
-        targetValue = if (backdrop.active) FoamBackdropShrunkScale else 1f,
-        animationSpec = if (backdrop.active) {
-            tween(FoamMotion.Duration.SMOOTH, easing = FoamMotion.Easings.IN_OUT)
-        } else {
-            tween(FoamMotion.Duration.STANDARD, easing = FoamMotion.Easings.IN_OUT)
-        },
-        label = "FoamBackdropScale"
-    )
+    val scale = remember {
+        Animatable(if (backdrop.active) FoamBackdropShrunkScale else 1f)
+    }
+    val seenHandback = remember { mutableIntStateOf(backdrop.gestureHandback) }
+    LaunchedEffect(backdrop.active, backdrop.gestureHandback) {
+        val handbackCaused = seenHandback.intValue != backdrop.gestureHandback
+        seenHandback.intValue = backdrop.gestureHandback
+        val live = backdrop.dragPresence
+        if (backdrop.active && live != null) return@LaunchedEffect
+        if (live != null || handbackCaused) {
+            // A gesture held (or has just handed back) the draw: continue from
+            // its last value instead of from this Animatable, whose tween may
+            // have silently drained to its target underneath the override
+            // while the modal's exit animation played.
+            scale.snapTo(
+                FoamBackdropShrunkScale +
+                        (1f - FoamBackdropShrunkScale) * (1f - (live ?: backdrop.lastDragPresence))
+            )
+            backdrop.handBackDragPresence()
+        }
+        scale.animateTo(
+            targetValue = if (backdrop.active) FoamBackdropShrunkScale else 1f,
+            animationSpec = if (backdrop.active) {
+                tween(FoamMotion.Duration.SMOOTH, easing = FoamMotion.Easings.IN_OUT)
+            } else {
+                tween(FoamMotion.Duration.STANDARD, easing = FoamMotion.Easings.IN_OUT)
+            }
+        )
+    }
     return {
         val presence = backdrop.dragPresence
         if (presence != null) {
             FoamBackdropShrunkScale +
                     (1f - FoamBackdropShrunkScale) * (1f - presence)
         } else {
-            scale
+            scale.value
         }
     }
 }
@@ -245,17 +311,30 @@ private const val FoamBackdropScrimAlpha = 0.55f
 @Composable
 fun Modifier.foamBackdropDim(): Modifier {
     val backdrop = LocalFoamBackdropState.current
-    val fade by animateFloatAsState(
-        targetValue = if (backdrop.active) 1f else 0f,
-        animationSpec = if (backdrop.active) {
-            FoamMotion.Spec.sheetFadeIn
-        } else {
-            FoamMotion.Spec.sheetFadeOut
-        },
-        label = "FoamBackdropDim"
-    )
+    val fade = remember { Animatable(0f) }
+    val seenHandback = remember { mutableIntStateOf(backdrop.gestureHandback) }
+    LaunchedEffect(backdrop.active, backdrop.gestureHandback) {
+        val handbackCaused = seenHandback.intValue != backdrop.gestureHandback
+        seenHandback.intValue = backdrop.gestureHandback
+        val live = backdrop.dragPresence
+        if (backdrop.active && live != null) return@LaunchedEffect
+        if (live != null || handbackCaused) {
+            // Continue from the gesture's last value — see
+            // rememberFoamBackdropLiveScale for why.
+            fade.snapTo(live ?: backdrop.lastDragPresence)
+            backdrop.handBackDragPresence()
+        }
+        fade.animateTo(
+            targetValue = if (backdrop.active) 1f else 0f,
+            animationSpec = if (backdrop.active) {
+                FoamMotion.Spec.sheetFadeIn
+            } else {
+                FoamMotion.Spec.sheetFadeOut
+            }
+        )
+    }
     return drawBehind {
-        val presence = backdrop.dragPresence ?: fade
+        val presence = backdrop.dragPresence ?: fade.value
         drawRect(Color.Black.copy(alpha = presence.coerceIn(0f, 1f) * FoamBackdropScrimAlpha))
     }
 }
