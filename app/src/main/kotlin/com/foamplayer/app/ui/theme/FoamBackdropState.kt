@@ -195,9 +195,11 @@ private fun rememberFoamBackdropLiveScale(): () -> Float {
     val seenHandback = remember { mutableIntStateOf(backdrop.gestureHandback) }
     LaunchedEffect(backdrop.active, backdrop.gestureHandback) {
         val handbackCaused = seenHandback.intValue != backdrop.gestureHandback
-        seenHandback.intValue = backdrop.gestureHandback
         val live = backdrop.dragPresence
-        if (backdrop.active && live != null) return@LaunchedEffect
+        if (backdrop.active && live != null) {
+            seenHandback.intValue = backdrop.gestureHandback
+            return@LaunchedEffect
+        }
         if (live != null || handbackCaused) {
             // A gesture held (or has just handed back) the draw: continue from
             // its last value instead of from this Animatable, whose tween may
@@ -209,6 +211,10 @@ private fun rememberFoamBackdropLiveScale(): () -> Float {
             )
             backdrop.handBackDragPresence()
         }
+        // Mark the handback as absorbed only now that the Animatable holds the
+        // finger's value (and after our own handBack bump above), so the draw
+        // lambda below stops bridging with lastDragPresence.
+        seenHandback.intValue = backdrop.gestureHandback
         scale.animateTo(
             targetValue = if (backdrop.active) FoamBackdropShrunkScale else 1f,
             animationSpec = if (backdrop.active) {
@@ -219,7 +225,13 @@ private fun rememberFoamBackdropLiveScale(): () -> Float {
         )
     }
     return {
+        // Between the moment the override is cleared and the moment the effect
+        // above has re-seeded the Animatable, `scale.value` is stale (it is
+        // still at the fully-open value). Drawing it for even one frame is the
+        // dim/scale flicker at the end of a swipe-down close, so bridge that
+        // gap with the finger's last value.
         val presence = backdrop.dragPresence
+            ?: if (seenHandback.intValue != backdrop.gestureHandback) backdrop.lastDragPresence else null
         if (presence != null) {
             FoamBackdropShrunkScale +
                     (1f - FoamBackdropShrunkScale) * (1f - presence)
@@ -315,15 +327,18 @@ fun Modifier.foamBackdropDim(): Modifier {
     val seenHandback = remember { mutableIntStateOf(backdrop.gestureHandback) }
     LaunchedEffect(backdrop.active, backdrop.gestureHandback) {
         val handbackCaused = seenHandback.intValue != backdrop.gestureHandback
-        seenHandback.intValue = backdrop.gestureHandback
         val live = backdrop.dragPresence
-        if (backdrop.active && live != null) return@LaunchedEffect
+        if (backdrop.active && live != null) {
+            seenHandback.intValue = backdrop.gestureHandback
+            return@LaunchedEffect
+        }
         if (live != null || handbackCaused) {
             // Continue from the gesture's last value — see
             // rememberFoamBackdropLiveScale for why.
             fade.snapTo(live ?: backdrop.lastDragPresence)
             backdrop.handBackDragPresence()
         }
+        seenHandback.intValue = backdrop.gestureHandback
         fade.animateTo(
             targetValue = if (backdrop.active) 1f else 0f,
             animationSpec = if (backdrop.active) {
@@ -334,7 +349,10 @@ fun Modifier.foamBackdropDim(): Modifier {
         )
     }
     return drawBehind {
-        val presence = backdrop.dragPresence ?: fade.value
+        // Bridge the gap between the override being cleared and the effect
+        // re-seeding `fade` with the finger's last value (see the scale lambda).
+        val presence = backdrop.dragPresence
+            ?: if (seenHandback.intValue != backdrop.gestureHandback) backdrop.lastDragPresence else fade.value
         drawRect(Color.Black.copy(alpha = presence.coerceIn(0f, 1f) * FoamBackdropScrimAlpha))
     }
 }
