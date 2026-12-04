@@ -196,17 +196,21 @@ val LightFoamTypography = foamTypography(
     monoColor = LightFoamColors.bitPerfectActive
 )
 
-/** Corner rounding: the player roundings are 0f..1f percentages of the art's half-size. */
+/** Corner rounding: 0f..1f percentages — the player roundings of the art's
+ *  half-size, the navbar rounding of the bar's fully-round radius. */
 @Immutable
 data class FoamShapes(
     val miniPlayerRounding: Float,
     val fullPlayerRounding: Float,
+    /** Corner radius of the attached navbar as a fraction of its fully-round radius. */
+    val navBarRounding: Float = 1f,
     val cardRounding: Dp = 8.dp
 )
 
 val DefaultFoamShapes = FoamShapes(
     miniPlayerRounding = 0.25f,
-    fullPlayerRounding = 0.15f
+    fullPlayerRounding = 0.15f,
+    navBarRounding = 1f
 )
 
 // Static locals: values rarely change after launch, so readers skip tracking
@@ -282,6 +286,29 @@ val LocalMiniPlayerRoundingPreview =
     staticCompositionLocalOf { MiniPlayerRoundingPreviewState() }
 
 /**
+ * Live-preview override for the attached navbar's corner radius — the stored
+ * 0..100 percent pushed by the navbar settings screen while its slider is
+ * dragged. Every [FoamTheme.shapes] reader applies it on top of the persisted
+ * shapes, so the attached bar follows the slider in real time while the
+ * setting itself keeps its commit-on-release cadence. `null` = no override.
+ *
+ * Owned and provided by [FoamTheme]; the settings screen clears it when it
+ * leaves composition so the rest of the app only ever sees the committed value.
+ */
+@Stable
+class NavBarRoundingPreviewState {
+    var navBarRounding by mutableStateOf<Int?>(null)
+
+    /** Drops the override; the persisted rounding drives the shapes again. */
+    fun clear() {
+        navBarRounding = null
+    }
+}
+
+val LocalNavBarRoundingPreview =
+    staticCompositionLocalOf { NavBarRoundingPreviewState() }
+
+/**
  * Live-preview override for the global font scale — the 0.85..1.15 nudge
  * pushed by the font settings screen while its slider is dragged. Every
  * [FoamTheme.typography] reader applies it on top of the persisted typography
@@ -339,21 +366,27 @@ object FoamTheme {
         @Composable get() = LocalFoamIcons.current
 
     /**
-     * The theme's shapes, with the settings screen's live rounding preview (see
-     * [MiniPlayerRoundingPreviewState]) applied when one is pushed. The
-     * persisted shapes still come from a static local; only the preview field is
-     * tracked, so a slider drag recomposes the shape readers (bottom chrome)
-     * alone instead of the navigation tree.
+     * The theme's shapes, with the settings screens' live rounding previews (see
+     * [MiniPlayerRoundingPreviewState] and [NavBarRoundingPreviewState]) applied
+     * when one is pushed. The persisted shapes still come from a static local;
+     * only the preview fields are tracked, so a slider drag recomposes the shape
+     * readers (bottom chrome) alone instead of the navigation tree.
      */
     val shapes: FoamShapes
         @Composable get() {
             val themeShapes = LocalFoamShapes.current
             val previewPercent = LocalMiniPlayerRoundingPreview.current.miniPlayerRounding
-            return remember(themeShapes, previewPercent) {
+            val navbarPreviewPercent = LocalNavBarRoundingPreview.current.navBarRounding
+            return remember(themeShapes, previewPercent, navbarPreviewPercent) {
                 val rounding =
                     previewPercent?.let { it / 100f } ?: themeShapes.miniPlayerRounding
-                if (rounding == themeShapes.miniPlayerRounding) themeShapes
-                else themeShapes.copy(miniPlayerRounding = rounding)
+                val navbarRounding =
+                    navbarPreviewPercent?.let { it / 100f } ?: themeShapes.navBarRounding
+                val shapes = themeShapes.copy(
+                    miniPlayerRounding = rounding,
+                    navBarRounding = navbarRounding
+                )
+                if (shapes == themeShapes) themeShapes else shapes
             }
         }
 
@@ -480,6 +513,7 @@ fun FoamTheme(
     appFontWeight: AppFontWeight = AppFontWeight.REGULAR,
     miniPlayerRounding: Float = 0.4f,
     fullPlayerRounding: Float = 0.4f,
+    navBarRounding: Float = 1f,
     accentColor: Color? = null,
     /**
      * True while the accent is the text-primary fallback (the current track has
@@ -498,10 +532,11 @@ fun FoamTheme(
     // The style is a per-pack preference: packs not drawing it render their
     // first variant instead (see FoamIconPack.effectiveVariant).
     val icons = rememberFoamIcons(pack, pack.effectiveVariant(iconStyle ?: FoamIconStyle.FLAT))
-    val shapes = remember(miniPlayerRounding, fullPlayerRounding) {
+    val shapes = remember(miniPlayerRounding, fullPlayerRounding, navBarRounding) {
         FoamShapes(
             miniPlayerRounding = miniPlayerRounding,
-            fullPlayerRounding = fullPlayerRounding
+            fullPlayerRounding = fullPlayerRounding,
+            navBarRounding = navBarRounding
         )
     }
     val baseColors = remember(darkTheme) { if (darkTheme) DarkFoamColors else LightFoamColors }
@@ -536,6 +571,7 @@ fun FoamTheme(
     // Live overrides pushed by the settings screens (see
     // [MiniPlayerRoundingPreviewState]); the holder itself never changes.
     val roundingPreview = remember { MiniPlayerRoundingPreviewState() }
+    val navBarRoundingPreview = remember { NavBarRoundingPreviewState() }
     val fontScalePreview = remember { FontScalePreviewState() }
     fontScalePreview.committedScale = fontScale
 
@@ -548,6 +584,7 @@ fun FoamTheme(
         LocalPlayerFontFamily provides appFontFamily,
         LocalLyricsFontFamily provides appFontFamily,
         LocalMiniPlayerRoundingPreview provides roundingPreview,
+        LocalNavBarRoundingPreview provides navBarRoundingPreview,
         LocalFontScalePreview provides fontScalePreview,
         LocalAccentTintState provides accentTint,
         content = content

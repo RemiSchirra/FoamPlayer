@@ -352,7 +352,7 @@ object NavBarDimens {
     /** Gap between the pill's bottom edge and the system nav bar inset. */
     val FloatingBarBottomMargin = 8.dp
 
-    /** Mini player artwork size, which the pill's corner radius follows. */
+    /** Mini player artwork size. */
     val MiniPlayerArtSize = 44.dp
 
     /** Vertical padding around the card; its visible edge sits this far inside its box. */
@@ -375,12 +375,6 @@ object NavBarDimens {
             MiniPlayerContentSpacing +
             MiniPlayerSliderHeight +
             MiniPlayerContainerPadding * 2
-
-    /**
-     * How much the pill's corner radius exceeds the artwork radius. Matches the
-     * card's container so the attached extension blends into its corners.
-     */
-    val FloatingCornerOverhang = MiniPlayerContainerPadding
 
     // ---- Shared item metrics ---------------------------------------------------
     val ItemIconSize = 28.dp
@@ -2022,12 +2016,14 @@ internal fun FloatingNavigationBar(
      */
     shrinkState: NavBarShrinkState? = null
 ) {
-    val miniImageRadius = (NavBarDimens.MiniPlayerArtSize / 2) * FoamTheme.shapes.miniPlayerRounding
-    // Attached: match the card's radius. Standalone: fully round ends.
+    // Attached: the user's corner radius (0% square, 100% fully round — the
+    // selection bubble's radius plus the padding between the bubble and the
+    // bar's edges). Standalone: fully round ends.
+    val fullRoundRadius = NavBarDimens.ItemHitTargetSize / 2 + NavBarDimens.RowEdgePadding
     val containerRadius = if (attachedToMiniPlayer) {
-        miniImageRadius + NavBarDimens.FloatingCornerOverhang
+        fullRoundRadius * FoamTheme.shapes.navBarRounding
     } else {
-        NavBarDimens.ItemHitTargetSize / 2 + NavBarDimens.RowEdgePadding
+        fullRoundRadius
     }
 
     // Tint is resolved at draw time to keep accent frames draw-only. The base

@@ -107,6 +107,7 @@ object BackupJson {
         put("navigationBarMode", settings.navigationBarMode.name)
         put("navBarTransparentWhenPlayerOpen", settings.navBarTransparentWhenPlayerOpen)
         put("navBarBubbleMode", settings.navBarBubbleMode)
+    put("navBarRounding", settings.navBarRounding)
         put("navBarPrimaryOrder", toNamesArray(settings.navBarPrimaryOrder))
         put("navBarPrimaryEnabled", toNamesArray(settings.navBarPrimaryEnabled))
         put("navBarSecondaryOrder", toNamesArray(settings.navBarSecondaryOrder))
@@ -237,6 +238,7 @@ object BackupJson {
         navigationBarMode = decodeEnum(json.optString("navigationBarMode"), NavigationBarMode.ATTACHED),
         navBarTransparentWhenPlayerOpen = json.optBoolean("navBarTransparentWhenPlayerOpen", false),
         navBarBubbleMode = json.optBoolean("navBarBubbleMode", false),
+        navBarRounding = json.optInt("navBarRounding", 50),
         navBarPrimaryOrder = decodeEnumList(json.optJSONArray("navBarPrimaryOrder")),
         navBarPrimaryEnabled = decodeEnumSet(
             json.optJSONArray("navBarPrimaryEnabled"),

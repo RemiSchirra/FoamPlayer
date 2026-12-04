@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Icon
 import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,6 +55,7 @@ import com.foamplayer.app.data.settings.DEFAULT_NAVBAR_PLUGIN_ID
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamEnumItem
+import com.foamplayer.app.ui.components.FoamSliderStateItem
 import com.foamplayer.app.ui.components.FoamSwitch
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.iconpacks.FoamIconPackRegistry
@@ -62,8 +64,10 @@ import com.foamplayer.app.ui.screens.queue.rememberDragDropListState
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.LocalNavBarRoundingPreview
 import com.foamplayer.app.ui.theme.foamSurfaceBlend
 import com.foamplayer.plugins.PluginKind
+import kotlin.math.roundToInt
 
 /** Which of the two bars a drag gesture belongs to. */
 private enum class NavBarSection { PRIMARY, SECONDARY }
@@ -96,6 +100,13 @@ fun NavBarSettingsScreen(
     val plugins by viewModel.plugins.collectAsState()
     val lazyListState = rememberLazyListState()
 
+    // Live preview: the attached bar follows the slider in real time; the
+    // setting itself commits on release (see MiniPlayerRoundingPreviewState).
+    val navBarRoundingPreview = LocalNavBarRoundingPreview.current
+    DisposableEffect(Unit) {
+        onDispose { navBarRoundingPreview.clear() }
+    }
+
     // Installed navbar shader plugins, plus the built-in solid "Default" look.
     val navbarPluginOptions = listOf(
         NavBarPluginOption(DEFAULT_NAVBAR_PLUGIN_ID, stringResource(R.string.navbar_plugin_default))
@@ -119,6 +130,10 @@ fun NavBarSettingsScreen(
     // switch, so the revealed variant pickers never animate on entry (the
     // settings convention).
     var animateChanges by remember { mutableStateOf(false) }
+
+    // Same convention for the mode enum: the corner-radius slider's
+    // expand/shrink stays off until the user picks a bar mode.
+    var animateModeChanges by remember { mutableStateOf(false) }
 
     LaunchedEffect(settings.navBarPrimaryOrder) {
         if (draggedSection != NavBarSection.PRIMARY) {
@@ -183,7 +198,10 @@ fun NavBarSettingsScreen(
                     title = stringResource(R.string.navbar_mode),
                     options = NavigationBarMode.entries.toTypedArray(),
                     selectedOption = settings.navigationBarMode,
-                    onOptionSelected = { viewModel.setNavigationBarMode(it) },
+                    onOptionSelected = {
+                        animateModeChanges = true
+                        viewModel.setNavigationBarMode(it)
+                    },
                     getLabel = { mode ->
                         when (mode) {
                             NavigationBarMode.DOCKED -> stringResource(R.string.navbar_mode_docked)
@@ -262,6 +280,33 @@ fun NavBarSettingsScreen(
                                         variants = availableVariants,
                                         selectedVariant = settings.navIconInactiveVariant,
                                         onVariantSelected = viewModel::setNavIconInactiveVariant
+                                    )
+                                }
+                            }
+                            // The attached bar's corner radius rides the mode
+                            // change's expand/shrink + fade; the divider lives
+                            // inside so it animates with the slider (the
+                            // settings convention).
+                            SettingsExpandVisibility(
+                                visible = settings.navigationBarMode == NavigationBarMode.ATTACHED,
+                                animate = animateModeChanges
+                            ) {
+                                Column {
+                                    SettingsSectionDivider()
+                                    FoamSliderStateItem(
+                                        title = stringResource(R.string.navbar_corner_radius),
+                                        initialValue = settings.navBarRounding.toFloat(),
+                                        onValueChangeFinished = {
+                                            viewModel.setNavBarRounding(it.roundToInt())
+                                        },
+                                        onValueChange = {
+                                            navBarRoundingPreview.navBarRounding = it.roundToInt()
+                                        },
+                                        steps = 9,
+                                        valueRange = 0f..100f,
+                                        formatValue = { "${it.roundToInt()}%" },
+                                        minMaxDisplay = stringResource(R.string.square) to
+                                                stringResource(R.string.round)
                                     )
                                 }
                             }

@@ -386,6 +386,9 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.setNavBarBubbleMode(enabled)
     }
 
+    /** Persists the attached navbar's corner radius (0-100). */
+    fun setNavBarRounding(rounding: Int) = launch { settingsRepository.setNavBarRounding(rounding) }
+
     /** Selects the navbar shader plugin by namespace, or the default solid look. */
     fun setNavBarPlugin(namespace: String) = launch {
         settingsRepository.setNavBarPlugin(namespace)

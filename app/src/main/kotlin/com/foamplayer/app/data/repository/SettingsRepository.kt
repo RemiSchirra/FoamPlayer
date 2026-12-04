@@ -294,6 +294,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setNavBarBubbleMode(enabled: Boolean) = update { it.copy(navBarBubbleMode = enabled) }
 
+    /** Persists the attached navbar's corner radius (0-100). */
+    suspend fun setNavBarRounding(rounding: Int) = update { it.copy(navBarRounding = rounding) }
+
     /** Selects the navbar shader plugin by namespace, or the default solid look. */
     suspend fun setNavBarPlugin(namespace: String) = update { it.copy(navbarPlugin = namespace) }
 
@@ -553,6 +556,7 @@ class SettingsRepository @Inject constructor(
             ?: AppSettings().navigationBarMode,
         navBarTransparentWhenPlayerOpen = this[Keys.NAVBAR_TRANSPARENT_PLAYER_OPEN] ?: AppSettings().navBarTransparentWhenPlayerOpen,
         navBarBubbleMode = this[Keys.NAVBAR_BUBBLE_MODE] ?: AppSettings().navBarBubbleMode,
+    navBarRounding = this[Keys.NAVBAR_ROUNDING] ?: AppSettings().navBarRounding,
         navbarPlugin = this[Keys.NAVBAR_PLUGIN] ?: AppSettings().navbarPlugin,
         navBarPrimaryOrder = deserializeNavBarItemOrder(this[Keys.NAVBAR_PRIMARY_ORDER], DefaultNavBarPrimaryOrder),
         navBarPrimaryEnabled = this[Keys.NAVBAR_PRIMARY_ENABLED]
@@ -677,6 +681,7 @@ class SettingsRepository @Inject constructor(
         this[Keys.NAVIGATION_BAR_MODE] = settings.navigationBarMode.name
         this[Keys.NAVBAR_TRANSPARENT_PLAYER_OPEN] = settings.navBarTransparentWhenPlayerOpen
         this[Keys.NAVBAR_BUBBLE_MODE] = settings.navBarBubbleMode
+    this[Keys.NAVBAR_ROUNDING] = settings.navBarRounding
         this[Keys.NAVBAR_PLUGIN] = settings.navbarPlugin
         this[Keys.NAVBAR_PRIMARY_ORDER] = settings.navBarPrimaryOrder.joinToString(",") { it.name }
         this[Keys.NAVBAR_PRIMARY_ENABLED] = settings.navBarPrimaryEnabled.map { it.name }.toSet()
@@ -781,6 +786,7 @@ class SettingsRepository @Inject constructor(
         val NAVIGATION_BAR_MODE = stringPreferencesKey("navigation_bar_mode")
         val NAVBAR_TRANSPARENT_PLAYER_OPEN = booleanPreferencesKey("navbar_transparent_player_open")
     val NAVBAR_BUBBLE_MODE = booleanPreferencesKey("navbar_bubble_mode")
+    val NAVBAR_ROUNDING = intPreferencesKey("navbar_rounding")
     val NAVBAR_PLUGIN = stringPreferencesKey("navbar_plugin")
         val NAVBAR_PRIMARY_ORDER = stringPreferencesKey("navbar_primary_order")
         val NAVBAR_PRIMARY_ENABLED = stringSetPreferencesKey("navbar_primary_enabled")

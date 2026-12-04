@@ -151,6 +151,7 @@
     <string name="navbar_plugin_default">Par défaut</string>
     <string name="transparent_when_player_open">Transparent quand le lecteur est ouvert</string>
     <string name="bubble_mode">Mode bulle</string>
+    <string name="navbar_corner_radius">Arrondi des coins</string>
     <string name="navbar_main_bar">Barre principale</string>
     <string name="navbar_main_bar_desc">Glisser pour réordonner et afficher ou masquer les éléments</string>
     <string name="navbar_second_bar">Barre secondaire</string>
@@ -378,6 +379,7 @@
     <string name="full_player">Lecteur complet</string>
     <string name="square">Carré</string>
     <string name="circle">Cercle</string>
+    <string name="round">Rond</string>
 
     <string name="automatic_color">Couleur automatique</string>
     <string name="automatic_color_desc">Extraire la couleur d\'accentuation de la pochette</string>

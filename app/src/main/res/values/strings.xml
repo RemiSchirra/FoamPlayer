@@ -152,6 +152,7 @@
     <string name="navbar_plugin_default">Default</string>
     <string name="transparent_when_player_open">Transparent when player open</string>
     <string name="bubble_mode">Bubble mode</string>
+    <string name="navbar_corner_radius">Corner radius</string>
     <string name="navbar_main_bar">Main Bar</string>
     <string name="navbar_main_bar_desc">Drag to reorder and show or hide items</string>
     <string name="navbar_second_bar">Second Bar</string>
@@ -381,6 +382,7 @@
     <string name="full_player">Full Player</string>
     <string name="square">Square</string>
     <string name="circle">Circle</string>
+    <string name="round">Round</string>
 
     <string name="automatic_color">Automatic Color</string>
     <string name="automatic_color_desc">Extract accent color from album art</string>

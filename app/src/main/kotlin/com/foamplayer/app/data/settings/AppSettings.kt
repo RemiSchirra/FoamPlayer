@@ -261,6 +261,14 @@ data class AppSettings(
      */
     val navBarBubbleMode: Boolean = true,
     /**
+     * Corner radius of the attached navbar's surface, 0..100: 0% is square,
+     * 100% is fully round — the selection bubble's radius plus the padding
+     * between the bubble and the bar's edges. Only the attached bar follows
+     * it; the floating bar's standalone ends stay fully round
+     * (Settings > User interface > Navigation bar).
+     */
+    val navBarRounding: Int = 50,
+    /**
      * Namespace of the selected navbar shader plugin ([DEFAULT_NAVBAR_PLUGIN_ID]
      * falls back to the built-in solid look; Settings > User interface > Navigation bar).
      */
@@ -414,6 +422,7 @@ data class AppSettings(
             ),
             miniPlayerRounding = miniPlayerRounding.coerceIn(MIN_ROUNDING, MAX_ROUNDING),
             fullPlayerRounding = fullPlayerRounding.coerceIn(MIN_ROUNDING, MAX_ROUNDING),
+            navBarRounding = navBarRounding.coerceIn(MIN_ROUNDING, MAX_ROUNDING),
             artistImageCacheLimit = artistImageCacheLimit.coerceIn(
                 MIN_ARTIST_IMAGE_CACHE_LIMIT,
                 MAX_ARTIST_IMAGE_CACHE_LIMIT
