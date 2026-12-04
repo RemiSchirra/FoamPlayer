@@ -112,8 +112,8 @@ internal fun BoxScope.FoamBottomChrome(
         if (livePlaybackState.currentTrack != null) lastPlayingState = livePlaybackState
     }
 
-    // The mini player fades itself in this case (see MiniPlayer.expandContainer): a fade
-    // applied here would clip the expanding container to the card's bounds.
+    // The mini player fades itself in this case (see MiniPlayer): a fade applied
+    // here would double up with the container surface's own fade.
     val miniPlayerFadesItself = isTransitionAnimated &&
             trackListTransitionTrackId == null &&
             centerTrackRequest == null
@@ -303,7 +303,6 @@ internal fun BoxScope.FoamBottomChrome(
                     marqueeMode = settings.marqueeMode,
                     skipTrackChangeAnimation = skipMiniPlayerTrackAnimation,
                     showContainer = navigationBarMode != NavigationBarMode.ATTACHED,
-                    expandContainer = miniPlayerFadesItself,
                     fallbackPlaybackState = lastPlayingState,
                     modifier = Modifier
                         .onGloballyPositioned { cardRootPosition = it.positionInRoot() }
