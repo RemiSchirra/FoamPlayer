@@ -83,7 +83,6 @@ import com.foamplayer.app.ui.theme.AccentTintState
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAccentTintState
-import com.foamplayer.app.ui.theme.SurfaceAccentTint
 import com.foamplayer.app.ui.theme.SurfaceVariantAccentTint
 import com.foamplayer.app.ui.utils.consumeTaps
 import com.foamplayer.app.ui.utils.pressShrink
@@ -1815,19 +1814,12 @@ fun FoamNavigationBar(
     onToggleExpand: () -> Unit = {},
     bubbleMode: Boolean = false
 ) {
-    // Tint is resolved at draw time to keep accent frames draw-only
-    val surfaceColor = FoamTheme.colors.surface
-    // The shader contract's surface color: the app's surfaceVariant, not
-    // tinted (read in composition; drawBehind is not composable).
+    val surfaceColor = FoamTheme.colors.surfaceVariant
     val shaderSurfaceColor = FoamTheme.colors.surfaceVariant
-    // Base of the inset darkening strip: FoamTheme.tintedBackground read in
-    // composition, then scaled down at draw time by [DockedInsetScrimAlpha].
     val scrimBase = FoamTheme.tintedBackground
     val accentTint = LocalAccentTintState.current
     val density = LocalDensity.current
     val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(density)
-    // The items' selection tint fades for as long as the screen transition
-    // that caused the route change
     val tintTiming = rememberSwitchTintTiming(currentRoute)
 
     // One bubble for both rows (null when bubble mode is off)
@@ -1911,7 +1903,7 @@ fun FoamNavigationBar(
                         )
                     } else {
                         drawRect(
-                            color = accentTint.resolve(surfaceColor, SurfaceAccentTint),
+                            color = accentTint.resolve(surfaceColor, SurfaceVariantAccentTint),
                             size = Size(width = size.width, height = surfaceBottom)
                         )
                         if (navBarBottomInsetPx > 0) {
