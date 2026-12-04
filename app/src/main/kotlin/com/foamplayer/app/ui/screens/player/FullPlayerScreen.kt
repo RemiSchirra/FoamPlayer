@@ -7,6 +7,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseInExpo
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.SeekableTransitionState
@@ -705,7 +706,7 @@ fun FullPlayerScreen(
             if (playerTransitionState.targetState) {
                 EaseOutCubic.transform(raw)
             } else {
-                EaseInCubic.transform(raw)
+                EaseInExpo.transform(raw)
             }
         }
     }
