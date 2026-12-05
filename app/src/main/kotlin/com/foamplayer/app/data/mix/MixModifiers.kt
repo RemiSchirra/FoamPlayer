@@ -82,15 +82,33 @@ private object NoRepeatModifier : MixModifier {
         )
     )
 
+    override val historyDependent = true
+
     override fun isAllowed(context: MixModifierContext, params: Map<String, String>): Boolean {
         val count = params.intParam("count", 20).coerceIn(1, 100)
-        // Allocation-free sweep: isAllowed runs once per library track per slot,
-        // so history.take(count) here would churn one list per track.
+        // Shared per-candidate path (direct callers); the engine uses [prepareSlot].
         val limit = minOf(count, context.history.size)
         for (index in 0 until limit) {
             if (context.history[index].id == context.track.id) return false
         }
         return true
+    }
+
+    override fun prepareSlot(
+        history: List<TrackEntity>,
+        params: Map<String, String>,
+        keys: TrackKeyCache,
+        now: Long
+    ): MixSlotModifier {
+        val count = params.intParam("count", 20).coerceIn(1, 100)
+        // One id set per slot: the window slides with the batch picks, and each
+        // candidate verdict is a hash lookup instead of a [history.size] sweep.
+        val window = HashSet<Long>(count)
+        val limit = minOf(count, history.size)
+        for (index in 0 until limit) window += history[index].id
+        return object : MixSlotModifier {
+            override fun isAllowed(track: TrackEntity): Boolean = track.id !in window
+        }
     }
 }
 
@@ -113,6 +131,8 @@ private object MaxConsecutiveArtistModifier : MixModifier {
         )
     )
 
+    override val historyDependent = true
+
     override fun isAllowed(context: MixModifierContext, params: Map<String, String>): Boolean {
         val max = params.intParam("max", 1).coerceIn(1, 10)
         val artists = context.track.artist.multiValues().map { it.lowercase() }.toSet()
@@ -121,6 +141,32 @@ private object MaxConsecutiveArtistModifier : MixModifier {
             previous.artist.multiValues().any { it.lowercase() in artists }
         }.size
         return run < max
+    }
+
+    override fun prepareSlot(
+        history: List<TrackEntity>,
+        params: Map<String, String>,
+        keys: TrackKeyCache,
+        now: Long
+    ): MixSlotModifier {
+        val max = params.intParam("max", 1).coerceIn(1, 10)
+        // Only the first [max] entries can push a run over the cap; their artist
+        // keys parse once per slot via the batch cache, so each candidate verdict
+        // is small-set membership instead of fresh string splits.
+        val limit = minOf(max, history.size)
+        val window = ArrayList<List<String>>(limit)
+        for (index in 0 until limit) window += keys.keys(history[index]).artists
+        return object : MixSlotModifier {
+            override fun isAllowed(track: TrackEntity): Boolean {
+                val artists = keys.keys(track).artists
+                if (artists.isEmpty()) return true
+                if (window.size < max) return true // the run can never reach the cap
+                for (previous in window) {
+                    if (previous.none { it in artists }) return true // run stops before the cap
+                }
+                return false // the first [max] entries all share the artist
+            }
+        }
     }
 }
 
@@ -143,6 +189,8 @@ private object MaxConsecutiveGenreModifier : MixModifier {
         )
     )
 
+    override val historyDependent = true
+
     override fun isAllowed(context: MixModifierContext, params: Map<String, String>): Boolean {
         val max = params.intParam("max", 2).coerceIn(1, 10)
         val genres = context.track.genre.multiValues().map { it.lowercase() }.toSet()
@@ -151,6 +199,32 @@ private object MaxConsecutiveGenreModifier : MixModifier {
             previous.genre.multiValues().any { it.lowercase() in genres }
         }.size
         return run < max
+    }
+
+    override fun prepareSlot(
+        history: List<TrackEntity>,
+        params: Map<String, String>,
+        keys: TrackKeyCache,
+        now: Long
+    ): MixSlotModifier {
+        val max = params.intParam("max", 2).coerceIn(1, 10)
+        // Only the first [max] entries can push a run over the cap; their genre
+        // keys parse once per slot via the batch cache, so each candidate verdict
+        // is small-set membership instead of fresh string splits.
+        val limit = minOf(max, history.size)
+        val window = ArrayList<List<String>>(limit)
+        for (index in 0 until limit) window += keys.keys(history[index]).genres
+        return object : MixSlotModifier {
+            override fun isAllowed(track: TrackEntity): Boolean {
+                val genres = keys.keys(track).genres
+                if (genres.isEmpty()) return true
+                if (window.size < max) return true // the run can never reach the cap
+                for (previous in window) {
+                    if (previous.none { it in genres }) return true // run stops before the cap
+                }
+                return false // the first [max] entries all share the genre
+            }
+        }
     }
 }
 

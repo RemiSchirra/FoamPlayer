@@ -111,32 +111,51 @@ internal fun List<TrackEntity>.pickWeighted(
 }
 
 /**
- * Picks a group with probability proportional to [groupWeight], then a uniformly
- * random track inside it. Groups without tracks are ignored, as are zero-weight
- * groups when at least one group has weight.
+ * Two-pass weighted draw over the list with no list copies: weights are
+ * computed once per eligible track into a scratch array while the total is
+ * summed, then a single roll walks the stored weights. [isEligible] must be
+ * applied before any weight is computed. When every eligible weight is zero:
+ * null, or a uniform draw among the eligible tracks when
+ * [zeroWeightFallsBackToUniform] (pickWeighted's zero-weight fallback).
  */
-internal fun <K> Map<K, List<TrackEntity>>.pickGroup(
+private inline fun List<TrackEntity>.drawWeighted(
     random: Random,
-    groupWeight: (K, List<TrackEntity>) -> Double
+    isEligible: (TrackEntity) -> Boolean,
+    zeroWeightFallsBackToUniform: Boolean,
+    weight: (TrackEntity) -> Double
 ): TrackEntity? {
-    val entries = entries.filter { it.value.isNotEmpty() }
-    if (entries.isEmpty()) return null
-    val weights = entries.map { (key, tracks) ->
-        groupWeight(key, tracks).let { if (it.isFinite() && it > 0.0) it else 0.0 }
+    val weights = DoubleArray(size)
+    var total = 0.0
+    var eligibleCount = 0
+    for (index in this.indices) {
+        if (!isEligible(this[index])) continue
+        val value = weight(this[index])
+        val safe = if (value.isFinite() && value > 0.0) value else 0.0
+        weights[index] = safe
+        total += safe
+        eligibleCount++
     }
-    val total = weights.sum()
-    if (total <= 0.0) return entries.random(random).value.random(random)
+    if (total <= 0.0) {
+        if (!zeroWeightFallsBackToUniform) return null
+        if (eligibleCount == 0) return null
+        var target = random.nextInt(eligibleCount)
+        for (track in this) {
+            if (!isEligible(track)) continue
+            if (target == 0) return track
+            target--
+        }
+        return null
+    }
     var roll = random.nextDouble(total)
-    for (index in entries.indices) {
+    var lastIndex = -1
+    for (index in this.indices) {
+        if (!isEligible(this[index])) continue
+        lastIndex = index
         roll -= weights[index]
-        if (roll < 0.0) return entries[index].value.random(random)
+        if (roll < 0.0) return this[index]
     }
-    return entries.last().value.random(random)
+    return if (lastIndex >= 0) this[lastIndex] else null
 }
-
-private fun String.normalizedGroupKey(): String = trim().lowercase()
-
-private const val UNKNOWN_GROUP = "\u0000unknown"
 
 /** Splits a stored multi-value field (genres, credited artists) into its trimmed, non-blank values. */
 internal fun String?.multiValues(): List<String> =
@@ -145,27 +164,6 @@ internal fun String?.multiValues(): List<String> =
         ?.filter(String::isNotEmpty)
         ?.distinct()
         .orEmpty()
-
-/** A track belongs to every credited artist's group ("; "-separated). */
-private fun TrackEntity.artistGroupKeys(): List<String> {
-    val artists = artist.multiValues()
-    return if (artists.isEmpty()) listOf(UNKNOWN_GROUP) else artists.map { it.normalizedGroupKey() }.distinct()
-}
-
-private fun TrackEntity.albumGroupKey(): String =
-    album.trim().ifEmpty { UNKNOWN_GROUP }.lowercase()
-
-private fun TrackEntity.genreGroupKeys(includeUnknown: Boolean): List<String> {
-    val genres = genre.multiValues()
-    if (genres.isEmpty()) return if (includeUnknown) listOf(UNKNOWN_GROUP) else emptyList()
-    return genres.map { it.normalizedGroupKey() }.distinct()
-}
-
-private fun sharesGenre(a: TrackEntity, b: TrackEntity): Boolean {
-    val left = a.genre.multiValues().map { it.lowercase() }.toSet()
-    if (left.isEmpty()) return false
-    return b.genre.multiValues().any { it.lowercase() in left }
-}
 
 /** A recency weight in (0, 1]: 1 at [timestamp], 0 at the window's end. */
 private fun recencyWeight(timestamp: Long?, now: Long, windowMs: Long): Double {
@@ -214,15 +212,22 @@ private class PlayCountSource(
         multiplier: (TrackEntity) -> Double,
         random: Random
     ): TrackEntity? {
-        val candidates = context.tracks.filter(isAllowed)
-        if (candidates.isEmpty()) return null
-        val max = candidates.maxOfOrNull { it.playCount.coerceAtLeast(0) } ?: 0
+        val tracks = context.tracks
+        // Max over the eligible tracks, needed before any weight: "most" has
+        // nothing to offer until at least one track has been played.
+        var max = 0
+        for (track in tracks) {
+            if (isAllowed(track)) max = maxOf(max, track.playCount.coerceAtLeast(0))
+        }
         if (!inverse && max <= 0) return null
         if (inverse) {
             // Least played: a weighted draw that favors unplayed tracks.
-            return candidates.pickWeighted(random) { track ->
-                val count = track.playCount.coerceAtLeast(0)
-                (max - count + 1).toDouble() * multiplier(track)
+            return tracks.drawWeighted(
+                random,
+                isAllowed,
+                zeroWeightFallsBackToUniform = true
+            ) { track ->
+                (max - track.playCount.coerceAtLeast(0) + 1).toDouble() * multiplier(track)
             }
         }
         // Most played: weight the draw by the square of the count and by the
@@ -236,7 +241,8 @@ private class PlayCountSource(
         // of the pool per pick: O(n) instead of O(n log n) with two list
         // copies. Modifiers still shape the choice.
         val histogram = HashMap<Int, Int>()
-        for (track in candidates) {
+        for (track in tracks) {
+            if (!isAllowed(track)) continue
             histogram.merge(track.playCount.coerceAtLeast(0), 1, Int::plus)
         }
         val levelWeight = HashMap<Int, Double>(histogram.size)
@@ -245,22 +251,14 @@ private class PlayCountSource(
             levelWeight[level] = exp(-higher / MOST_PLAYED_RANK_DECAY)
             higher += histogram.getValue(level)
         }
-        val weights = DoubleArray(candidates.size)
-        var total = 0.0
-        for (index in candidates.indices) {
-            val track = candidates[index]
+        return tracks.drawWeighted(
+            random,
+            isAllowed,
+            zeroWeightFallsBackToUniform = false
+        ) { track ->
             val count = track.playCount.coerceAtLeast(0)
-            val value = count * count * (levelWeight[count] ?: 0.0) * multiplier(track)
-            weights[index] = if (value.isFinite() && value > 0.0) value else 0.0
-            total += weights[index]
+            count * count * (levelWeight[count] ?: 0.0) * multiplier(track)
         }
-        if (total <= 0.0) return null
-        var roll = random.nextDouble(total)
-        for (index in candidates.indices) {
-            roll -= weights[index]
-            if (roll < 0.0) return candidates[index]
-        }
-        return candidates.last()
     }
 }
 
@@ -279,11 +277,11 @@ private object RecentlyPlayedSource : TrackSource(
     ): TrackEntity? {
         val windowMs = daysWindowMs(RECENTLY_PLAYED_DAYS)
         val cutoff = context.now - windowMs
-        val candidates = context.tracks.filter {
-            isAllowed(it) && (it.lastPlayedAt ?: Long.MIN_VALUE) >= cutoff
-        }
-        if (candidates.isEmpty()) return null
-        return candidates.pickWeighted(random) { track ->
+        return context.tracks.drawWeighted(
+            random,
+            { isAllowed(it) && (it.lastPlayedAt ?: Long.MIN_VALUE) >= cutoff },
+            zeroWeightFallsBackToUniform = true
+        ) { track ->
             (recencyWeight(track.lastPlayedAt, context.now, windowMs) + 0.02) * multiplier(track)
         }
     }
@@ -303,11 +301,11 @@ private object NotRecentlyPlayedSource : TrackSource(
         random: Random
     ): TrackEntity? {
         val cutoff = context.now - daysWindowMs(NOT_RECENTLY_PLAYED_DAYS)
-        val candidates = context.tracks.filter {
-            isAllowed(it) && (it.lastPlayedAt == null || it.lastPlayedAt < cutoff)
-        }
-        if (candidates.isEmpty()) return null
-        return candidates.pickWeighted(random) { multiplier(it) }
+        return context.tracks.drawWeighted(
+            random,
+            { isAllowed(it) && (it.lastPlayedAt == null || it.lastPlayedAt < cutoff) },
+            zeroWeightFallsBackToUniform = true
+        ) { multiplier(it) }
     }
 }
 
@@ -323,9 +321,11 @@ private object FavoritesSource : TrackSource(
         isAllowed: (TrackEntity) -> Boolean,
         multiplier: (TrackEntity) -> Double,
         random: Random
-    ): TrackEntity? = context.tracks
-        .filter { isAllowed(it) && it.score >= 2 }
-        .pickWeighted(random) { multiplier(it) }
+    ): TrackEntity? = context.tracks.drawWeighted(
+        random,
+        { isAllowed(it) && it.score >= 2 },
+        zeroWeightFallsBackToUniform = true
+    ) { multiplier(it) }
 }
 
 /** Tracks rated 1 or 2, with a super like twice as likely as a like. */
@@ -340,9 +340,11 @@ private object LikedSource : TrackSource(
         isAllowed: (TrackEntity) -> Boolean,
         multiplier: (TrackEntity) -> Double,
         random: Random
-    ): TrackEntity? = context.tracks
-        .filter { isAllowed(it) && it.score >= 1 }
-        .pickWeighted(random) { it.score.toDouble() * multiplier(it) }
+    ): TrackEntity? = context.tracks.drawWeighted(
+        random,
+        { isAllowed(it) && it.score >= 1 },
+        zeroWeightFallsBackToUniform = true
+    ) { it.score.toDouble() * multiplier(it) }
 }
 
 /** Liked / favorite tracks not played for more than the configured window. */
@@ -359,12 +361,11 @@ private object ForgottenFavoritesSource : TrackSource(
         random: Random
     ): TrackEntity? {
         val cutoff = context.now - daysWindowMs(FORGOTTEN_FAVORITES_DAYS)
-        return context.tracks
-            .filter {
-                isAllowed(it) && it.score >= 1 &&
-                    (it.lastPlayedAt == null || it.lastPlayedAt < cutoff)
-            }
-            .pickWeighted(random) { it.score.toDouble() * multiplier(it) }
+        return context.tracks.drawWeighted(
+            random,
+            { isAllowed(it) && it.score >= 1 && (it.lastPlayedAt == null || it.lastPlayedAt < cutoff) },
+            zeroWeightFallsBackToUniform = true
+        ) { it.score.toDouble() * multiplier(it) }
     }
 }
 
@@ -383,11 +384,11 @@ private object RecentlyAddedSource : TrackSource(
     ): TrackEntity? {
         val windowMs = daysWindowMs(RECENTLY_ADDED_DAYS)
         val cutoff = context.now - windowMs
-        val candidates = context.tracks.filter {
-            isAllowed(it) && it.dateAdded > 0 && it.dateAdded >= cutoff
-        }
-        if (candidates.isEmpty()) return null
-        return candidates.pickWeighted(random) { track ->
+        return context.tracks.drawWeighted(
+            random,
+            { isAllowed(it) && it.dateAdded > 0 && it.dateAdded >= cutoff },
+            zeroWeightFallsBackToUniform = true
+        ) { track ->
             (recencyWeight(track.dateAdded, context.now, windowMs) + 0.02) * multiplier(track)
         }
     }
@@ -405,9 +406,11 @@ private object PureRandomSource : TrackSource(
         isAllowed: (TrackEntity) -> Boolean,
         multiplier: (TrackEntity) -> Double,
         random: Random
-    ): TrackEntity? = context.tracks
-        .filter(isAllowed)
-        .pickWeighted(random) { multiplier(it) }
+    ): TrackEntity? = context.tracks.drawWeighted(
+        random,
+        isAllowed,
+        zeroWeightFallsBackToUniform = true
+    ) { multiplier(it) }
 }
 
 /**
@@ -445,31 +448,161 @@ private class GroupPlayCountSource(
         isAllowed: (TrackEntity) -> Boolean,
         multiplier: (TrackEntity) -> Double,
         random: Random
-    ): TrackEntity? {
+    ): TrackEntity? = prepare(context, params).pick(
+        excluded = emptySet(),
+        isAllowed = isAllowed,
+        multiplier = multiplier,
+        random = random
+    )
+
+    /**
+     * Groups are built once per batch over the statically eligible pool: the
+     * per-draw walk only accumulates counts and score sums, so grouping and
+     * its string parsing never run per pick.
+     */
+    override fun prepare(context: MixPickContext, params: Map<String, String>): MixPreparedSource {
         val includeUnknown = params.boolParam("include_unknown", true)
-        val groups = LinkedHashMap<String, MutableList<TrackEntity>>()
-        context.tracks.forEach { track ->
-            if (!isAllowed(track)) return@forEach
-            val keys = when (kind) {
-                GroupKind.ARTIST -> track.artistGroupKeys()
-                GroupKind.ALBUM -> listOf(track.albumGroupKey())
-                GroupKind.GENRE -> track.genreGroupKeys(includeUnknown)
+        val groups = ArrayList<MutableList<Int>>() // group index -> track indices
+        val groupIndexByKey = HashMap<String, Int>()
+        val trackGroups = ArrayList<IntArray>(context.tracks.size) // track index -> group indices
+        for ((trackIndex, track) in context.tracks.withIndex()) {
+            val keys = context.keys.keys(track)
+            val memberships = when (kind) {
+                GroupKind.ARTIST -> keys.artistGroups
+                GroupKind.ALBUM -> listOf(keys.albumGroup)
+                GroupKind.GENRE ->
+                    if (keys.genres.isEmpty()) {
+                        if (includeUnknown) listOf(UNKNOWN_GROUP) else emptyList()
+                    } else {
+                        keys.genres
+                    }
             }
-            keys.forEach { key -> groups.getOrPut(key) { mutableListOf() }.add(track) }
+            val indices = IntArray(memberships.size)
+            for ((i, key) in memberships.withIndex()) {
+                val groupIndex = groupIndexByKey.getOrPut(key) {
+                    groups.add(ArrayList())
+                    groups.lastIndex
+                }
+                indices[i] = groupIndex
+                groups[groupIndex].add(trackIndex)
+            }
+            trackGroups.add(indices)
         }
-        if (groups.isEmpty()) return null
+        return PreparedGroups(context.tracks, groups, trackGroups, inverse)
+    }
 
-        val rawScores = groups.mapValues { (_, tracks) ->
-            tracks.sumOf { it.playCount.coerceAtLeast(0).toDouble() }
+    /** Per-draw accumulator over the batch's group structure. */
+    private class PreparedGroups(
+        private val tracks: List<TrackEntity>,
+        private val groupTracks: List<List<Int>>,
+        private val trackGroups: List<IntArray>,
+        private val inverse: Boolean
+    ) : MixPreparedSource {
+        // One slot per group, reused across the batch's draws: no per-draw map churn.
+        private val counts = IntArray(groupTracks.size)
+        private val playSums = DoubleArray(groupTracks.size)
+        private val multiplierSums = DoubleArray(groupTracks.size)
+        private val weights = DoubleArray(groupTracks.size)
+
+        override fun pick(
+            excluded: Set<Long>,
+            isAllowed: (TrackEntity) -> Boolean,
+            multiplier: (TrackEntity) -> Double,
+            random: Random
+        ): TrackEntity? {
+            if (groupTracks.isEmpty()) return null
+            counts.fill(0)
+            playSums.fill(0.0)
+            multiplierSums.fill(0.0)
+            var eligibleTracks = 0
+            for ((trackIndex, track) in tracks.withIndex()) {
+                if (track.id in excluded || !isAllowed(track)) continue
+                eligibleTracks++
+                val playCount = track.playCount.coerceAtLeast(0).toDouble()
+                val trackMultiplier = multiplier(track)
+                for (groupIndex in trackGroups[trackIndex]) {
+                    counts[groupIndex]++
+                    playSums[groupIndex] += playCount
+                    multiplierSums[groupIndex] += trackMultiplier
+                }
+            }
+            if (eligibleTracks == 0) return null
+
+            // Listening score per eligible group, and the top of that ranking.
+            var maxScore = 0.0
+            for (groupIndex in groupTracks.indices) {
+                if (counts[groupIndex] > 0) maxScore = maxOf(maxScore, playSums[groupIndex])
+            }
+            if (!inverse && maxScore <= 0.0) return null
+
+            // Group weight: score base × average track multiplier.
+            var total = 0.0
+            var eligibleGroups = 0
+            for (groupIndex in groupTracks.indices) {
+                if (counts[groupIndex] == 0) {
+                    weights[groupIndex] = 0.0
+                    continue
+                }
+                val raw = playSums[groupIndex]
+                val base = if (inverse) (maxScore - raw + 1.0) else raw
+                val average = multiplierSums[groupIndex] / counts[groupIndex]
+                val value = base * (if (average.isFinite()) average else 1.0)
+                val safe = if (value.isFinite() && value > 0.0) value else 0.0
+                weights[groupIndex] = safe
+                total += safe
+                eligibleGroups++
+            }
+
+            var chosen = -1
+            if (total <= 0.0) {
+                // Uniform among the eligible groups (pickGroup's zero-weight fallback).
+                chosen = eligibleGroupAt(random.nextInt(eligibleGroups))
+            } else {
+                var roll = random.nextDouble(total)
+                for (groupIndex in groupTracks.indices) {
+                    roll -= weights[groupIndex]
+                    if (roll < 0.0) {
+                        chosen = groupIndex
+                        break
+                    }
+                }
+                if (chosen == -1) chosen = eligibleGroupAt(eligibleGroups - 1)
+            }
+            return pickTrackInGroup(chosen, excluded, isAllowed, random)
         }
-        val maxScore = rawScores.values.maxOrNull() ?: 0.0
-        if (!inverse && maxScore <= 0.0) return null
 
-        return groups.pickGroup(random) { key, tracks ->
-            val raw = rawScores[key] ?: 0.0
-            val base = if (inverse) (maxScore - raw + 1.0) else raw
-            val averageMultiplier = tracks.map(multiplier).average().takeIf { it.isFinite() } ?: 1.0
-            base * averageMultiplier
+        /** Index of the [ordinal]-th eligible group, in group order. */
+        private fun eligibleGroupAt(ordinal: Int): Int {
+            var remaining = ordinal
+            for (groupIndex in groupTracks.indices) {
+                if (counts[groupIndex] == 0) continue
+                if (remaining == 0) return groupIndex
+                remaining--
+            }
+            return groupTracks.lastIndex
+        }
+
+        /** Uniform random eligible track inside the chosen group. */
+        private fun pickTrackInGroup(
+            groupIndex: Int,
+            excluded: Set<Long>,
+            isAllowed: (TrackEntity) -> Boolean,
+            random: Random
+        ): TrackEntity? {
+            var count = 0
+            for (trackIndex in groupTracks[groupIndex]) {
+                val track = tracks[trackIndex]
+                if (track.id !in excluded && isAllowed(track)) count++
+            }
+            if (count == 0) return null
+            var target = random.nextInt(count)
+            for (trackIndex in groupTracks[groupIndex]) {
+                val track = tracks[trackIndex]
+                if (track.id in excluded || !isAllowed(track)) continue
+                if (target == 0) return track
+                target--
+            }
+            return null
         }
     }
 }
@@ -488,14 +621,16 @@ private object SameArtistSource : TrackSource(
         random: Random
     ): TrackEntity? {
         val current = context.currentTrack ?: return null
-        val artists = current.artist.multiValues().map { it.lowercase() }.toSet()
+        val artists = context.keys.keys(current).artists
         if (artists.isEmpty()) return null
-        return context.tracks
-            .filter {
-                isAllowed(it) && it.id != current.id &&
-                    it.artist.multiValues().any { value -> value.lowercase() in artists }
-            }
-            .pickWeighted(random) { multiplier(it) }
+        return context.tracks.drawWeighted(
+            random,
+            { track ->
+                isAllowed(track) && track.id != current.id &&
+                    context.keys.keys(track).artists.any { it in artists }
+            },
+            zeroWeightFallsBackToUniform = true
+        ) { multiplier(it) }
     }
 }
 
@@ -513,13 +648,16 @@ private object SameAlbumSource : TrackSource(
         random: Random
     ): TrackEntity? {
         val current = context.currentTrack ?: return null
-        val album = current.album.trim()
-        if (album.isEmpty()) return null
-        return context.tracks
-            .filter {
-                isAllowed(it) && it.id != current.id && it.album.trim().equals(album, ignoreCase = true)
-            }
-            .pickWeighted(random) { multiplier(it) }
+        val albumGroup = context.keys.keys(current).albumGroup
+        if (albumGroup == UNKNOWN_GROUP) return null
+        return context.tracks.drawWeighted(
+            random,
+            { track ->
+                isAllowed(track) && track.id != current.id &&
+                    context.keys.keys(track).albumGroup == albumGroup
+            },
+            zeroWeightFallsBackToUniform = true
+        ) { multiplier(it) }
     }
 }
 
@@ -537,9 +675,15 @@ private object SameGenreSource : TrackSource(
         random: Random
     ): TrackEntity? {
         val current = context.currentTrack ?: return null
-        return context.tracks
-            .filter { isAllowed(it) && it.id != current.id && sharesGenre(it, current) }
-            .pickWeighted(random) { multiplier(it) }
+        val genres = context.keys.keys(current).genres
+        return context.tracks.drawWeighted(
+            random,
+            { track ->
+                isAllowed(track) && track.id != current.id &&
+                    context.keys.keys(track).genres.any { it in genres }
+            },
+            zeroWeightFallsBackToUniform = true
+        ) { multiplier(it) }
     }
 }
 

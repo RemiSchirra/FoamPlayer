@@ -31,4 +31,46 @@ interface MixModifier {
     fun isAllowed(context: MixModifierContext, params: Map<String, String>): Boolean = true
 
     fun multiplier(context: MixModifierContext, params: Map<String, String>): Double = 1.0
+
+    /**
+     * False when [isAllowed] and [multiplier] depend only on the candidate
+     * track, so [MixEngine] precomputes the verdicts once per batch instead of
+     * once per candidate per slot. True for rules that inspect
+     * [MixModifierContext.history] (repeat windows, consecutive-run caps).
+     */
+    val historyDependent: Boolean get() = false
+
+    /**
+     * Builds the per-slot verdicts over [history] (most recent first). Called
+     * once per slot for history-dependent modifiers and shared by every source
+     * and fallback pass; built-ins parse the window once so each candidate
+     * verdict stays cheap. Default: the shared per-candidate path.
+     */
+    fun prepareSlot(
+        history: List<TrackEntity>,
+        params: Map<String, String>,
+        keys: TrackKeyCache,
+        now: Long
+    ): MixSlotModifier = MixSlotModifierLegacy(this, params, history, now)
+}
+
+/** Per-slot verdicts of the history-dependent modifiers. */
+interface MixSlotModifier {
+    fun isAllowed(track: TrackEntity): Boolean
+
+    fun multiplier(track: TrackEntity): Double = 1.0
+}
+
+/** [MixSlotModifier] wrapper over the shared [MixModifier] per-candidate path. */
+internal class MixSlotModifierLegacy(
+    private val modifier: MixModifier,
+    private val params: Map<String, String>,
+    private val history: List<TrackEntity>,
+    private val now: Long
+) : MixSlotModifier {
+    override fun isAllowed(track: TrackEntity): Boolean =
+        modifier.isAllowed(MixModifierContext(track, history, now), params)
+
+    override fun multiplier(track: TrackEntity): Double =
+        modifier.multiplier(MixModifierContext(track, history, now), params)
 }
