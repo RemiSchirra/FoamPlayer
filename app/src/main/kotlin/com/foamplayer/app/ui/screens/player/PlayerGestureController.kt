@@ -254,13 +254,23 @@ class PlayerGestureController(
     }
 
     private fun beginDismissSetup() {
-        val onStart = onDismissGestureStart ?: return
         if (dismissSetupJob?.isActive == true) return
         dismissSetupActive = true
         dismissSetupPhase = DismissSetupPhase.Preload
         dismissSetupJob = scope.launch {
             try {
-                onStart()
+                val onStart = onDismissGestureStart
+                if (onStart != null) {
+                    onStart()
+                } else {
+                    // Plain mini-player dismissal (no origin-row flight): still flip the
+                    // target to "closed" at zero fraction and let two frames land, so the
+                    // mini player's shared title/artist/art partners are composed before
+                    // the first drag delta instead of on it.
+                    playerTransitionState.seekTo(fraction = 0f, targetState = false)
+                    withFrameNanos { }
+                    withFrameNanos { }
+                }
             } finally {
                 // Only this phase owns the gate release: an activation may be running
                 // concurrently (its pairing defers to the scroll via the host's
@@ -300,7 +310,6 @@ class PlayerGestureController(
      * [onDismissPressEnded] collapses it back if no dismissal materialized.
      */
     fun onDismissPressStarted() {
-        if (onDismissGestureStart == null) return
         if (upTransitionState.currentState || upTransitionState.targetState) return
         // Only at full rest: a running flight or an already-seeking state must not
         // be touched by a mere press.
