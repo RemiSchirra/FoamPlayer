@@ -286,6 +286,21 @@ internal fun SharedTransitionScope.MainPlayerContent(
     }
 }
 
+/**
+ * Double-tap on a pager page's cover. Lives on the PAGE (a descendant of the pager), never on
+ * the hero overlay above it, so the pager keeps receiving horizontal drags. Only the
+ * interactive page reacts: hidden neighbours must not take taps aimed at the settled page.
+ */
+private fun Modifier.coverDoubleTap(
+    enabled: Boolean,
+    key: Any?,
+    onDoubleTap: () -> Unit
+): Modifier = if (!enabled) {
+    this
+} else {
+    pointerInput(key) { detectTapGestures(onDoubleTap = { onDoubleTap() }) }
+}
+
 /** Title + artist/album marquee state of one queue entry. */
 private class EntryMarqueeStates {
     val title = MarqueeTextState()
@@ -472,14 +487,18 @@ internal fun SharedTransitionScope.TrackHeroPager(
 
     val prefetchContext = LocalContext.current
     LaunchedEffect(pagerState, queue) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
-            for (p in (page - 2)..(page + 2)) {
-                val path = queue.getOrNull(p)?.albumArtPath ?: continue
-                prefetchContext.imageLoader.enqueue(
-                    fullResAlbumArtRequest(prefetchContext, path)
-                )
+        // At rest only: currentPage flips mid-fling, and enqueueing up to five full-res
+        // album-art decodes at that instant competes with the settle animation.
+        snapshotFlow { if (pagerState.isScrollInProgress) -1 else pagerState.currentPage }
+            .filter { it >= 0 }
+            .collect { page ->
+                for (p in (page - 2)..(page + 2)) {
+                    val path = queue.getOrNull(p)?.albumArtPath ?: continue
+                    prefetchContext.imageLoader.enqueue(
+                        fullResAlbumArtRequest(prefetchContext, path)
+                    )
+                }
             }
-        }
     }
 
     val anchorPageNow by rememberUpdatedState(anchorPage)
@@ -606,14 +625,25 @@ internal fun SharedTransitionScope.TrackHeroPager(
                     .then(pageEffectModifier)
             ) {
                 if (immersive) {
-                    Spacer(modifier = Modifier.padding(horizontal = artInset).fillMaxWidth().aspectRatio(1f))
+                    Spacer(
+                        modifier = Modifier
+                            .padding(horizontal = artInset)
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .coverDoubleTap(pageInteractive, pageTrack.id) {
+                                latestOnDoubleTapped(pageTrack)
+                            }
+                    )
                 } else if (vinyl) {
                     Box(
                         modifier = Modifier
                             .padding(horizontal = artInset)
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .graphicsLayer { alpha = vinylFlightFade() },
+                            .graphicsLayer { alpha = vinylFlightFade() }
+                            .coverDoubleTap(pageInteractive, pageTrack.id) {
+                                latestOnDoubleTapped(pageTrack)
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         VinylDisc(
@@ -823,22 +853,11 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 1f
                             }
                         }
-                        .drawBehind { drawRect(placeholderColor()) }
-                        // Double-tap on the hero art: this is the visible cover in
-                        // immersive mode (the page renders a Spacer) and sits on the
-                        // vinyl disc; in plain mode the page Box below already handles
-                        // taps, so no handler here avoids double-firing the dispatcher.
-                        .then(
-                            if (immersive || vinyl) {
-                                Modifier.pointerInput(track.id) {
-                                    detectTapGestures(
-                                        onDoubleTap = { latestOnDoubleTapped(track) }
-                                    )
-                                }
-                            } else {
-                                Modifier
-                            }
-                        ),
+                        // No pointer handler on the hero art: it is a SIBLING drawn above the
+                        // pager, so any pointerInput here wins hit-testing and the pager
+                        // underneath never receives the horizontal drag. Double-tap is handled
+                        // by the pager pages instead (see coverDoubleTap), in every mode.
+                        .drawBehind { drawRect(placeholderColor()) },
                     contentAlignment = Alignment.Center
                 ) {
                     if (track.albumArtPath != null) {

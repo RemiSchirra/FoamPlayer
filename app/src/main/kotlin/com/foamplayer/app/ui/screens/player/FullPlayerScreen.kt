@@ -83,6 +83,7 @@ import com.foamplayer.app.ui.utils.WaveformState
 import com.foamplayer.app.ui.utils.rememberWaveform
 import com.foamplayer.app.audio.engine.RepeatMode
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
@@ -141,9 +142,9 @@ fun FullPlayerScreen(
     val queueEntryIds by remember { derivedStateOf { heroModel.entryIds } }
     val durationMs by remember { derivedStateOf { state.durationMs } }
     val audioOutputInfo by remember { derivedStateOf { state.audioOutputInfo } }
-    val isPlayingProvider = { state.isPlaying }
-    val isLoadingProvider = { state.isLoading }
-    val isPlaybackActiveProvider = { state.isPlaying || state.isPlaybackRequested }
+    val isPlayingProvider = remember { { state.isPlaying } }
+    val isLoadingProvider = remember { { state.isLoading } }
+    val isPlaybackActiveProvider = remember { { state.isPlaying || state.isPlaybackRequested } }
     val track = currentTrack ?: return
     val queueSize = queue.size
 
@@ -366,7 +367,10 @@ fun FullPlayerScreen(
         }
     }
 
-    val pagerState = key(state.repeatMode == RepeatMode.ALL) {
+    // Derived: a direct `state.repeatMode` read here subscribed the whole screen to every
+    // PlaybackState emission.
+    val repeatAll by remember { derivedStateOf { state.repeatMode == RepeatMode.ALL } }
+    val pagerState = key(repeatAll) {
         rememberPagerState(
             initialPage = queueIndex.coerceAtLeast(0),
             pageCount = { queue.size }
@@ -516,8 +520,11 @@ fun FullPlayerScreen(
 
     val context = LocalContext.current
 
+    // Palette work for the neighbours runs once the pager is at rest: currentPage flips
+    // mid-fling, so doing it there put the extraction right inside the settle animation.
     LaunchedEffect(pagerState, queue) {
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { if (pagerState.isScrollInProgress) -1 else pagerState.currentPage }
+            .filter { it >= 0 }
             .collect { currentPage ->
                 val indices = listOf(currentPage - 1, currentPage, currentPage + 1)
                 val pathsToKeep = indices.mapNotNull { i -> queue.getOrNull(i)?.albumArtPath }.toSet()
@@ -529,7 +536,8 @@ fun FullPlayerScreen(
 
     LaunchedEffect(pagerState, isWaveformSeek, queue) {
         if (!isWaveformSeek) return@LaunchedEffect
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { if (pagerState.isScrollInProgress) -1 else pagerState.currentPage }
+            .filter { it >= 0 }
             .collect { currentPage ->
                 val pages = intArrayOf(
                     currentPage, currentPage + 1, currentPage - 1, currentPage + 2, currentPage - 2
