@@ -39,6 +39,9 @@ import com.foamplayer.app.constants.deserializeLyricsProviderOrder
 import com.foamplayer.app.constants.deserializeLyricsSourceOrder
 import com.foamplayer.app.constants.deserializeNavBarItemOrder
 import com.foamplayer.app.data.distant.DistantServersCodec
+import com.foamplayer.app.data.mix.Mix
+import com.foamplayer.app.data.mix.MixCodec
+import com.foamplayer.app.data.mix.MixPresets
 import com.foamplayer.app.data.settings.AppSettings
 import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.data.settings.BackgroundMode
@@ -446,6 +449,30 @@ class SettingsRepository @Inject constructor(
         it.copy(deviceAudioConfigs = it.deviceAudioConfigs + (deviceId to config))
     }
 
+    /** Selects a built-in preset or a custom mix by id. */
+    suspend fun setSelectedMixId(id: String) = update { it.copy(selectedMixId = id) }
+
+    /** Creates or updates a custom mix and selects it. */
+    suspend fun saveCustomMix(mix: Mix) = update { settings ->
+        if (mix.isPreset) return@update settings
+        settings.copy(
+            customMixes = settings.customMixes.filterNot { it.id == mix.id } + mix,
+            selectedMixId = mix.id
+        )
+    }
+
+    /** Deletes a custom mix, falling back to the default preset when it was selected. */
+    suspend fun deleteCustomMix(id: String) = update { settings ->
+        settings.copy(
+            customMixes = settings.customMixes.filterNot { it.id == id },
+            selectedMixId = if (settings.selectedMixId == id) {
+                MixPresets.DEFAULT_PRESET_ID
+            } else {
+                settings.selectedMixId
+            }
+        )
+    }
+
     /** Encodes the per-pack icon style map as comma-separated "packId:STYLE" entries. */
     private fun encodeIconStyles(styles: Map<String, FoamIconStyle>): String =
         styles.entries.joinToString(",") { "${it.key}:${it.value.name}" }
@@ -615,7 +642,9 @@ class SettingsRepository @Inject constructor(
         dspUserPresets = this[Keys.DSP_USER_PRESETS].orEmpty(),
         dspAssignments = this[Keys.DSP_ASSIGNMENTS].orEmpty(),
         deviceAudioConfigs = deserializeDeviceAudioConfigs(this[Keys.DEVICE_AUDIO_CONFIGS]),
-        preferredOutputDeviceId = this[Keys.PREFERRED_OUTPUT_DEVICE_ID]?.takeIf { it.isNotBlank() }
+        preferredOutputDeviceId = this[Keys.PREFERRED_OUTPUT_DEVICE_ID]?.takeIf { it.isNotBlank() },
+        customMixes = MixCodec.decode(this[Keys.MIXES]),
+        selectedMixId = this[Keys.SELECTED_MIX_ID] ?: MixPresets.DEFAULT_PRESET_ID
     ).sanitized()
 
     private fun MutablePreferences.write(settings: AppSettings) {
@@ -717,6 +746,8 @@ class SettingsRepository @Inject constructor(
         this[Keys.DSP_ASSIGNMENTS] = settings.dspAssignments
         this[Keys.PREFERRED_OUTPUT_DEVICE_ID] = settings.preferredOutputDeviceId.orEmpty()
         this[Keys.DEVICE_AUDIO_CONFIGS] = serializeDeviceAudioConfigs(settings.deviceAudioConfigs)
+        this[Keys.MIXES] = MixCodec.encode(settings.customMixes)
+        this[Keys.SELECTED_MIX_ID] = settings.selectedMixId
     }
 
     private object Keys {
@@ -823,6 +854,8 @@ class SettingsRepository @Inject constructor(
         val DSP_ASSIGNMENTS = stringPreferencesKey("dsp_assignments")
         val DEVICE_AUDIO_CONFIGS = stringPreferencesKey("device_audio_configs")
         val PREFERRED_OUTPUT_DEVICE_ID = stringPreferencesKey("preferred_output_device_id")
+        val MIXES = stringPreferencesKey("mixes")
+        val SELECTED_MIX_ID = stringPreferencesKey("selected_mix_id")
     }
 }
 

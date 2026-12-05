@@ -35,6 +35,7 @@ sealed class Screen(val route: String, val title: String) {
     object SettingsUIHome : Screen("settings/ui/home", "Home Layout")
     object SettingsLibrary : Screen("settings/library", "Library Settings")
     object SettingsLibraryArtistImages : Screen("settings/library/artist-images", "Artist Images")
+    object SettingsMixes : Screen("settings/mixes", "Mixes")
     object SettingsLyrics : Screen("settings/lyrics", "Lyrics Settings")
     object SettingsLyricsManager : Screen("settings/lyrics/manager", "Lyrics Manager")
     object SettingsLyricsManagerResults :

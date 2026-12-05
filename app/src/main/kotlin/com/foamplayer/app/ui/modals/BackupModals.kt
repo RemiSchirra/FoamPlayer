@@ -454,6 +454,7 @@ private fun featureLabel(feature: BackupFeature): String = when (feature) {
     BackupFeature.PLAYLISTS -> stringResource(R.string.settings_backup_feature_playlists)
     BackupFeature.SONG_STATISTICS -> stringResource(R.string.settings_backup_feature_stats)
     BackupFeature.SEARCH_HISTORY -> stringResource(R.string.settings_backup_feature_search)
+    BackupFeature.MIXES -> stringResource(R.string.settings_backup_feature_mixes)
 }
 
 /** Checkbox row used for the feature list; disabled rows are dimmed and inert. */

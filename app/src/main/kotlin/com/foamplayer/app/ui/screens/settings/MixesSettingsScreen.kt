@@ -1,0 +1,837 @@
+package com.foamplayer.app.ui.screens.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.Icon
+import androidx.compose.material.ripple
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.foamplayer.app.R
+import com.foamplayer.app.data.db.entities.TrackEntity
+import com.foamplayer.app.data.mix.Mix
+import com.foamplayer.app.data.mix.MixModifierConfig
+import com.foamplayer.app.data.mix.MixParamDisplay
+import com.foamplayer.app.data.mix.MixParamKind
+import com.foamplayer.app.data.mix.MixParamSpec
+import com.foamplayer.app.data.mix.MixPresets
+import com.foamplayer.app.data.mix.MixRegistry
+import com.foamplayer.app.data.mix.MixSourceConfig
+import com.foamplayer.app.data.mix.boolParam
+import com.foamplayer.app.data.mix.floatParam
+import com.foamplayer.app.ui.components.FoamCard
+import com.foamplayer.app.ui.components.FoamSliderStateItem
+import com.foamplayer.app.ui.components.FoamSwitch
+import com.foamplayer.app.ui.components.FoamSwitchItem
+import com.foamplayer.app.ui.modals.FoamBottomModal
+import com.foamplayer.app.ui.modals.ModalButton
+import com.foamplayer.app.ui.modals.PickerHeaderButton
+import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
+import com.foamplayer.app.ui.theme.FoamDimens
+import com.foamplayer.app.ui.theme.FoamTheme
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+/**
+ * Mixes settings: choose the active mix (or a preset) and tune its weighted
+ * sources and global modifiers. Everything is rendered from the registry, so
+ * a new source or modifier appears here without UI changes.
+ */
+@Composable
+fun MixesSettingsScreen(
+    onBack: () -> Unit,
+    viewModel: MixesViewModel = hiltViewModel()
+) {
+    val settings by viewModel.settings.collectAsState()
+    val draft by viewModel.draft.collectAsState()
+    val preview by viewModel.preview.collectAsState()
+
+    var showMixPicker by remember { mutableStateOf(false) }
+    var showSourcePicker by remember { mutableStateOf(false) }
+    var showModifierPicker by remember { mutableStateOf(false) }
+    var pendingDeleteId by remember { mutableStateOf<String?>(null) }
+
+    val untitled = stringResource(R.string.mixes_untitled)
+    val mix = draft ?: MixPresets.default()
+    val isPreset = mix.isPreset
+    val displayName = mix.nameRes?.let { stringResource(it) }
+        ?: mix.name.ifBlank { untitled }
+    // Name a preset gets when its first edit clones it into a custom mix.
+    val cloneName = stringResource(R.string.mixes_custom_suffix, displayName)
+
+    // Debounced live preview: a slider release or a structural edit refreshes
+    // the batch, while intermediate states do not pile up engine runs.
+    LaunchedEffect(mix) {
+        delay(250)
+        viewModel.refreshPreview()
+    }
+
+    SettingsPage(
+        title = stringResource(R.string.settings_mixes),
+        onBack = onBack,
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PickerHeaderButton(
+                    icon = Icons.Rounded.Add,
+                    contentDescription = stringResource(R.string.mixes_new),
+                    onClick = { viewModel.newMix(untitled) }
+                )
+                if (!isPreset) {
+                    PickerHeaderButton(
+                        icon = Icons.Rounded.Save,
+                        contentDescription = stringResource(R.string.save),
+                        onClick = { viewModel.saveDraft(untitled) }
+                    )
+                }
+            }
+        }
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = FoamDimens.paddingMedium),
+            contentPadding = PaddingValues(
+                top = SettingsHeaderZoneHeight,
+                bottom = LocalBottomBarClearance.current
+            )
+        ) {
+            item {
+                MixSelectorCard(
+                    name = displayName,
+                    isPreset = isPreset,
+                    onClick = { showMixPicker = true }
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            }
+
+            item {
+                if (isPreset) {
+                    mix.descriptionRes?.let { descriptionRes ->
+                        FoamCard(modifier = Modifier.fillMaxWidth()) {
+                            BasicText(
+                                text = stringResource(descriptionRes),
+                                style = FoamTheme.typography.body,
+                                modifier = Modifier.padding(FoamDimens.paddingMedium)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                    }
+                } else {
+                    FoamCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(FoamDimens.paddingMedium)) {
+                            BasicText(
+                                text = stringResource(R.string.mixes_name_hint),
+                                style = FoamTheme.typography.caption
+                            )
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+                            PluginTextField(
+                                value = mix.name,
+                                onValueChange = viewModel::renameDraft,
+                                placeholder = untitled
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                }
+            }
+
+            item {
+                SectionHeader(
+                    title = stringResource(R.string.mixes_sources),
+                    description = stringResource(R.string.mixes_sources_desc),
+                    onAdd = { showSourcePicker = true },
+                    addDescription = stringResource(R.string.mixes_add_source)
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            }
+
+            if (mix.sources.isEmpty()) {
+                item {
+                    EmptyCard(text = stringResource(R.string.mixes_empty_sources))
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                }
+            } else {
+                itemsIndexed(mix.sources) { index, source ->
+                    SourceCard(
+                        index = index,
+                        config = source,
+                        presetName = cloneName,
+                        viewModel = viewModel
+                    )
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                }
+                item { Spacer(modifier = Modifier.height(FoamDimens.spacingLarge)) }
+            }
+
+            item {
+                SectionHeader(
+                    title = stringResource(R.string.mixes_modifiers),
+                    description = stringResource(R.string.mixes_modifiers_desc),
+                    onAdd = { showModifierPicker = true },
+                    addDescription = stringResource(R.string.mixes_add_modifier)
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            }
+
+            if (mix.modifiers.isEmpty()) {
+                item {
+                    EmptyCard(text = stringResource(R.string.mixes_empty_modifiers))
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+                }
+            } else {
+                itemsIndexed(mix.modifiers) { index, modifier ->
+                    ModifierCard(
+                        index = index,
+                        config = modifier,
+                        presetName = cloneName,
+                        viewModel = viewModel
+                    )
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                }
+                item { Spacer(modifier = Modifier.height(FoamDimens.spacingLarge)) }
+            }
+
+            item {
+                PreviewCard(tracks = preview)
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+            }
+        }
+    }
+
+    MixPickerModal(
+        visible = showMixPicker,
+        currentId = mix.id,
+        customMixes = settings.customMixes,
+        untitled = untitled,
+        onSelect = { id ->
+            viewModel.selectMix(id)
+            showMixPicker = false
+        },
+        onDelete = { id ->
+            pendingDeleteId = id
+            showMixPicker = false
+        },
+        onDismiss = { showMixPicker = false }
+    )
+
+    RegistryPickerModal(
+        visible = showSourcePicker,
+        title = stringResource(R.string.mixes_add_source),
+        entries = MixRegistry.sources.map { source ->
+            RegistryEntry(
+                label = stringResource(source.labelRes),
+                description = stringResource(source.descriptionRes),
+                onSelect = { viewModel.addSource(source.type, cloneName) }
+            )
+        },
+        onDismiss = { showSourcePicker = false }
+    )
+
+    RegistryPickerModal(
+        visible = showModifierPicker,
+        title = stringResource(R.string.mixes_add_modifier),
+        entries = MixRegistry.modifiers.map { modifier ->
+            RegistryEntry(
+                label = stringResource(modifier.labelRes),
+                description = stringResource(modifier.descriptionRes),
+                onSelect = { viewModel.addModifier(modifier.type, cloneName) }
+            )
+        },
+        onDismiss = { showModifierPicker = false }
+    )
+
+    MixDeleteConfirmModal(
+        name = pendingDeleteId?.let { id ->
+            settings.customMixes.firstOrNull { it.id == id }?.name?.ifBlank { untitled }
+        },
+        onConfirm = {
+            pendingDeleteId?.let(viewModel::deleteMix)
+            pendingDeleteId = null
+        },
+        onDismiss = { pendingDeleteId = null }
+    )
+}
+
+// -------------------------------------------------------------------- sections
+
+@Composable
+private fun MixSelectorCard(
+    name: String,
+    isPreset: Boolean,
+    onClick: () -> Unit
+) {
+    FoamCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(FoamDimens.paddingMedium),
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = stringResource(R.string.mixes_selected),
+                    style = FoamTheme.typography.caption
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                BasicText(
+                    text = name,
+                    style = FoamTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                BasicText(
+                    text = stringResource(
+                        if (isPreset) R.string.mixes_preset else R.string.mixes_custom
+                    ),
+                    style = FoamTheme.typography.caption
+                )
+            }
+            Icon(
+                imageVector = Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = FoamTheme.colors.textSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    title: String,
+    description: String,
+    onAdd: () -> Unit,
+    addDescription: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            SettingsSectionTitle(text = title)
+            BasicText(
+                text = description,
+                style = FoamTheme.typography.caption,
+                modifier = Modifier.padding(start = FoamDimens.paddingMedium)
+            )
+        }
+        PickerHeaderButton(
+            icon = Icons.Rounded.Add,
+            contentDescription = addDescription,
+            onClick = onAdd
+        )
+    }
+}
+
+@Composable
+private fun EmptyCard(text: String) {
+    FoamCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(FoamDimens.paddingMedium)
+    ) {
+        BasicText(text = text, style = FoamTheme.typography.body)
+    }
+}
+
+// ---------------------------------------------------------------- source card
+
+@Composable
+private fun SourceCard(
+    index: Int,
+    config: MixSourceConfig,
+    presetName: String,
+    viewModel: MixesViewModel
+) {
+    val source = MixRegistry.source(config.type)
+    FoamCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(FoamDimens.paddingMedium),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = source?.let { stringResource(it.labelRes) } ?: config.type,
+                        style = FoamTheme.typography.itemTitle
+                    )
+                    source?.let {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        BasicText(
+                            text = stringResource(it.descriptionRes),
+                            style = FoamTheme.typography.body
+                        )
+                    }
+                }
+                PickerHeaderButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.remove),
+                    onClick = { viewModel.removeSource(index, presetName) }
+                )
+            }
+
+            FoamSliderStateItem(
+                title = stringResource(R.string.mixes_weight),
+                initialValue = config.weight.coerceIn(0f, 100f),
+                onValueChangeFinished = { viewModel.updateSourceWeight(index, it, presetName) },
+                valueRange = 0f..100f,
+                steps = 19,
+                formatValue = { "${it.roundToInt()}%" },
+                verticalPadding = FoamDimens.spacingSmall
+            )
+
+            source?.params?.forEach { spec ->
+                ParamControl(
+                    spec = spec,
+                    params = config.params,
+                    onValueChange = { key, value ->
+                        viewModel.updateSourceParam(index, key, value, presetName)
+                    }
+                )
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------- modifier card
+
+@Composable
+private fun ModifierCard(
+    index: Int,
+    config: MixModifierConfig,
+    presetName: String,
+    viewModel: MixesViewModel
+) {
+    val modifier = MixRegistry.modifier(config.type)
+    FoamCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(FoamDimens.paddingMedium),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = modifier?.let { stringResource(it.labelRes) } ?: config.type,
+                        style = FoamTheme.typography.itemTitle
+                    )
+                    modifier?.let {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        BasicText(
+                            text = stringResource(it.descriptionRes),
+                            style = FoamTheme.typography.body
+                        )
+                    }
+                }
+                FoamSwitch(
+                    checked = config.enabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.setModifierEnabled(index, enabled, presetName)
+                    }
+                )
+                Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
+                PickerHeaderButton(
+                    icon = Icons.Rounded.Close,
+                    contentDescription = stringResource(R.string.remove),
+                    onClick = { viewModel.removeModifier(index, presetName) }
+                )
+            }
+
+            if (config.enabled) {
+                modifier?.params?.forEach { spec ->
+                    ParamControl(
+                        spec = spec,
+                        params = config.params,
+                        onValueChange = { key, value ->
+                            viewModel.updateModifierParam(index, key, value, presetName)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- parameters
+
+@Composable
+private fun ParamControl(
+    spec: MixParamSpec,
+    params: Map<String, String>,
+    onValueChange: (String, String) -> Unit
+) {
+    when (spec.kind) {
+        MixParamKind.SLIDER -> {
+            val default = spec.default.toFloatOrNull() ?: spec.min
+            val initial = params.floatParam(spec.key, default).coerceIn(spec.min, spec.max)
+            val intervalCount = ((spec.max - spec.min) / spec.step).roundToInt()
+            val unit = spec.unitRes?.let { stringResource(it) }
+            FoamSliderStateItem(
+                title = stringResource(spec.labelRes),
+                description = spec.descriptionRes?.let { stringResource(it) },
+                initialValue = initial,
+                valueRange = spec.min..spec.max,
+                steps = if (intervalCount in 1..20) intervalCount - 1 else null,
+                formatValue = { value -> formatParam(snapToStep(value, spec), spec, unit) },
+                onValueChangeFinished = { value ->
+                    onValueChange(spec.key, snapToStep(value, spec).toParamString())
+                },
+                verticalPadding = FoamDimens.spacingSmall
+            )
+        }
+        MixParamKind.SWITCH -> {
+            val default = spec.default.toBooleanStrictOrNull() ?: false
+            FoamSwitchItem(
+                title = stringResource(spec.labelRes),
+                description = spec.descriptionRes?.let { stringResource(it) },
+                checked = params.boolParam(spec.key, default),
+                onCheckedChange = { onValueChange(spec.key, it.toString()) },
+                verticalPadding = FoamDimens.spacingSmall
+            )
+        }
+    }
+}
+
+private fun snapToStep(value: Float, spec: MixParamSpec): Float {
+    if (spec.step <= 0f) return value
+    val steps = ((value - spec.min) / spec.step).roundToInt()
+    return (spec.min + steps * spec.step).coerceIn(spec.min, spec.max)
+}
+
+private fun Float.toParamString(): String {
+    val rounded = (this * 1000f).roundToInt() / 1000f
+    return if (rounded % 1f == 0f) rounded.roundToInt().toString() else rounded.toString()
+}
+
+private fun formatParam(value: Float, spec: MixParamSpec, unit: String?): String =
+    when (spec.display) {
+        MixParamDisplay.NUMBER -> {
+            val number = value.roundToInt().toString()
+            if (unit != null) "$number $unit" else number
+        }
+        MixParamDisplay.PERCENT -> "${(value * 100f).roundToInt()}%"
+        MixParamDisplay.MULTIPLIER -> {
+            val rounded = (value * 10f).roundToInt() / 10f
+            if (rounded % 1f == 0f) "x${rounded.roundToInt()}" else "x$rounded"
+        }
+    }
+
+// ------------------------------------------------------------------- preview
+
+@Composable
+private fun PreviewCard(tracks: List<TrackEntity>) {
+    FoamCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(FoamDimens.paddingMedium)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BasicText(
+                text = stringResource(R.string.mixes_preview),
+                style = FoamTheme.typography.itemTitle
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            BasicText(
+                text = stringResource(R.string.mixes_preview_desc),
+                style = FoamTheme.typography.body
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            if (tracks.isEmpty()) {
+                BasicText(
+                    text = stringResource(R.string.mixes_preview_empty),
+                    style = FoamTheme.typography.caption
+                )
+            } else {
+                tracks.forEachIndexed { index, track ->
+                    PreviewTrackRow(position = index + 1, track = track)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewTrackRow(position: Int, track: TrackEntity) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = FoamDimens.spacingTiny),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BasicText(
+            text = position.toString(),
+            style = FoamTheme.typography.caption,
+            modifier = Modifier.width(24.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            BasicText(
+                text = track.title,
+                style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textPrimary),
+                maxLines = 1
+            )
+            BasicText(
+                text = track.artist,
+                style = FoamTheme.typography.caption,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+// --------------------------------------------------------------------- modals
+
+@Composable
+private fun MixPickerModal(
+    visible: Boolean,
+    currentId: String,
+    customMixes: List<Mix>,
+    untitled: String,
+    onSelect: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    FoamBottomModal(visible = visible, onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BasicText(
+                text = stringResource(R.string.settings_mixes),
+                style = FoamTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+
+            BasicText(
+                text = stringResource(R.string.mixes_presets_section),
+                style = FoamTheme.typography.caption,
+                modifier = Modifier.padding(
+                    start = FoamDimens.spacingSmall,
+                    top = FoamDimens.spacingSmall,
+                    bottom = FoamDimens.spacingTiny
+                )
+            )
+            MixPresets.all().forEach { preset ->
+                PickerRow(
+                    label = preset.nameRes?.let { stringResource(it) } ?: preset.name,
+                    selected = preset.id == currentId,
+                    onClick = { onSelect(preset.id) }
+                )
+            }
+
+            if (customMixes.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+                BasicText(
+                    text = stringResource(R.string.mixes_custom_section),
+                    style = FoamTheme.typography.caption,
+                    modifier = Modifier.padding(
+                        start = FoamDimens.spacingSmall,
+                        top = FoamDimens.spacingSmall,
+                        bottom = FoamDimens.spacingTiny
+                    )
+                )
+                customMixes.forEach { custom ->
+                    PickerRow(
+                        label = custom.name.ifBlank { untitled },
+                        selected = custom.id == currentId,
+                        onClick = { onSelect(custom.id) },
+                        onDelete = { onDelete(custom.id) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerRow(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onDelete: (() -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
+            .background(
+                if (selected) FoamTheme.colors.textPrimary.copy(alpha = 0.12f)
+                else Color.Transparent
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = FoamTheme.colors.textPrimary),
+                onClick = onClick
+            )
+            .padding(
+                start = FoamDimens.spacingMedium,
+                end = FoamDimens.spacingSmall,
+                top = FoamDimens.paddingMedium,
+                bottom = FoamDimens.paddingMedium
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BasicText(
+            text = label,
+            style = FoamTheme.typography.body.copy(
+                color = FoamTheme.colors.textPrimary,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            ),
+            modifier = Modifier.weight(1f)
+        )
+        if (onDelete != null) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = FoamTheme.colors.textPrimary),
+                        onClick = onDelete
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = stringResource(R.string.delete),
+                    tint = FoamTheme.colors.textSecondary,
+                    modifier = Modifier.size(FoamDimens.iconMedium)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MixDeleteConfirmModal(
+    name: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Keep the name while the sheet slides away after a confirm or dismissal.
+    var lastShown by remember { mutableStateOf<String?>(null) }
+    SideEffect {
+        if (name != null) lastShown = name
+    }
+    val display = name ?: lastShown
+
+    FoamBottomModal(visible = name != null, onDismissRequest = onDismiss) {
+        if (display != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)) {
+                BasicText(
+                    text = stringResource(R.string.mixes_delete_title, display),
+                    style = FoamTheme.typography.titleMedium,
+                    modifier = Modifier.padding(
+                        horizontal = FoamDimens.paddingSmall,
+                        vertical = FoamDimens.spacingTiny
+                    )
+                )
+                BasicText(
+                    text = stringResource(R.string.mixes_delete_desc),
+                    style = FoamTheme.typography.body,
+                    modifier = Modifier.padding(horizontal = FoamDimens.paddingSmall)
+                )
+                ModalButton(
+                    label = stringResource(R.string.delete),
+                    filled = true,
+                    onClick = onConfirm
+                )
+                ModalButton(
+                    label = stringResource(R.string.cancel),
+                    filled = false,
+                    onClick = onDismiss
+                )
+            }
+        }
+    }
+}
+
+private class RegistryEntry(
+    val label: String,
+    val description: String,
+    val onSelect: () -> Unit
+)
+
+@Composable
+private fun RegistryPickerModal(
+    visible: Boolean,
+    title: String,
+    entries: List<RegistryEntry>,
+    onDismiss: () -> Unit
+) {
+    FoamBottomModal(visible = visible, onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BasicText(
+                text = title,
+                style = FoamTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+            entries.forEach { entry ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = ripple(color = FoamTheme.colors.textPrimary),
+                            onClick = {
+                                entry.onSelect()
+                                onDismiss()
+                            }
+                        )
+                        .padding(
+                            horizontal = FoamDimens.spacingMedium,
+                            vertical = FoamDimens.paddingMedium
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    BasicText(
+                        text = entry.label,
+                        style = FoamTheme.typography.itemTitle
+                    )
+                    BasicText(
+                        text = entry.description,
+                        style = FoamTheme.typography.body
+                    )
+                }
+            }
+        }
+    }
+}

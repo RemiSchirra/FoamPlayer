@@ -20,6 +20,10 @@ import com.foamplayer.app.constants.MediaDensity
 import com.foamplayer.app.constants.MediaListView
 import com.foamplayer.app.constants.NavigationBarMode
 import com.foamplayer.app.constants.PreferredLyricsProvider
+import com.foamplayer.app.data.mix.Mix
+import com.foamplayer.app.data.mix.MixCodec
+import com.foamplayer.app.data.mix.MixPresets
+import com.foamplayer.app.data.mix.MixSanitizer
 import com.foamplayer.app.data.settings.AppSettings
 import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.app.data.settings.DEFAULT_ICON_PACK_ID
@@ -384,6 +388,22 @@ object BackupJson {
                 else -> null
             }
         }
+    }
+
+    // -------------------------------------------------------------------- mixes
+
+    /** Custom mixes and the selected mix, carried by the MIXES backup feature. */
+    fun mixesToJson(mixes: List<Mix>, selectedMixId: String): JSONObject = JSONObject().apply {
+        put("customMixes", MixCodec.encode(mixes))
+        put("selectedMixId", selectedMixId)
+    }
+
+    fun mixesFromJson(json: JSONObject?): Pair<List<Mix>, String> {
+        if (json == null) return emptyList<Mix>() to MixPresets.DEFAULT_PRESET_ID
+        val mixes = MixCodec.decode(json.optString("customMixes"))
+        val selected = json.optString("selectedMixId").takeIf { it.isNotEmpty() }
+            ?: MixPresets.DEFAULT_PRESET_ID
+        return mixes to MixSanitizer.sanitizeSelected(selected, mixes)
     }
 
     // -------------------------------------------------------- equalizer presets

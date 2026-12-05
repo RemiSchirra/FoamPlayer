@@ -25,6 +25,7 @@ import com.foamplayer.app.ui.screens.settings.ListenBrainzSettingsScreen
 import com.foamplayer.app.ui.screens.settings.LibrarySettingsScreen
 import com.foamplayer.app.ui.screens.settings.LyricsSettingsScreen
 import com.foamplayer.app.ui.screens.settings.MiscSettingsScreen
+import com.foamplayer.app.ui.screens.settings.MixesSettingsScreen
 import com.foamplayer.app.ui.screens.settings.NavBarSettingsScreen
 import com.foamplayer.app.ui.screens.settings.NotificationSettingsScreen
 import com.foamplayer.app.ui.screens.settings.PlaybackSettingsScreen
@@ -42,6 +43,7 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
             onNavigateToAudio = { context.navController.navigate(Screen.SettingsAudio.route) },
             onNavigateToUI = { context.navController.navigate(Screen.SettingsUI.route) },
             onNavigateToLibrary = { context.navController.navigate(Screen.SettingsLibrary.route) },
+            onNavigateToMixes = { context.navController.navigate(Screen.SettingsMixes.route) },
             onNavigateToLyrics = { context.navController.navigate(Screen.SettingsLyrics.route) },
             onNavigateToMisc = { context.navController.navigate(Screen.SettingsMisc.route) },
             onNavigateToPlugins = { context.navController.navigate(Screen.SettingsPlugins.route) },
@@ -158,6 +160,9 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
     }
     composable(Screen.SettingsLibraryArtistImages.route) {
         ArtistImagesSettingsScreen(onBack = { context.back() })
+    }
+    composable(Screen.SettingsMixes.route) {
+        MixesSettingsScreen(onBack = { context.back() })
     }
     composable(Screen.SettingsLyrics.route) {
         LyricsSettingsScreen(

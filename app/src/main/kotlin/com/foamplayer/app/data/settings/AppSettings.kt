@@ -25,6 +25,9 @@ import com.foamplayer.app.constants.LyricsSource
 import com.foamplayer.app.constants.PreferredLyricsProvider
 import com.foamplayer.app.constants.completeNavBarItemOrder
 import com.foamplayer.app.constants.defaultSortMode
+import com.foamplayer.app.data.mix.Mix
+import com.foamplayer.app.data.mix.MixPresets
+import com.foamplayer.app.data.mix.MixSanitizer
 import com.foamplayer.distant.DistantServer
 import kotlin.math.pow
 
@@ -340,7 +343,11 @@ data class AppSettings(
      * (pin the phone's local outputs), or null for the platform's default
      * routing. Persisted so the route survives process restarts.
      */
-    val preferredOutputDeviceId: String? = null
+    val preferredOutputDeviceId: String? = null,
+    /** User-created recommendation mixes; built-in presets live in [MixPresets]. */
+    val customMixes: List<Mix> = emptyList(),
+    /** Id of the selected preset or custom mix. */
+    val selectedMixId: String = MixPresets.DEFAULT_PRESET_ID
 ) {
     /**
      * Items of the main bar, in the user's configured order. Includes the [NavBarItem.MORE]
@@ -405,6 +412,8 @@ data class AppSettings(
         val finalEnabledSections =
             if (enabledHomeSections.isEmpty()) setOf(HomeSection.RANDOM_TRACKS) else enabledHomeSections
 
+        val sanitizedMixes = MixSanitizer.sanitizeMixes(customMixes)
+
         return copy(
             libraryFolders = libraryFolders.map(String::trim).filter(String::isNotEmpty).toSet(),
             distantServers = distantServers
@@ -446,7 +455,9 @@ data class AppSettings(
             appFont = appFont?.trim()?.takeIf { it.isNotEmpty() },
             fontScale = fontScale.takeIf { it.isFinite() }
                 ?.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
-                ?: DEFAULT_FONT_SCALE
+                ?: DEFAULT_FONT_SCALE,
+            customMixes = sanitizedMixes,
+            selectedMixId = MixSanitizer.sanitizeSelected(selectedMixId, sanitizedMixes)
         )
     }
 

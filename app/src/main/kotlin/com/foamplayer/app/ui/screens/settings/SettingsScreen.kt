@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -54,6 +55,7 @@ fun SettingsScreen(
     onNavigateToAudio: () -> Unit,
     onNavigateToUI: () -> Unit,
     onNavigateToLibrary: () -> Unit,
+    onNavigateToMixes: () -> Unit,
     onNavigateToLyrics: () -> Unit,
     onNavigateToMisc: () -> Unit,
     onNavigateToPlugins: () -> Unit,
@@ -100,6 +102,15 @@ fun SettingsScreen(
                     title = stringResource(R.string.library),
                     icon = FoamTheme.icons.current.library,
                     onClick = onNavigateToLibrary
+                )
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            }
+
+            item {
+                SettingsCategoryItem(
+                    title = stringResource(R.string.settings_mixes),
+                    icon = Icons.Rounded.Shuffle,
+                    onClick = onNavigateToMixes
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             }

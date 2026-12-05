@@ -90,6 +90,11 @@ class SettingsBackupManager @Inject constructor(
                         feature.key,
                         BackupJson.searchHistoryToJson(settings.searchHistory)
                     )
+                BackupFeature.MIXES ->
+                    payload.put(
+                        feature.key,
+                        BackupJson.mixesToJson(settings.customMixes, settings.selectedMixId)
+                    )
             }
         }
         return payload
@@ -240,7 +245,10 @@ class SettingsBackupManager @Inject constructor(
                                 // Onboarding state is machine-local: never overwrite
                                 // it with the decoded default (false), or the
                                 // welcome flow re-appears after every import.
-                                onboardingCompleted = current.onboardingCompleted
+                                onboardingCompleted = current.onboardingCompleted,
+                                // Mixes travel in their own feature section.
+                                customMixes = current.customMixes,
+                                selectedMixId = current.selectedMixId
                             )
                         }
                         applied = true
@@ -276,6 +284,18 @@ class SettingsBackupManager @Inject constructor(
                     if (incoming.isNotEmpty()) {
                         settingsRepository.update { current ->
                             current.copy(searchHistory = incoming)
+                        }
+                        applied = true
+                    }
+                }
+                BackupFeature.MIXES -> {
+                    payload.optJSONObject(feature.key)?.let { json ->
+                        val (mixes, selectedMixId) = BackupJson.mixesFromJson(json)
+                        settingsRepository.update { current ->
+                            current.copy(
+                                customMixes = mixes,
+                                selectedMixId = selectedMixId
+                            )
                         }
                         applied = true
                     }
