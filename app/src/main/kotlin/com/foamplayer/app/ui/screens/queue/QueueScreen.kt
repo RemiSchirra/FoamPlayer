@@ -58,6 +58,7 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.audio.engine.RepeatMode
+import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.ui.components.TrackListItem
 import com.foamplayer.app.ui.screens.player.PlayerViewModel
 import com.foamplayer.app.ui.theme.FoamDimens
@@ -81,7 +82,6 @@ import com.foamplayer.app.ui.utils.TimeUtils
  * are promoted into the main queue); swiping left flies the row off-screen and
  * removes it. The drag handle reorders with drag-and-drop.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun QueueScreen(
     modifier: Modifier = Modifier,
@@ -89,23 +89,19 @@ fun QueueScreen(
     backgroundColor: Color = FoamTheme.colors.background
 ) {
     val state by viewModel.playbackState.collectAsState()
+    val scoreOverrides by viewModel.scoreOverrides.collectAsState()
     val lazyListState = rememberLazyListState()
 
-    // Repeat-all lists the whole main queue (auxiliary tracks hidden) instead
-    // of just the upcoming tracks; every other mode keeps the upcoming view.
     val repeatAll = state.repeatMode == RepeatMode.ALL
 
-    // Display items of the queue: upcoming tracks (current excluded), or the
-    // whole main queue in repeat-all. In repeat-all the auxiliary tracks are
-    // hidden; elsewhere they render dimmed.
-    val upcomingItems = remember(state.queue, state.queueIndex, state.queueEntryIds, state.auxiliaryFlags, repeatAll) {
+    val upcomingItems = remember(state.queue, state.queueIndex, state.queueEntryIds, state.auxiliaryFlags, repeatAll, scoreOverrides) {
         if (repeatAll) {
             state.queue.mapIndexed { abs, track ->
                 QueueItem(
                     // Put negative artificial id if the id is invalid
                     entryId = state.queueEntryIds.getOrNull(abs) ?: -(abs + 1).toLong(),
                     absoluteIndex = abs,
-                    track = track,
+                    track = track.withScoreOverride(scoreOverrides),
                     isAuxiliary = state.auxiliaryFlags.getOrNull(abs) == true,
                     isFreshFromRefill = false,
                     isPlaying = abs == state.queueIndex
@@ -119,7 +115,7 @@ fun QueueScreen(
                 QueueItem(
                     entryId = state.queueEntryIds.getOrNull(abs) ?: -(abs + 1).toLong(),
                     absoluteIndex = abs,
-                    track = track,
+                    track = track.withScoreOverride(scoreOverrides),
                     isAuxiliary = state.auxiliaryFlags.getOrNull(abs) == true,
                     isFreshFromRefill = i >= previousUpcomingSize,
                     isPlaying = false
@@ -394,6 +390,15 @@ fun QueueScreen(
         )
     }
 }
+
+/**
+ * Overlays the shared score map on a queue entity. The queue's in-memory
+ * entities are snapshots that go stale the moment a score is written to the
+ * DB — the map (owned by the track repository, updated before the write) is
+ * the live value.
+ */
+private fun TrackEntity.withScoreOverride(scoreOverrides: Map<Long, Int>): TrackEntity =
+    scoreOverrides[id]?.let { score -> copy(score = score) } ?: this
 
 /**
  * Header row of the queue subview: "Queue" with the main queue's stats under it
