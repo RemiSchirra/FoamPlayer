@@ -5,6 +5,8 @@ import android.net.Uri
 import android.util.Base64
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import androidx.room.withTransaction
+import com.foamplayer.app.data.db.AppDatabase
 import com.foamplayer.app.data.db.dao.ListenHistoryDao
 import com.foamplayer.app.data.db.dao.PlaylistDao
 import com.foamplayer.app.data.db.dao.TrackDao
@@ -43,6 +45,7 @@ data class BackupResult(
 @Singleton
 class SettingsBackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val db: AppDatabase,
     private val settingsRepository: SettingsRepository,
     private val trackDao: TrackDao,
     private val playlistDao: PlaylistDao,
@@ -369,12 +372,26 @@ class SettingsBackupManager @Inject constructor(
      * is rebuilt from the exported timestamps, so period-based stats screens
      * (top tracks, daily charts…) come back too.
      *
+     * Everything lands in ONE transaction: per-track updates and listen rows
+     * are collected first and applied together, so the import is a single
+     * journal commit and the stats screens' live Flow observers re-run only
+     * once at the end (row-by-row writes freeze the UI and keep re-triggering
+     * every query for the whole import). Listen rows are inserted in chunks to
+     * stay under SQLite's host-variable limit.
+     *
      * Backups written before listens were exported carry no "listens" array:
      * for those the aggregate columns are still restored, and [onResult]
      * reports how many entries could not be matched at all.
      */
     private suspend fun importSongStats(array: JSONArray, onResult: (matched: Int, skipped: Int) -> Unit) {
         val trackIndex = TrackTitleIndex(trackDao.getAllTracksOnce())
+        data class StatsUpdate(
+            val trackId: Long,
+            val playCount: Int,
+            val lastPlayedAt: Long?,
+            val score: Int
+        )
+        val statsUpdates = mutableListOf<StatsUpdate>()
         val listensToInsert = mutableListOf<ListenHistoryEntity>()
         var matched = 0
         var skipped = 0
@@ -390,7 +407,7 @@ class SettingsBackupManager @Inject constructor(
                 return@forEach
             }
             matched++
-            trackDao.importPlayStats(
+            statsUpdates += StatsUpdate(
                 trackId = track.id,
                 playCount = entry.optInt("playCount", 0).coerceAtLeast(0),
                 lastPlayedAt = if (entry.has("lastPlayedAt")) entry.optLong("lastPlayedAt") else null,
@@ -410,8 +427,18 @@ class SettingsBackupManager @Inject constructor(
                 }
             }
         }
-        if (listensToInsert.isNotEmpty()) {
-            listenHistoryDao.insertListens(listensToInsert)
+        db.withTransaction {
+            statsUpdates.forEach { update ->
+                trackDao.importPlayStats(
+                    trackId = update.trackId,
+                    playCount = update.playCount,
+                    lastPlayedAt = update.lastPlayedAt,
+                    score = update.score
+                )
+            }
+            listensToInsert.chunked(LISTEN_INSERT_CHUNK).forEach { chunk ->
+                listenHistoryDao.insertListens(chunk)
+            }
         }
         onResult(matched, skipped)
     }
@@ -467,6 +494,11 @@ class SettingsBackupManager @Inject constructor(
             val entry = array.optJSONObject(i) ?: return@mapNotNull null
             index.match(entry.optString("title"), entry.optString("album"))?.id
         }
+    }
+
+    private companion object {
+        /** listen_history rows per insert statement (matches LastFmHistoryImporter). */
+        const val LISTEN_INSERT_CHUNK = 300
     }
 }
 
