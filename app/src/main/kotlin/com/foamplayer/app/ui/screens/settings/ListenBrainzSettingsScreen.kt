@@ -1,22 +1,11 @@
 package com.foamplayer.app.ui.screens.settings
 
-import android.content.Context
-import android.content.Intent
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -27,17 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
-import com.foamplayer.app.ui.components.FoamCard
-import com.foamplayer.app.ui.components.FoamSwitchItem
+import com.foamplayer.scrobble.listenbrainz.ListenBrainzApi
 import com.foamplayer.app.ui.modals.ListenBrainzLoginModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
-import com.foamplayer.app.ui.theme.FoamTheme
-import com.foamplayer.scrobble.listenbrainz.ListenBrainzApi
 import kotlinx.coroutines.delay
 
 /**
@@ -71,101 +55,33 @@ fun ListenBrainzSettingsScreen(
             )
         ) {
             item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                val username = account?.username?.takeIf { it.isNotBlank() }
 
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    val connected = account
-                    val username = connected?.username?.takeIf { it.isNotBlank() }
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        if (connected != null) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(FoamDimens.paddingMedium)
-                            ) {
-                                BasicText(
-                                    text = if (username != null) {
-                                        stringResource(
-                                            R.string.listenbrainz_logged_in_as,
-                                            username
-                                        )
-                                    } else {
-                                        stringResource(R.string.listenbrainz_connected)
-                                    },
-                                    style = FoamTheme.typography.itemTitle
-                                )
-                            }
+                ScrobbleAccountCard(
+                    signedIn = account != null,
+                    signedInText = if (username != null) {
+                        stringResource(R.string.listenbrainz_logged_in_as, username)
+                    } else {
+                        stringResource(R.string.listenbrainz_connected)
+                    },
+                    scrobbleTitle = stringResource(R.string.listenbrainz_scrobble),
+                    scrobbleDescription = null,
+                    scrobbleChecked = settings.listenBrainzScrobblingEnabled,
+                    onScrobbleChange = viewModel::setScrobblingEnabled,
+                    profileLabel = username?.let { stringResource(R.string.listenbrainz_open_profile) },
+                    onOpenProfile = username?.let { { openUrl(context, ListenBrainzApi.profileUrl(it)) } },
+                    signOutLabel = stringResource(R.string.listenbrainz_log_out),
+                    onSignOut = viewModel::disconnect,
+                    signInLabel = stringResource(R.string.listenbrainz_log_in),
+                    onSignIn = { showLoginModal = true }
+                )
 
-                            SettingsSectionDivider()
-
-                            FoamSwitchItem(
-                                title = stringResource(R.string.listenbrainz_scrobble),
-                                checked = settings.listenBrainzScrobblingEnabled,
-                                onCheckedChange = viewModel::setScrobblingEnabled
-                            )
-
-                            SettingsSectionDivider()
-
-                            if (username != null) {
-                                SettingsTextActionRow(
-                                    label = stringResource(R.string.listenbrainz_open_profile),
-                                    onClick = {
-                                        openUrl(context, ListenBrainzApi.profileUrl(username))
-                                    }
-                                )
-
-                                SettingsSectionDivider()
-                            }
-
-                            SettingsTextActionRow(
-                                label = stringResource(R.string.listenbrainz_log_out),
-                                onClick = viewModel::disconnect
-                            )
-                        } else {
-                            SettingsTextActionRow(
-                                label = stringResource(R.string.listenbrainz_log_in),
-                                onClick = { showLoginModal = true }
-                            )
-                        }
-                    }
-                }
-
-                when (val state = connectState) {
-                    is ListenBrainzConnectUiState.Validating -> SettingsStatusRow(
-                        text = stringResource(R.string.listenbrainz_validating),
-                        icon = {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(FoamDimens.iconSmall),
-                                color = FoamTheme.accentColor,
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    )
-                    is ListenBrainzConnectUiState.Success -> SettingsStatusRow(
-                        text = stringResource(R.string.listenbrainz_connected),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = FoamTheme.accentColor,
-                                modifier = Modifier.size(FoamDimens.iconSmall)
-                            )
-                        }
-                    )
-                    is ListenBrainzConnectUiState.Failure -> SettingsStatusRow(
-                        text = state.message
-                            ?: stringResource(R.string.listenbrainz_invalid_token),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.ErrorOutline,
-                                contentDescription = null,
-                                tint = FoamTheme.accentColor,
-                                modifier = Modifier.size(FoamDimens.iconSmall)
-                            )
-                        }
-                    )
-                    is ListenBrainzConnectUiState.Idle -> Unit
-                }
+                ScrobbleAuthStatusRow(
+                    status = connectState.toScrobbleAuthStatus(),
+                    waitingText = stringResource(R.string.listenbrainz_validating),
+                    connectedText = stringResource(R.string.listenbrainz_connected),
+                    failureFallbackText = stringResource(R.string.listenbrainz_invalid_token)
+                )
 
                 LaunchedEffect(connectState) {
                     if (connectState is ListenBrainzConnectUiState.Success) {
@@ -199,14 +115,9 @@ fun ListenBrainzSettingsScreen(
     )
 }
 
-private fun openUrl(context: Context, url: String) {
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-            }
-        )
-    }
+private fun ListenBrainzConnectUiState.toScrobbleAuthStatus(): ScrobbleAuthStatus = when (this) {
+    is ListenBrainzConnectUiState.Idle -> ScrobbleAuthStatus.Idle
+    is ListenBrainzConnectUiState.Validating -> ScrobbleAuthStatus.Waiting
+    is ListenBrainzConnectUiState.Success -> ScrobbleAuthStatus.Success
+    is ListenBrainzConnectUiState.Failure -> ScrobbleAuthStatus.Failure(message)
 }
-
-private const val SUCCESS_STATE_RESET_DELAY_MS = 2_600L

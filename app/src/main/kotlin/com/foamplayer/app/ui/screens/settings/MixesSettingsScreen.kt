@@ -533,8 +533,7 @@ private fun ParamControl(
                 formatValue = { value -> formatParam(snapToStep(value, spec), spec, unit) },
                 onValueChangeFinished = { value ->
                     onValueChange(spec.key, snapToStep(value, spec).toParamString())
-                },
-                verticalPadding = FoamDimens.spacingSmall
+                }
             )
         }
         MixParamKind.SWITCH -> {
@@ -543,8 +542,7 @@ private fun ParamControl(
                 title = stringResource(spec.labelRes),
                 description = description,
                 checked = params.boolParam(spec.key, default),
-                onCheckedChange = { onValueChange(spec.key, it.toString()) },
-                verticalPadding = FoamDimens.spacingSmall
+                onCheckedChange = { onValueChange(spec.key, it.toString()) }
             )
         }
     }

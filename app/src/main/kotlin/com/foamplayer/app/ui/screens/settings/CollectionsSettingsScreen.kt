@@ -55,7 +55,6 @@ import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamBorderOverlay
 import com.foamplayer.app.ui.theme.foamSurface
-import com.foamplayer.app.ui.theme.foamSurfaceVariant
 
 /** Width of one layout-preview phone thumbnail; the 9:19.5 aspect fixes its height. */
 private val CollectionLayoutPreviewWidth = 96.dp
@@ -132,6 +131,14 @@ private fun collectionHeroTargetLabel(target: CollectionHeroTarget): String = wh
     CollectionHeroTarget.Playlist -> stringResource(R.string.kind_playlist)
 }
 
+@Composable
+private fun collectionLayoutLabel(layout: CollectionHeroLayout): String = when (layout) {
+    CollectionHeroLayout.Normal -> stringResource(R.string.collection_layout_normal)
+    CollectionHeroLayout.Immersive -> stringResource(R.string.collection_layout_immersive)
+    CollectionHeroLayout.Compact -> stringResource(R.string.collection_layout_compact)
+    CollectionHeroLayout.CompactImmersive -> stringResource(R.string.collection_layout_compact_immersive)
+}
+
 /**
  * One section's layout picker: a freely scrollable horizontal list of the four
  * layout previews, spanning the full screen width so previews crop at the
@@ -160,7 +167,7 @@ private fun CollectionLayoutPicker(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 BasicText(
-                    text = layout.label,
+                    text = collectionLayoutLabel(layout),
                     style = FoamTheme.typography.caption.copy(
                         color = if (layout == selected) FoamTheme.accentColor else FoamTheme.colors.textSecondary
                     ),

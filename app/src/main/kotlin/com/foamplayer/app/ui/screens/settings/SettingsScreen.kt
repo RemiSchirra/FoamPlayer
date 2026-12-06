@@ -75,7 +75,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(horizontal = FoamDimens.paddingMedium),
             contentPadding = PaddingValues(
-                top = SettingsHeaderZoneHeight + FoamDimens.paddingMedium,
+                top = SettingsHeaderZoneHeight,
                 bottom = LocalBottomBarClearance.current
             )
         ) {
@@ -270,6 +270,10 @@ val SettingsHeaderZoneHeight = SettingsHeaderRowHeight + SettingsHeaderFadeTail
  * nothing at the bottom of the zone — so scrolling rows stay visible instead
  * of being clipped by the header. Content must reserve
  * [SettingsHeaderZoneHeight] as its top padding (inside the scroll).
+ *
+ * Pages whose background is a live preview (e.g. Settings > Background) pass
+ * [headerFade] = false so the theme color doesn't veil the preview — the
+ * screen masks its own scrolled content instead.
  */
 @Composable
 fun SettingsPage(
@@ -277,6 +281,7 @@ fun SettingsPage(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    headerFade: Boolean = true,
     content: @Composable () -> Unit
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -286,11 +291,11 @@ fun SettingsPage(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .height(SettingsHeaderZoneHeight)
-                // Fade behind the header: background color, 100% opaque at the
-                // top of the page, 0% by the bottom of the zone. The tint
-                // resolves in the draw pass (see [foamBackgroundTopFade]), so
-                // accent changes only redraw the fade.
-                .foamBackgroundTopFade()
+                .then(
+                    if (headerFade) Modifier
+                        .foamBackgroundTopFade()
+                    else Modifier
+                )
         ) {
             SettingsHeader(
                 title = title,

@@ -484,7 +484,7 @@ fun PluginDetailScreen(
                 PluginInfoCard(
                     title = stringResource(R.string.plugin_info),
                     lines = buildList {
-                        add(stringResource(R.string.plugin_kind, plugin.kind.label))
+                        add(stringResource(R.string.plugin_kind, plugin.kind.displayLabel()))
                         add(stringResource(R.string.plugin_version, plugin.manifest.version))
                         add(stringResource(R.string.plugin_source, plugin.source.label()))
                         add(stringResource(R.string.plugin_installed_files, plugin.manifest.referencedAssets().size))
@@ -599,8 +599,7 @@ fun PluginDetailScreen(
         }
     }
 
-    if (showRemove) {
-        FoamBottomModal(visible = true, onDismissRequest = { showRemove = false }) {
+    FoamBottomModal(visible = showRemove, onDismissRequest = { showRemove = false }) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 BasicText(
                     text = stringResource(R.string.plugin_remove_title, plugin.manifest.name),
@@ -641,7 +640,6 @@ fun PluginDetailScreen(
                 Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             }
         }
-    }
 
     updatePreview?.let { staged ->
         PluginPreviewSheet(
@@ -869,7 +867,7 @@ private fun PluginHeroHeader(
             if (plugin.isBuiltIn) {
                 PluginInfoChip(stringResource(R.string.plugin_built_in))
             }
-            PluginInfoChip(plugin.kind.label)
+            PluginInfoChip(plugin.kind.displayLabel())
             PluginInfoChip(plugin.manifest.version)
         }
         fontWarnings.forEach { warning ->

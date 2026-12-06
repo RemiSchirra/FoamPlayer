@@ -633,6 +633,10 @@
     <string name="kind_folder">Dossier</string>
     <string name="kind_playlist">Playlist</string>
     <string name="kind_composer">Compositeur</string>
+    <string name="collection_layout_normal">Normale</string>
+    <string name="collection_layout_immersive">Immersive</string>
+    <string name="collection_layout_compact">Compacte</string>
+    <string name="collection_layout_compact_immersive">Compacte immersive</string>
 
     <!-- Recherche -->
     <string name="filter_all">Tout</string>
@@ -709,6 +713,9 @@
 
     <!-- Paramètres des paroles : ajouts -->
     <string name="lyrics_sources">Sources de paroles</string>
+    <string name="lyrics_source_online">Fournisseur en ligne</string>
+    <string name="lyrics_source_file">Fichier de paroles</string>
+    <string name="lyrics_source_embedded">Paroles intégrées</string>
     <string name="lyrics_providers_title">Fournisseurs de paroles</string>
     <string name="lyrics_providers_desc">Activer et réordonner les fournisseurs</string>
     <string name="display">Affichage</string>

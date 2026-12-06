@@ -1,8 +1,6 @@
 package com.foamplayer.app.ui.screens.settings
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,14 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
@@ -33,27 +26,33 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.constants.LyricsSource
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamNavigationButton
-import com.foamplayer.app.ui.components.FoamSwitch
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.modals.LyricsProvidersModal
 import com.foamplayer.app.ui.screens.queue.rememberDragDropListState
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamTheme
-import com.foamplayer.app.ui.theme.foamSurfaceBlend
 
+/*
+ * LazyColumn layout (kept in sync with the reorder machinery below):
+ *   0    – "Lyrics sources" section title
+ *   1..n – the reorderable lyrics sources (n = sourceOrder size)
+ *   ...  – providers, display and manager cards
+ * The sources therefore occupy LazyColumn indices 1..n: every drag/reorder
+ * index is offset by +1 relative to the source order (and mapped back by -1
+ * in onMove). Rendering the sources as page items (instead of an inner
+ * fixed-height list) lets the whole page scroll as one — no clipping at
+ * large font scales.
+ */
 @Composable
 fun LyricsSettingsScreen(
     onBack: () -> Unit,
@@ -63,113 +62,7 @@ fun LyricsSettingsScreen(
     var showProvidersModal by remember { mutableStateOf(false) }
     val settings by viewModel.settings.collectAsState()
 
-    SettingsPage(
-        title = stringResource(R.string.lyrics),
-        onBack = onBack
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = FoamDimens.paddingMedium)
-                .padding(top = SettingsHeaderZoneHeight)
-                .padding(bottom = LocalBottomBarClearance.current)
-        ) {
-            SettingsSectionTitle(text = stringResource(R.string.lyrics_sources))
-            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-
-            LyricsSourcesList(
-                order = settings.lyricsSourceOrder,
-                enabledSources = settings.enabledLyricsSources,
-                onOrderChange = viewModel::setLyricsSourceOrder,
-                onEnabledChange = viewModel::setLyricsSourceEnabled
-            )
-
-            Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
-
-            SettingsSectionTitle(text = stringResource(R.string.lyrics_providers))
-            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-
-            FoamCard(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(FoamDimens.paddingMedium),
-                onClick = { showProvidersModal = true }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        BasicText(
-                            text = stringResource(R.string.lyrics_providers_title),
-                            style = FoamTheme.typography.itemTitle
-                        )
-                        Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-                        BasicText(
-                            text = stringResource(R.string.lyrics_providers_desc),
-                            style = FoamTheme.typography.body
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.ExpandMore,
-                        contentDescription = null,
-                        tint = FoamTheme.colors.textSecondary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
-
-            SettingsSectionTitle(text = stringResource(R.string.display))
-            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-
-            FoamCard(modifier = Modifier.fillMaxWidth()) {
-                FoamSwitchItem(
-                    title = stringResource(R.string.blur_inactive_lines),
-                    description = null,
-                    checked = settings.lyricsLineBlur,
-                    onCheckedChange = viewModel::setLyricsLineBlur
-                )
-            }
-
-            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-
-            FoamCard(modifier = Modifier.fillMaxWidth()) {
-                FoamSwitchItem(
-                    title = stringResource(R.string.disable_word_sync),
-                    description = stringResource(R.string.disable_word_sync_desc),
-                    checked = settings.lyricsWordSyncDisabled,
-                    onCheckedChange = viewModel::setLyricsWordSyncDisabled
-                )
-            }
-
-            Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
-
-            SettingsSectionTitle(text = stringResource(R.string.manager))
-            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-
-            FoamCard(modifier = Modifier.fillMaxWidth()) {
-                FoamNavigationButton(
-                    title = stringResource(R.string.lyrics_manager),
-                    description = stringResource(R.string.lyrics_manager_desc),
-                    onClick = onNavigateToLyricsManager
-                )
-            }
-
-            Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
-        }
-    }
-
-    LyricsProvidersModal(
-        visible = showProvidersModal,
-        onDismiss = { showProvidersModal = false }
-    )
-}
-
-@Composable
-private fun LyricsSourcesList(
-    order: List<LyricsSource>,
-    enabledSources: Set<LyricsSource>,
-    onOrderChange: (List<LyricsSource>) -> Unit,
-    onEnabledChange: (LyricsSource, Boolean) -> Unit
-) {
+    val order = settings.lyricsSourceOrder
     var displayedOrder by remember { mutableStateOf(order) }
     var dragOriginIndex by remember { mutableStateOf<Int?>(null) }
     var hasDragged by remember { mutableStateOf(false) }
@@ -183,75 +76,172 @@ private fun LyricsSourcesList(
     val lazyListState = rememberLazyListState()
     val dragDropListState = rememberDragDropListState(
         lazyListState = lazyListState,
+        canMove = { from, to ->
+            from in 1..displayedOrder.size && to in 1..displayedOrder.size
+        },
         onMove = { from, to ->
-            if (from in displayedOrder.indices && to in displayedOrder.indices) {
+            val fromIndex = from - 1
+            val toIndex = to - 1
+            if (fromIndex in displayedOrder.indices && toIndex in displayedOrder.indices) {
                 displayedOrder = displayedOrder.toMutableList().apply {
-                    add(to, removeAt(from))
+                    add(toIndex, removeAt(fromIndex))
                 }
             }
         }
     )
 
-    LazyColumn(
-        state = lazyListState,
-        modifier = Modifier.height(56.dp * displayedOrder.size)
+    SettingsPage(
+        title = stringResource(R.string.lyrics),
+        onBack = onBack
     ) {
-        itemsIndexed(
-            items = displayedOrder,
-            key = { _, source -> source.name }
-        ) { index, source ->
-            val isDragging = dragDropListState.isItemDragging(index)
-            val currentIndex = rememberUpdatedState(index)
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = FoamDimens.paddingMedium),
+            contentPadding = PaddingValues(
+                top = SettingsHeaderZoneHeight,
+                bottom = LocalBottomBarClearance.current
+            )
+        ) {
+            item(key = "lyrics_sources_title") {
+                SettingsSectionTitle(text = stringResource(R.string.lyrics_sources))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+            }
 
-            Column(
-                modifier = Modifier
-                    .let { if (isDragging || !hasDragged) it else it.animateItem() }
-                    .zIndex(if (isDragging) 1f else 0f)
-                    .graphicsLayer {
-                        translationY = if (isDragging) {
-                            val itemInfo = lazyListState.layoutInfo.visibleItemsInfo
-                                .firstOrNull { it.index == index }
-                            if (itemInfo != null) {
-                                dragDropListState.draggingItemTop - itemInfo.offset
-                            } else 0f
-                        } else {
-                            0f
-                        }
-                    }
-            ) {
-                LyricsSourceItem(
-                    source = source,
-                    isEnabled = source in enabledSources,
-                    onEnabledChange = { onEnabledChange(source, it) },
-                    isDragging = isDragging,
-                    dragHandleModifier = Modifier.pointerInput(source.name) {
-                        detectDragGestures(
-                            onDragStart = {
-                                hasDragged = true
-                                dragOriginIndex = currentIndex.value
-                                dragDropListState.onDragStart(currentIndex.value)
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                dragDropListState.onDrag(dragAmount)
-                            },
-                            onDragEnd = {
-                                dragDropListState.onDragEnd()
-                                dragOriginIndex = null
-                                onOrderChange(displayedOrder)
-                            },
-                            onDragCancel = {
-                                dragDropListState.onDragCancel()
-                                dragOriginIndex = null
-                                displayedOrder = order
+            itemsIndexed(
+                items = displayedOrder,
+                key = { _, source -> source.name }
+            ) { index, source ->
+                val isDragging = dragDropListState.isItemDragging(index + 1)
+                val currentIndex = rememberUpdatedState(index)
+
+                Column(
+                    modifier = Modifier
+                        .let { if (isDragging || !hasDragged) it else it.animateItem() }
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = if (isDragging) {
+                                val itemInfo = lazyListState.layoutInfo.visibleItemsInfo
+                                    .firstOrNull { it.index == index + 1 }
+                                if (itemInfo != null) {
+                                    dragDropListState.draggingItemTop - itemInfo.offset
+                                } else 0f
+                            } else {
+                                0f
                             }
+                        }
+                ) {
+                    LyricsSourceItem(
+                        source = source,
+                        isEnabled = source in settings.enabledLyricsSources,
+                        onEnabledChange = { viewModel.setLyricsSourceEnabled(source, it) },
+                        isDragging = isDragging,
+                        dragHandleModifier = Modifier.pointerInput(source.name) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    hasDragged = true
+                                    dragOriginIndex = currentIndex.value
+                                    dragDropListState.onDragStart(currentIndex.value + 1)
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragDropListState.onDrag(dragAmount)
+                                },
+                                onDragEnd = {
+                                    dragDropListState.onDragEnd()
+                                    dragOriginIndex = null
+                                    viewModel.setLyricsSourceOrder(displayedOrder)
+                                },
+                                onDragCancel = {
+                                    dragDropListState.onDragCancel()
+                                    dragOriginIndex = null
+                                    displayedOrder = order
+                                }
+                            )
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+                }
+            }
+
+            item(key = "lyrics_providers") {
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+
+                SettingsSectionTitle(text = stringResource(R.string.lyrics_providers))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
+                FoamCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(FoamDimens.paddingMedium),
+                    onClick = { showProvidersModal = true }
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            BasicText(
+                                text = stringResource(R.string.lyrics_providers_title),
+                                style = FoamTheme.typography.itemTitle
+                            )
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
+                            BasicText(
+                                text = stringResource(R.string.lyrics_providers_desc),
+                                style = FoamTheme.typography.body
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ExpandMore,
+                            contentDescription = null,
+                            tint = FoamTheme.colors.textSecondary
                         )
                     }
-                )
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+                }
+            }
+
+            item(key = "lyrics_display") {
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+
+                SettingsSectionTitle(text = stringResource(R.string.display))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
+                FoamCard(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        FoamSwitchItem(
+                            title = stringResource(R.string.blur_inactive_lines),
+                            checked = settings.lyricsLineBlur,
+                            onCheckedChange = viewModel::setLyricsLineBlur
+                        )
+                        SettingsSectionDivider()
+                        FoamSwitchItem(
+                            title = stringResource(R.string.disable_word_sync),
+                            description = stringResource(R.string.disable_word_sync_desc),
+                            checked = settings.lyricsWordSyncDisabled,
+                            onCheckedChange = viewModel::setLyricsWordSyncDisabled
+                        )
+                    }
+                }
+            }
+
+            item(key = "lyrics_manager") {
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+
+                SettingsSectionTitle(text = stringResource(R.string.manager))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
+                FoamCard(modifier = Modifier.fillMaxWidth()) {
+                    FoamNavigationButton(
+                        title = stringResource(R.string.lyrics_manager),
+                        description = stringResource(R.string.lyrics_manager_desc),
+                        onClick = onNavigateToLyricsManager
+                    )
+                }
             }
         }
     }
+
+    LyricsProvidersModal(
+        visible = showProvidersModal,
+        onDismiss = { showProvidersModal = false }
+    )
 }
 
 @Composable
@@ -263,45 +253,19 @@ private fun LyricsSourceItem(
     modifier: Modifier = Modifier,
     dragHandleModifier: Modifier = Modifier
 ) {
-    // Drag feedback blends surface -> surfaceVariant as a float; the blend and
-    // its accent tint are resolved in the draw pass (see [foamSurfaceBlend]),
-    // so neither the drag animation nor an animating accent recomposes the row.
-    val dragBlend by animateFloatAsState(
-        targetValue = if (isDragging) 1f else 0f,
-        label = "dragBackgroundBlend"
-    )
-
-    Box(
+    SettingsDragRow(
+        label = lyricsSourceLabel(source),
+        enabled = isEnabled,
+        onEnabledChange = onEnabledChange,
+        isDragging = isDragging,
+        dragHandleModifier = dragHandleModifier,
         modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(FoamDimens.itemRounding))
-            .foamSurfaceBlend(dragBlend)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = FoamDimens.spacingMedium),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = FoamTheme.icons.current.dragHandle,
-                contentDescription = stringResource(R.string.reorder),
-                modifier = dragHandleModifier.size(20.dp),
-                tint = if (isEnabled) FoamTheme.colors.textSecondary else FoamTheme.colors.textSecondary.copy(alpha = 0.6f)
-            )
-            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
-            BasicText(
-                text = source.label,
-                style = FoamTheme.typography.body.copy(
-                    fontWeight = FontWeight.Medium,
-                    color = if (isEnabled) FoamTheme.colors.textPrimary else FoamTheme.colors.textSecondary.copy(alpha = 0.6f)
-                ),
-                modifier = Modifier.weight(1f)
-            )
-            FoamSwitch(
-                checked = isEnabled,
-                onCheckedChange = onEnabledChange
-            )
-        }
-    }
+    )
+}
+
+@Composable
+private fun lyricsSourceLabel(source: LyricsSource): String = when (source) {
+    LyricsSource.ONLINE -> stringResource(R.string.lyrics_source_online)
+    LyricsSource.LYRICS_FILE -> stringResource(R.string.lyrics_source_file)
+    LyricsSource.EMBEDDED -> stringResource(R.string.lyrics_source_embedded)
 }

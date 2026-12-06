@@ -633,6 +633,10 @@
     <string name="kind_folder">Folder</string>
     <string name="kind_playlist">Playlist</string>
     <string name="kind_composer">Composer</string>
+    <string name="collection_layout_normal">Normal</string>
+    <string name="collection_layout_immersive">Immersive</string>
+    <string name="collection_layout_compact">Compact</string>
+    <string name="collection_layout_compact_immersive">Compact Immersive</string>
 
     <!-- Search -->
     <string name="filter_all">All</string>
@@ -709,6 +713,9 @@
 
     <!-- Lyrics settings additions -->
     <string name="lyrics_sources">Lyrics sources</string>
+    <string name="lyrics_source_online">Online provider</string>
+    <string name="lyrics_source_file">Lyrics file</string>
+    <string name="lyrics_source_embedded">Embedded lyrics</string>
     <string name="lyrics_providers_title">Lyrics Providers</string>
     <string name="lyrics_providers_desc">Enable and reorder providers</string>
     <string name="display">Display</string>

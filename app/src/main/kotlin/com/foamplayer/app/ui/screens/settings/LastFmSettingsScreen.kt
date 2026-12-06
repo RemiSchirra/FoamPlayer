@@ -1,7 +1,5 @@
 package com.foamplayer.app.ui.screens.settings
 
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,14 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material.CircularProgressIndicator
-import androidx.compose.material.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,13 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.scrobble.lastfm.LastFmApi
 import com.foamplayer.app.ui.components.FoamCard
-import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.components.Quote
 import com.foamplayer.app.ui.modals.LastFmCredentialsModal
 import com.foamplayer.app.ui.modals.LastFmImportChoiceModal
@@ -95,100 +84,34 @@ fun LastFmSettingsScreen(
 
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
-                FoamCard(modifier = Modifier.fillMaxWidth()) {
-                    val username = session?.username?.takeIf { it.isNotBlank() }
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        if (signedIn) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(FoamDimens.paddingMedium)
-                            ) {
-                                BasicText(
-                                    text = if (username != null) {
-                                        stringResource(R.string.lastfm_logged_in_as, username)
-                                    } else {
-                                        stringResource(R.string.lastfm_connected)
-                                    },
-                                    style = FoamTheme.typography.itemTitle
-                                )
-                            }
+                val username = session?.username?.takeIf { it.isNotBlank() }
 
-                            SettingsSectionDivider()
+                ScrobbleAccountCard(
+                    signedIn = signedIn,
+                    signedInText = if (username != null) {
+                        stringResource(R.string.lastfm_logged_in_as, username)
+                    } else {
+                        stringResource(R.string.lastfm_connected)
+                    },
+                    scrobbleTitle = stringResource(R.string.lastfm_scrobble),
+                    scrobbleDescription = null,
+                    scrobbleChecked = settings.lastFmScrobblingEnabled,
+                    onScrobbleChange = viewModel::setScrobblingEnabled,
+                    profileLabel = username?.let { stringResource(R.string.lastfm_open_profile) },
+                    onOpenProfile = username?.let { { openUrl(context, LastFmApi.profileUrl(it)) } },
+                    signOutLabel = stringResource(R.string.lastfm_log_out),
+                    onSignOut = viewModel::disconnect,
+                    signInLabel = stringResource(R.string.lastfm_log_in),
+                    signInEnabled = authState !is LastFmAuthUiState.Waiting,
+                    onSignIn = { showLoginModal = true }
+                )
 
-                            FoamSwitchItem(
-                                title = stringResource(R.string.lastfm_scrobble),
-                                description = stringResource(
-                                    R.string.lastfm_scrobble_threshold,
-                                    settings.listenedThresholdPercent
-                                ),
-                                checked = settings.lastFmScrobblingEnabled,
-                                onCheckedChange = viewModel::setScrobblingEnabled
-                            )
-
-                            SettingsSectionDivider()
-
-                            if (username != null) {
-                                SettingsTextActionRow(
-                                    label = stringResource(R.string.lastfm_open_profile),
-                                    onClick = {
-                                        openUrl(context, LastFmApi.profileUrl(username))
-                                    }
-                                )
-
-                                SettingsSectionDivider()
-                            }
-
-                            SettingsTextActionRow(
-                                label = stringResource(R.string.lastfm_log_out),
-                                onClick = viewModel::disconnect
-                            )
-                        } else {
-                            SettingsTextActionRow(
-                                label = stringResource(R.string.lastfm_log_in),
-                                enabled = authState !is LastFmAuthUiState.Waiting,
-                                onClick = { showLoginModal = true }
-                            )
-                        }
-                    }
-                }
-
-                when (val state = authState) {
-                    is LastFmAuthUiState.Waiting -> SettingsStatusRow(
-                        text = stringResource(R.string.lastfm_waiting_authorization),
-                        icon = {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(FoamDimens.iconSmall),
-                                color = FoamTheme.accentColor,
-                                strokeWidth = 2.dp
-                            )
-                        }
-                    )
-                    is LastFmAuthUiState.Success -> SettingsStatusRow(
-                        text = stringResource(R.string.lastfm_connected),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = FoamTheme.accentColor,
-                                modifier = Modifier.size(FoamDimens.iconSmall)
-                            )
-                        }
-                    )
-                    is LastFmAuthUiState.Failure -> SettingsStatusRow(
-                        text = state.message
-                            ?: stringResource(R.string.lastfm_authorization_failed),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.ErrorOutline,
-                                contentDescription = null,
-                                tint = FoamTheme.accentColor,
-                                modifier = Modifier.size(FoamDimens.iconSmall)
-                            )
-                        }
-                    )
-                    is LastFmAuthUiState.Idle -> Unit
-                }
+                ScrobbleAuthStatusRow(
+                    status = authState.toScrobbleAuthStatus(),
+                    waitingText = stringResource(R.string.lastfm_waiting_authorization),
+                    connectedText = stringResource(R.string.lastfm_connected),
+                    failureFallbackText = stringResource(R.string.lastfm_authorization_failed)
+                )
 
                 LaunchedEffect(authState) {
                     if (authState is LastFmAuthUiState.Success) {
@@ -296,14 +219,9 @@ fun LastFmSettingsScreen(
     )
 }
 
-private fun openUrl(context: Context, url: String) {
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, url.toUri()).apply {
-                addCategory(Intent.CATEGORY_BROWSABLE)
-            }
-        )
-    }
+private fun LastFmAuthUiState.toScrobbleAuthStatus(): ScrobbleAuthStatus = when (this) {
+    is LastFmAuthUiState.Idle -> ScrobbleAuthStatus.Idle
+    is LastFmAuthUiState.Waiting -> ScrobbleAuthStatus.Waiting
+    is LastFmAuthUiState.Success -> ScrobbleAuthStatus.Success
+    is LastFmAuthUiState.Failure -> ScrobbleAuthStatus.Failure(message)
 }
-
-private const val SUCCESS_STATE_RESET_DELAY_MS = 2_600L

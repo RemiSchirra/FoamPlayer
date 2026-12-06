@@ -1,6 +1,5 @@
 package com.foamplayer.app.ui.screens.settings
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,7 +54,6 @@ import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamEnumItem
 import com.foamplayer.app.ui.components.FoamSliderStateItem
-import com.foamplayer.app.ui.components.FoamSwitch
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.iconpacks.FoamIconPackRegistry
 import com.foamplayer.app.ui.screens.queue.DragDropListState
@@ -65,7 +62,6 @@ import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalNavBarRoundingPreview
-import com.foamplayer.app.ui.theme.foamSurfaceBlend
 import com.foamplayer.plugins.PluginKind
 import kotlin.math.roundToInt
 
@@ -236,8 +232,7 @@ fun NavBarSettingsScreen(
                             FoamSwitchItem(
                                 title = stringResource(R.string.bubble_mode),
                                 checked = settings.navBarBubbleMode,
-                                onCheckedChange = { viewModel.setNavBarBubbleMode(it) },
-                                verticalPadding = FoamDimens.spacingTiny
+                                onCheckedChange = { viewModel.setNavBarBubbleMode(it) }
                             )
                             SettingsSectionDivider()
                             FoamSwitchItem(
@@ -246,8 +241,7 @@ fun NavBarSettingsScreen(
                                 onCheckedChange = {
                                     animateChanges = true
                                     viewModel.setDynamicNavIcons(it)
-                                },
-                                verticalPadding = FoamDimens.spacingTiny
+                                }
                             )
                             // The revealed pickers ride the settings expand/shrink
                             // + fade; the spacer lives inside so its height animates
@@ -490,36 +484,13 @@ private fun NavBarSettingsItem(
     isDragging: Boolean,
     dragHandleModifier: Modifier
 ) {
-    // Drag feedback blends surface -> surfaceVariant as a float; the blend and
-    // its accent tint are resolved in the draw pass (see [foamSurfaceBlend]),
-    // so neither the drag animation nor an animating accent recomposes the row.
-    val dragBlend by animateFloatAsState(
-        targetValue = if (isDragging) 1f else 0f,
-        label = "navBarItemDragBackgroundBlend"
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(FoamDimens.itemRounding))
-            .foamSurfaceBlend(dragBlend)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                // Rows without a switch (MORE) otherwise collapse to the icon
-                // height; keep every row as tall as the switch's touch target.
-                .heightIn(min = 48.dp)
-                .padding(horizontal = FoamDimens.spacingMedium),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = FoamTheme.icons.current.dragHandle,
-                contentDescription = stringResource(R.string.reorder),
-                modifier = dragHandleModifier.size(20.dp),
-                tint = if (isEnabled) FoamTheme.colors.textSecondary else FoamTheme.colors.textSecondary.copy(alpha = 0.6f)
-            )
-            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
+    SettingsDragRow(
+        label = navBarItemLabel(item),
+        enabled = isEnabled,
+        onEnabledChange = onEnabledChange,
+        isDragging = isDragging,
+        dragHandleModifier = dragHandleModifier,
+        leading = {
             Icon(
                 imageVector = when (item) {
                     NavBarItem.HOME -> FoamTheme.icons.current.home
@@ -534,25 +505,11 @@ private fun NavBarSettingsItem(
                 modifier = Modifier.size(20.dp),
                 tint = if (isEnabled) FoamTheme.accentColor else FoamTheme.colors.textSecondary.copy(alpha = 0.6f)
             )
-            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
-            BasicText(
-                text = navBarItemLabel(item),
-                style = FoamTheme.typography.body.copy(
-                    fontWeight = FontWeight.Medium,
-                    color = if (isEnabled) FoamTheme.colors.textPrimary else FoamTheme.colors.textSecondary.copy(alpha = 0.6f)
-                ),
-                modifier = Modifier.weight(1f)
-            )
-            // The MORE marker has no switch: it appears automatically while the
-            // second bar is non-empty and disappears when it is empty.
-            if (item != NavBarItem.MORE) {
-                FoamSwitch(
-                    checked = isEnabled,
-                    onCheckedChange = onEnabledChange
-                )
-            }
-        }
-    }
+        },
+        // The MORE marker has no switch: it appears automatically while the
+        // second bar is non-empty and disappears when it is empty.
+        showSwitch = item != NavBarItem.MORE
+    )
 }
 
 @Composable

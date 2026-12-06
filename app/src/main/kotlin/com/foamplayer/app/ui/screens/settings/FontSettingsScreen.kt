@@ -219,7 +219,10 @@ private fun FontRow(
                 )
             )
             Spacer(modifier = Modifier.height(2.dp))
-            BasicText(text = detail, style = FoamTheme.typography.caption)
+            BasicText(
+                text = detail,
+                style = FoamTheme.typography.caption.copy(fontFamily = fontFamily)
+            )
         }
         if (selected) {
             Icon(
@@ -267,7 +270,10 @@ internal fun BundleFontRow(
             )
             if (showBundleName) {
                 Spacer(modifier = Modifier.height(2.dp))
-                BasicText(text = bundle.manifest.name, style = FoamTheme.typography.caption)
+                BasicText(
+                    text = bundle.manifest.name,
+                    style = FoamTheme.typography.caption.copy(fontFamily = fontFamily)
+                )
             }
         }
         if (selected) {

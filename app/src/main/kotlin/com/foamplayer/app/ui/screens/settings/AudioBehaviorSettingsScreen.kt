@@ -47,7 +47,6 @@ fun AudioBehaviorSettingsScreen(
             )
         ) {
             item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         FoamSwitchItem(

@@ -56,9 +56,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -105,6 +110,17 @@ private val StopEnter = fadeIn(tween(StopAnimMillis, delayMillis = 50)) +
 private val StopExit = fadeOut(tween(StopAnimMillis - 80)) +
         shrinkVertically(tween(StopAnimMillis), shrinkTowards = Alignment.Top)
 
+/**
+ * Background settings (Settings > UI > Background): the background mode with
+ * its per-mode options, plus the blur / app- and player-color-intensity
+ * sliders.
+ *
+ * This page composes transparently over the root backdrop layers (which ARE
+ * its live preview of the edited parameters — the nav wrapper gives only this
+ * route a transparent surface). The theme-color header fade is skipped
+ * (`headerFade` = false — it would veil the colorful preview); the screen
+ * masks its own scrolled content instead.
+ */
 @Composable
 fun BackgroundSettingsScreen(
     onBack: () -> Unit,
@@ -145,24 +161,29 @@ fun BackgroundSettingsScreen(
         onDispose { backgroundPreview.clear() }
     }
 
-    // No opaque root background on this page: it composes straight over the
-    // root backdrop layers, which ARE its live preview of the edited
-    // parameters (the nav wrapper gives only this route a transparent surface).
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
+    SettingsPage(
+        title = stringResource(R.string.background),
+        onBack = onBack,
+        headerFade = false,
     ) {
-        SettingsHeader(
-            title = stringResource(R.string.background),
-            onBack = onBack,
-            modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // Custom top screen dissolve
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            SettingsHeaderZoneHeight.toPx() / size.height to Color.Black
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = LocalBottomBarClearance.current),
+                .padding(bottom = LocalBottomBarClearance.current)
+                .padding(top = SettingsHeaderZoneHeight)
         ) {
             SettingsSectionTitle(
                 text = stringResource(R.string.dynamic_effects),
@@ -231,9 +252,8 @@ fun BackgroundSettingsScreen(
             }
             // The two "force dynamic" toggles are only meaningful in CUSTOM or
             // GRADIENT mode: in DYNAMIC mode the art already drives every backdrop.
-            // Compact layout: one shared title + summary line, then two slim
-            // single-line FoamSwitchItems so the whole group fits one card
-            // without airy gaps.
+            // Layout: one shared title + summary line, then two standard
+            // single-line FoamSwitchItems in one card.
             AnimatedVisibility(
                 visible = mode != BackgroundMode.DYNAMIC,
                 enter = modeEnter,
@@ -271,8 +291,7 @@ fun BackgroundSettingsScreen(
                                 onCheckedChange = {
                                     animateModeChanges = true
                                     viewModel.setForceDynamicBackgroundInCollections(it)
-                                },
-                                verticalPadding = FoamDimens.spacingSmall
+                                }
                             )
                             SettingsSectionDivider()
                             FoamSwitchItem(
@@ -281,8 +300,7 @@ fun BackgroundSettingsScreen(
                                 onCheckedChange = {
                                     animateModeChanges = true
                                     viewModel.setForceDynamicBackgroundInPlayer(it)
-                                },
-                                verticalPadding = FoamDimens.spacingSmall
+                                }
                             )
                         }
                     }

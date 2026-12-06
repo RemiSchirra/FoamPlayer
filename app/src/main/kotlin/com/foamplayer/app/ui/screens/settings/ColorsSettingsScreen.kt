@@ -10,7 +10,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,11 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.material.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,13 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.data.settings.ThemeMode
-import com.foamplayer.app.ui.modals.FoamBottomModal
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.modals.DefaultStopPalette
@@ -112,9 +103,28 @@ fun ColorsSettingsScreen(
             item {
                 SettingsSectionTitle(text = stringResource(R.string.theme))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                ThemeSelector(
-                    currentTheme = themeMode,
-                    onThemeSelected = { viewModel.setThemeMode(it) }
+                val currentLabel = stringResource(
+                    when (themeMode) {
+                        ThemeMode.FOLLOW_SYSTEM -> R.string.theme_follow_system
+                        ThemeMode.DARK -> R.string.theme_dark
+                        ThemeMode.LIGHT -> R.string.theme_light
+                    }
+                )
+                SettingsDropdownCard(
+                    value = currentLabel,
+                    modalTitle = stringResource(R.string.theme),
+                    options = ThemeMode.entries,
+                    selected = themeMode,
+                    optionLabel = { mode ->
+                        stringResource(
+                            when (mode) {
+                                ThemeMode.FOLLOW_SYSTEM -> R.string.theme_follow_system
+                                ThemeMode.DARK -> R.string.theme_dark
+                                ThemeMode.LIGHT -> R.string.theme_light
+                            }
+                        )
+                    },
+                    onOptionSelected = { viewModel.setThemeMode(it) }
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
@@ -254,99 +264,6 @@ private fun AccentPickerSection(
                             value = hsv[2]
                             onAccentColorSelected(argb)
                         }
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * Dropdown selector for the app's theme mode (dark / light / follow system).
- */
-@Composable
-private fun ThemeSelector(
-    currentTheme: ThemeMode,
-    onThemeSelected: (ThemeMode) -> Unit
-) {
-    var showModal by remember { mutableStateOf(false) }
-    val currentLabel = stringResource(
-        when (currentTheme) {
-            ThemeMode.FOLLOW_SYSTEM -> R.string.theme_follow_system
-            ThemeMode.DARK -> R.string.theme_dark
-            ThemeMode.LIGHT -> R.string.theme_light
-        }
-    )
-
-    FoamCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(FoamDimens.paddingMedium),
-        onClick = { showModal = true }
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BasicText(
-                text = currentLabel,
-                style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textPrimary)
-            )
-            Icon(
-                imageVector = Icons.Rounded.ExpandMore,
-                contentDescription = null,
-                tint = FoamTheme.colors.textSecondary
-            )
-        }
-    }
-
-    FoamBottomModal(
-        visible = showModal,
-        onDismissRequest = { showModal = false }
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            BasicText(
-                text = stringResource(R.string.theme),
-                style = FoamTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-            ThemeMode.entries.forEach { mode ->
-                val isSelected = mode == currentTheme
-                val label = stringResource(
-                    when (mode) {
-                        ThemeMode.FOLLOW_SYSTEM -> R.string.theme_follow_system
-                        ThemeMode.DARK -> R.string.theme_dark
-                        ThemeMode.LIGHT -> R.string.theme_light
-                    }
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
-                        // Highlight for the current selection, drawn under the ripple.
-                        .background(
-                            if (isSelected) FoamTheme.colors.textPrimary.copy(alpha = 0.12f)
-                            else Color.Transparent
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = FoamTheme.colors.textPrimary),
-                            onClick = {
-                                onThemeSelected(mode)
-                                showModal = false
-                            }
-                        )
-                        .padding(vertical = FoamDimens.paddingMedium),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BasicText(
-                        text = label,
-                        style = FoamTheme.typography.body.copy(
-                            color = FoamTheme.colors.textPrimary,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            textAlign = TextAlign.Center
-                        )
                     )
                 }
             }

@@ -138,7 +138,6 @@ fun AudioSettingsScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
                 FoamCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(FoamDimens.paddingMedium),
