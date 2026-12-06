@@ -545,7 +545,7 @@ fun LyricsEnhanced(
                             accompanimentLineTextStyle = accompanimentTextStyle,
                             phoneticTextStyle = phoneticTextStyle,
                             blendMode = BlendMode.SrcOver,
-                            useBlurEffect = lyricsLineBlur && isReadyToParse,
+                            useBlurEffect = lyricsLineBlur && isReadyToParse && !isManualScrolling,
                             showTranslation = showTranslations,
                             showPhonetic = romanizationPreferences.isEnabled,
                             offset = lyricsViewportOffset,
