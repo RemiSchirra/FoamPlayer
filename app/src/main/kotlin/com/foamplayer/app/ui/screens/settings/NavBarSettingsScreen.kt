@@ -317,10 +317,7 @@ fun NavBarSettingsScreen(
             }
 
             item(key = "header_primary") {
-                NavBarSectionHeader(
-                    title = stringResource(R.string.navbar_main_bar),
-                    description = stringResource(R.string.navbar_main_bar_desc)
-                )
+                NavBarSectionHeader(title = stringResource(R.string.navbar_main_bar))
             }
 
             itemsIndexed(
@@ -363,7 +360,7 @@ fun NavBarSettingsScreen(
             item(key = "header_secondary") {
                 NavBarSectionHeader(
                     title = stringResource(R.string.navbar_second_bar),
-                    description = stringResource(R.string.navbar_second_bar_desc)
+                    modifier = Modifier.padding(top = FoamDimens.spacingLarge)
                 )
             }
 
@@ -408,17 +405,12 @@ fun NavBarSettingsScreen(
 @Composable
 private fun NavBarSectionHeader(
     title: String,
-    description: String,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-        SettingsSectionTitle(text = title)
-        Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-        BasicText(
-            text = description,
-            style = FoamTheme.typography.body
-        )
-    }
+    SettingsSectionTitle(
+        text = title,
+        modifier = modifier.padding(horizontal = FoamDimens.paddingMedium)
+    )
     Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 }
 

@@ -40,7 +40,7 @@ fun PlaybackSettingsScreen(
     val secondsDecimalTemplate = stringResource(R.string.duration_seconds_decimal)
 
     SettingsPage(
-        title = stringResource(R.string.playback),
+        title = stringResource(R.string.effects),
         onBack = onBack
     ) {
         LazyColumn(

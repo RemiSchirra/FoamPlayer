@@ -153,9 +153,7 @@
     <string name="bubble_mode">Mode bulle</string>
     <string name="navbar_corner_radius">Arrondi des coins</string>
     <string name="navbar_main_bar">Barre principale</string>
-    <string name="navbar_main_bar_desc">Glisser pour réordonner et afficher ou masquer les éléments</string>
     <string name="navbar_second_bar">Barre secondaire</string>
-    <string name="navbar_second_bar_desc">Affichée au-dessus de la barre principale quand vous touchez Plus</string>
     <string name="navbar_item_more">Plus</string>
     <string name="expand_navigation">Déployer la navigation</string>
     <string name="collapse_navigation">Réduire la navigation</string>
@@ -214,7 +212,6 @@
 
     <!-- Audio : lecture (fondus + silence inter-pistes) -->
     <string name="effects">Effets</string>
-    <string name="playback">Lecture</string>
     <string name="silence_between_tracks">Silence entre les pistes</string>
     <string name="silence_between_tracks_desc">Attendre entre la fin d\'une piste et le début de la suivante. Désactive l\'enchaînement fondu automatique</string>
 

@@ -154,9 +154,7 @@
     <string name="bubble_mode">Bubble mode</string>
     <string name="navbar_corner_radius">Corner radius</string>
     <string name="navbar_main_bar">Main Bar</string>
-    <string name="navbar_main_bar_desc">Drag to reorder and show or hide items</string>
     <string name="navbar_second_bar">Second Bar</string>
-    <string name="navbar_second_bar_desc">Shown above the main bar when you tap More</string>
     <string name="navbar_item_more">More</string>
     <string name="expand_navigation">Expand navigation</string>
     <string name="collapse_navigation">Collapse navigation</string>
@@ -215,7 +213,6 @@
 
     <!-- Audio settings: playback (fades + inter-track silence) -->
     <string name="effects">Effects</string>
-    <string name="playback">Playback</string>
     <string name="silence_between_tracks">Silence Between Tracks</string>
     <string name="silence_between_tracks_desc">Wait between the end of a track and the start of the next one. Disables the automatic crossfade</string>
 
