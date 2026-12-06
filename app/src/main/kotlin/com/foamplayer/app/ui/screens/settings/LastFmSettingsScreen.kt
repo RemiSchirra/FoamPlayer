@@ -77,13 +77,6 @@ fun LastFmSettingsScreen(
             )
         ) {
             item {
-                Quote(
-                    text = stringResource(R.string.lastfm_disclaimer),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-
                 val username = session?.username?.takeIf { it.isNotBlank() }
 
                 ScrobbleAccountCard(
