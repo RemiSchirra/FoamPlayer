@@ -909,8 +909,8 @@
     <string name="mixes_modifiers">Modificateurs</string>
     <string name="mixes_add_source">Ajouter une source</string>
     <string name="mixes_add_modifier">Ajouter un modificateur</string>
-    <string name="mixes_empty_sources">Aucune source. Ajoutez-en une pour façonner ce mix.</string>
-    <string name="mixes_empty_modifiers">Aucun modificateur. Le mix utilise les scores bruts des sources.</string>
+    <string name="mixes_empty_sources">Aucune source (mix purement aléatoire).</string>
+    <string name="mixes_empty_modifiers">Aucun modificateur.</string>
     <string name="mixes_preview">Aperçu</string>
     <string name="mixes_preview_desc">Titres que ce mix choisirait maintenant.</string>
     <string name="mixes_preview_empty">Aucun titre à prévisualiser pour le moment.</string>
@@ -937,9 +937,9 @@
     <string name="mix_source_not_recently_played">Pas écoutés récemment</string>
     <string name="mix_source_not_recently_played_desc">Uniquement les titres que vous n\'avez pas écoutés depuis un moment.</string>
     <string name="mix_source_favorites">Favoris</string>
-    <string name="mix_source_favorites_desc">Uniquement les titres notés 2 (super like).</string>
+    <string name="mix_source_favorites_desc">Uniquement les titres favoris.</string>
     <string name="mix_source_liked">Aimés</string>
-    <string name="mix_source_liked_desc">Titres notés 1 ou 2, les super likes comptant double.</string>
+    <string name="mix_source_liked_desc">Titres aimés ou favoris.</string>
     <string name="mix_source_forgotten_favorites">Favoris oubliés</string>
     <string name="mix_source_forgotten_favorites_desc">Titres aimés ou favoris que vous n\'avez pas écoutés depuis longtemps.</string>
     <string name="mix_source_recently_added">Ajoutés récemment</string>

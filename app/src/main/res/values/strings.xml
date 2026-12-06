@@ -911,8 +911,8 @@
     <string name="mixes_modifiers">Modifiers</string>
     <string name="mixes_add_source">Add source</string>
     <string name="mixes_add_modifier">Add modifier</string>
-    <string name="mixes_empty_sources">No source yet. Add one to start shaping this mix.</string>
-    <string name="mixes_empty_modifiers">No modifier. The mix uses the sources\' raw scores.</string>
+    <string name="mixes_empty_sources">No source yet (pure random mix).</string>
+    <string name="mixes_empty_modifiers">No modifier.</string>
     <string name="mixes_preview">Preview</string>
     <string name="mixes_preview_desc">Tracks this mix would pick right now.</string>
     <string name="mixes_preview_empty">No track to preview yet.</string>
@@ -939,9 +939,9 @@
     <string name="mix_source_not_recently_played">Not recently played</string>
     <string name="mix_source_not_recently_played_desc">Only tracks you have not played for a while.</string>
     <string name="mix_source_favorites">Favorites</string>
-    <string name="mix_source_favorites_desc">Only tracks rated 2 (super like).</string>
+    <string name="mix_source_favorites_desc">Only favorite tracks.</string>
     <string name="mix_source_liked">Liked</string>
-    <string name="mix_source_liked_desc">Tracks rated 1 or 2, with super likes weighted twice.</string>
+    <string name="mix_source_liked_desc">Liked or favorite tracks.</string>
     <string name="mix_source_forgotten_favorites">Forgotten favorites</string>
     <string name="mix_source_forgotten_favorites_desc">Liked or favorite tracks you have not heard for a long time.</string>
     <string name="mix_source_recently_added">Recently added</string>
