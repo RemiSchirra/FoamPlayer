@@ -42,11 +42,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -64,7 +66,6 @@ import com.foamplayer.app.data.mix.boolParam
 import com.foamplayer.app.data.mix.floatParam
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSliderItem
-import com.foamplayer.app.ui.components.FoamSwitch
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.modals.FoamBottomModal
 import com.foamplayer.app.ui.modals.ModalButton
@@ -353,6 +354,37 @@ private fun MixSelectorCard(
     }
 }
 
+/**
+ * Measures the content at its full size but reports zero height, drawing it
+ * vertically centered on the line it occupies. Lets the + button keep its
+ * full 40 dp touch target without inflating the header row height, which
+ * would add dead space between the section title and the cards below.
+ */
+private fun Modifier.inlineOverlay(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width, 0) {
+        placeable.placeRelative(0, -placeable.height / 2)
+    }
+}
+
+/**
+ * Measures the content at its full size but reports [size], drawing it
+ * centered on that box. Lets an action keep its full touch target without
+ * inflating the row it sits in: the touch area overflows the visual bounds
+ * invisibly, the same trick [inlineOverlay] uses vertically.
+ */
+private fun Modifier.inlineOverlay(size: Dp): Modifier = layout { measurable, _ ->
+    val placeable = measurable.measure(Constraints())
+    val width = size.roundToPx()
+    val height = size.roundToPx()
+    layout(width, height) {
+        placeable.placeRelative(
+            (width - placeable.width) / 2,
+            (height - placeable.height) / 2
+        )
+    }
+}
+
 @Composable
 private fun SectionHeader(
     title: String,
@@ -367,11 +399,13 @@ private fun SectionHeader(
             text = title,
             modifier = Modifier.weight(1f)
         )
-        PickerHeaderButton(
-            icon = Icons.Rounded.Add,
-            contentDescription = addDescription,
-            onClick = onAdd
-        )
+        Box(modifier = Modifier.inlineOverlay()) {
+            PickerHeaderButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = addDescription,
+                onClick = onAdd
+            )
+        }
     }
 }
 
@@ -387,6 +421,11 @@ private fun EmptyCard(text: String) {
 
 // ---------------------------------------------------------------- source card
 
+/**
+ * The weight row doubles as the card header: it is titled with the source
+ * name and the ✕ removing the source sits at its end, so the card leads
+ * with the slider instead of stacking a redundant title above it.
+ */
 @Composable
 private fun SourceCard(
     index: Int,
@@ -397,41 +436,28 @@ private fun SourceCard(
     val source = MixRegistry.source(config.type)
     FoamCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(FoamDimens.paddingMedium),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    BasicText(
-                        text = source?.let { stringResource(it.labelRes) } ?: config.type,
-                        style = FoamTheme.typography.itemTitle
-                    )
-                    source?.let {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        BasicText(
-                            text = stringResource(it.descriptionRes),
-                            style = FoamTheme.typography.body
-                        )
-                    }
-                }
-                PickerHeaderButton(
-                    icon = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.remove),
-                    onClick = { viewModel.removeSource(index, presetName) }
-                )
-            }
-
             SnapSliderItem(
-                title = stringResource(R.string.mixes_weight),
+                title = source?.let { stringResource(it.labelRes) } ?: config.type,
                 initialValue = config.weight.coerceIn(0f, 100f),
                 valueRange = 0f..100f,
                 // Commit snaps to the nearest 5% step (0, 5, ... 100).
                 snapOnRelease = { (it / 5f).roundToInt() * 5f },
                 formatValue = { "${it.roundToInt()}%" },
                 onValueChangeFinished = { viewModel.updateSourceWeight(index, it, presetName) },
-                verticalPadding = FoamDimens.spacingSmall
+                trailing = {
+                    Spacer(modifier = Modifier.width(FoamDimens.paddingMedium))
+                    // The ✕ keeps its full 40 dp touch target but only
+                    // occupies the icon's footprint, so the row stays
+                    // as tall as the title text.
+                    Box(modifier = Modifier.inlineOverlay(FoamDimens.iconMedium)) {
+                        PickerHeaderButton(
+                            icon = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.remove),
+                            onClick = { viewModel.removeSource(index, presetName) }
+                        )
+                    }
+                },
+                verticalPadding = FoamDimens.spacingStandard
             )
 
             source?.params?.forEach { spec ->
@@ -465,43 +491,34 @@ private fun ModifierCard(
                     .padding(FoamDimens.paddingMedium),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    BasicText(
-                        text = modifier?.let { stringResource(it.labelRes) } ?: config.type,
-                        style = FoamTheme.typography.itemTitle
+                BasicText(
+                    text = modifier?.let { stringResource(it.labelRes) } ?: config.type,
+                    style = FoamTheme.typography.itemTitle,
+                    modifier = Modifier.weight(1f)
+                )
+                // Same treatment as the source card: full 40 dp touch
+                // target, icon-only footprint, so the header row keeps
+                // the title text's height.
+                Box(modifier = Modifier.inlineOverlay(FoamDimens.iconMedium)) {
+                    PickerHeaderButton(
+                        icon = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.remove),
+                        onClick = { viewModel.removeModifier(index, presetName) }
                     )
-                    modifier?.let {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        BasicText(
-                            text = stringResource(it.descriptionRes),
-                            style = FoamTheme.typography.body
-                        )
-                    }
                 }
-                FoamSwitch(
-                    checked = config.enabled,
-                    onCheckedChange = { enabled ->
-                        viewModel.setModifierEnabled(index, enabled, presetName)
-                    }
-                )
-                Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
-                PickerHeaderButton(
-                    icon = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.remove),
-                    onClick = { viewModel.removeModifier(index, presetName) }
-                )
             }
 
-            if (config.enabled) {
-                modifier?.params?.forEach { spec ->
-                    ParamControl(
-                        spec = spec,
-                        params = config.params,
-                        onValueChange = { key, value ->
-                            viewModel.updateModifierParam(index, key, value, presetName)
-                        }
-                    )
-                }
+            modifier?.params?.forEach { spec ->
+                ParamControl(
+                    spec = spec,
+                    params = config.params,
+                    // Modifiers render title-only controls; source cards
+                    // keep their parameter descriptions.
+                    showDescription = false,
+                    onValueChange = { key, value ->
+                        viewModel.updateModifierParam(index, key, value, presetName)
+                    }
+                )
             }
         }
     }
@@ -513,8 +530,10 @@ private fun ModifierCard(
 private fun ParamControl(
     spec: MixParamSpec,
     params: Map<String, String>,
-    onValueChange: (String, String) -> Unit
+    onValueChange: (String, String) -> Unit,
+    showDescription: Boolean = true
 ) {
+    val description = if (showDescription) spec.descriptionRes?.let { stringResource(it) } else null
     when (spec.kind) {
         MixParamKind.SLIDER -> {
             val default = spec.default.toFloatOrNull() ?: spec.min
@@ -522,7 +541,7 @@ private fun ParamControl(
             val unit = spec.unitRes?.let { stringResource(it) }
             SnapSliderItem(
                 title = stringResource(spec.labelRes),
-                description = spec.descriptionRes?.let { stringResource(it) },
+                description = description,
                 initialValue = initial,
                 valueRange = spec.min..spec.max,
                 snapOnRelease = { snapToStep(it, spec) },
@@ -537,7 +556,7 @@ private fun ParamControl(
             val default = spec.default.toBooleanStrictOrNull() ?: false
             FoamSwitchItem(
                 title = stringResource(spec.labelRes),
-                description = spec.descriptionRes?.let { stringResource(it) },
+                description = description,
                 checked = params.boolParam(spec.key, default),
                 onCheckedChange = { onValueChange(spec.key, it.toString()) },
                 verticalPadding = FoamDimens.spacingSmall
@@ -560,7 +579,8 @@ private fun SnapSliderItem(
     formatValue: (Float) -> String,
     onValueChangeFinished: (Float) -> Unit,
     description: String? = null,
-    verticalPadding: Dp = FoamDimens.spacingStandard
+    verticalPadding: Dp = FoamDimens.spacingStandard,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     var localValue by remember { mutableFloatStateOf(initialValue) }
     // Re-sync when the setting changes from elsewhere (e.g. the committed
@@ -579,7 +599,8 @@ private fun SnapSliderItem(
         valueDisplay = formatValue(localValue),
         valueRange = valueRange,
         description = description,
-        verticalPadding = verticalPadding
+        verticalPadding = verticalPadding,
+        trailing = trailing
     )
 }
 

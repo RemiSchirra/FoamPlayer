@@ -913,7 +913,6 @@
     <string name="mixes_add_modifier">Add modifier</string>
     <string name="mixes_empty_sources">No source yet. Add one to start shaping this mix.</string>
     <string name="mixes_empty_modifiers">No modifier. The mix uses the sources\' raw scores.</string>
-    <string name="mixes_weight">Weight</string>
     <string name="mixes_preview">Preview</string>
     <string name="mixes_preview_desc">Tracks this mix would pick right now.</string>
     <string name="mixes_preview_empty">No track to preview yet.</string>
@@ -936,7 +935,7 @@
     <string name="mix_source_least_played">Least played</string>
     <string name="mix_source_least_played_desc">Gives unplayed and rarely played tracks the best odds.</string>
     <string name="mix_source_recently_played">Recently played</string>
-    <string name="mix_source_recently_played_desc">Favors tracks you listened to within the selected window.</string>
+    <string name="mix_source_recently_played_desc">Favors tracks you listened to recently.</string>
     <string name="mix_source_not_recently_played">Not recently played</string>
     <string name="mix_source_not_recently_played_desc">Only tracks you have not played for a while.</string>
     <string name="mix_source_favorites">Favorites</string>

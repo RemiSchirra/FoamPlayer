@@ -47,7 +47,6 @@ class MixEngine(private val registry: MixRegistry = MixRegistry) {
         }.filter { (_, config) -> config.weight.isFinite() && config.weight > 0f }
 
         val modifiers = mix.modifiers
-            .filter { it.enabled }
             .mapNotNull { config ->
                 registry.modifier(config.type)?.let { modifier -> modifier to config.params }
             }

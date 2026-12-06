@@ -26,7 +26,13 @@ import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import kotlin.math.roundToInt
 
-/** Settings row with a title, live value readout and a Material slider. */
+/**
+ * Settings row with a title, live value readout and a Material slider.
+ *
+ * [trailing] draws at the end of the title row, after the value readout —
+ * lets callers tuck an action (e.g. a remove button) into the row without
+ * wrapping the slider in an extra container.
+ */
 @Composable
 fun FoamSliderItem(
     title: String,
@@ -40,6 +46,7 @@ fun FoamSliderItem(
     description: String? = null,
     minMaxDisplay: Pair<String, String>? = null,
     verticalPadding: Dp = FoamDimens.spacingStandard,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -61,6 +68,7 @@ fun FoamSliderItem(
                 text = valueDisplay,
                 style = FoamTheme.typography.itemTitle.copy(color = FoamTheme.accentColor)
             )
+            trailing?.invoke()
         }
 
         Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))

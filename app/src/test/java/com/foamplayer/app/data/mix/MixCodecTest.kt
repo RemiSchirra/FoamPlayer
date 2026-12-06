@@ -23,7 +23,6 @@ class MixCodecTest {
         modifiers = listOf(
             MixModifierConfig(
                 type = MixModifierType.NO_REPEAT,
-                enabled = true,
                 params = mapOf("count" to "5")
             )
         )

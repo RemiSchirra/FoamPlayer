@@ -34,12 +34,11 @@ data class MixSourceConfig(
     val params: Map<String, String> = emptyMap()
 )
 
-/** One global rule of a [Mix]. Disabled modifiers stay configured but are ignored. */
+/** One global rule of a [Mix]. */
 @Immutable
 @Serializable
 data class MixModifierConfig(
     val type: String,
-    val enabled: Boolean = true,
     val params: Map<String, String> = emptyMap()
 )
 

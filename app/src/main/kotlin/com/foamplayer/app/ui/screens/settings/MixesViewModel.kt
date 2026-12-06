@@ -255,7 +255,6 @@ class MixesViewModel @Inject constructor(
             mix.copy(
                 modifiers = mix.modifiers + MixModifierConfig(
                     type = type,
-                    enabled = true,
                     params = modifier.params.defaultParams()
                 )
             )
@@ -265,15 +264,6 @@ class MixesViewModel @Inject constructor(
     fun removeModifier(index: Int, presetName: String) =
         editMix(presetName) { mix ->
             mix.copy(modifiers = mix.modifiers.filterIndexed { i, _ -> i != index })
-        }
-
-    fun setModifierEnabled(index: Int, enabled: Boolean, presetName: String) =
-        editMix(presetName) { mix ->
-            mix.copy(
-                modifiers = mix.modifiers.mapIndexed { i, modifier ->
-                    if (i == index) modifier.copy(enabled = enabled) else modifier
-                }
-            )
         }
 
     fun updateModifierParam(index: Int, key: String, value: String, presetName: String) =
