@@ -2,11 +2,9 @@ package com.foamplayer.app.ui.screens.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.viewModelScope
-import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.mix.MixPresets
 import com.foamplayer.app.data.mix.MixSourceType
 import com.foamplayer.app.data.repository.SettingsRepository
-import com.foamplayer.app.data.repository.TrackRepository
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,8 +23,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.mockito.kotlin.mock
-import org.mockito.kotlin.whenever
 
 /**
  * Tests the draft lifecycle of [MixesViewModel]: custom drafts are persisted
@@ -42,7 +38,6 @@ class MixesViewModelTest {
     private lateinit var dataStoreScope: CoroutineScope
     private lateinit var dataStoreFile: File
     private lateinit var settingsRepository: SettingsRepository
-    private lateinit var trackRepository: TrackRepository
     private lateinit var viewModel: MixesViewModel
 
     @Before
@@ -59,8 +54,7 @@ class MixesViewModelTest {
             produceFile = { dataStoreFile }
         )
         settingsRepository = SettingsRepository(dataStore)
-        trackRepository = mock()
-        viewModel = MixesViewModel(settingsRepository, trackRepository)
+        viewModel = MixesViewModel(settingsRepository)
     }
 
     @After
@@ -94,8 +88,6 @@ class MixesViewModelTest {
     @Test
     fun `switching mixes flushes the open draft's unsaved edits`() =
         runTest(testDispatcher) {
-            whenever { trackRepository.getAllTracksOnce() }
-                .thenReturn(emptyList<TrackEntity>())
             viewModel.newMix("Road trip")
             viewModel.addSource(MixSourceType.MOST_PLAYED, "Road trip")
 
@@ -111,8 +103,6 @@ class MixesViewModelTest {
     @Test
     fun `deleting the open draft discards its pending auto-save`() =
         runTest(testDispatcher) {
-            whenever { trackRepository.getAllTracksOnce() }
-                .thenReturn(emptyList<TrackEntity>())
             viewModel.newMix("Ghost")
             viewModel.addSource(MixSourceType.MOST_PLAYED, "Ghost")
             val ghostId = viewModel.draft.value?.id

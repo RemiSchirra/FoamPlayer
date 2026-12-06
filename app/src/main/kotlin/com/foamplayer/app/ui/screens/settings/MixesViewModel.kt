@@ -2,21 +2,17 @@ package com.foamplayer.app.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.mix.Mix
-import com.foamplayer.app.data.mix.MixEngine
 import com.foamplayer.app.data.mix.MixModifierConfig
 import com.foamplayer.app.data.mix.MixPresets
 import com.foamplayer.app.data.mix.MixRegistry
 import com.foamplayer.app.data.mix.MixSourceConfig
 import com.foamplayer.app.data.mix.defaultParams
 import com.foamplayer.app.data.repository.SettingsRepository
-import com.foamplayer.app.data.repository.TrackRepository
 import com.foamplayer.app.data.settings.AppSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.UUID
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,11 +23,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 
 /**
  * Backs the Mixes settings screen: owns the mix being edited (a preset loaded
- * read-only, or a custom mix) and generates the live preview batch.
+ * read-only, or a custom mix).
  *
  * Editing a preset never mutates it: [editMix] clones it into a fresh custom
  * mix first, which is why every edit call takes the localized preset name to
@@ -42,8 +37,7 @@ import kotlinx.coroutines.withContext
  */
 @HiltViewModel
 class MixesViewModel @Inject constructor(
-    private val settingsRepository: SettingsRepository,
-    private val trackRepository: TrackRepository
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = settingsRepository.settings.stateIn(
@@ -52,8 +46,6 @@ class MixesViewModel @Inject constructor(
         initialValue = runBlocking { settingsRepository.settings.first() }
     )
 
-    private val engine = MixEngine()
-
     private val _draft = MutableStateFlow<Mix?>(null)
     val draft: StateFlow<Mix?> = _draft.asStateFlow()
 
@@ -61,11 +53,6 @@ class MixesViewModel @Inject constructor(
     private val _dirty = MutableStateFlow(false)
     val dirty: StateFlow<Boolean> = _dirty.asStateFlow()
 
-    private val _preview = MutableStateFlow<List<TrackEntity>>(emptyList())
-    val preview: StateFlow<List<TrackEntity>> = _preview.asStateFlow()
-
-    private var allTracks: List<TrackEntity> = emptyList()
-    private var previewJob: Job? = null
     private var saveJob: Job? = null
 
     init {
@@ -96,7 +83,6 @@ class MixesViewModel @Inject constructor(
             }
             settingsRepository.setSelectedMixId(resolved.id)
         }
-        refreshPreview()
     }
 
     /** Starts an empty custom mix, flushing the previous draft's unsaved edits. */
@@ -106,7 +92,6 @@ class MixesViewModel @Inject constructor(
         saveJob?.cancel()
         _dirty.value = false
         _draft.value = Mix(id = newCustomId(), name = name)
-        _preview.value = emptyList()
         viewModelScope.launch {
             if (pendingDirty && pending != null && !pending.isPreset) {
                 settingsRepository.saveCustomMix(pending)
@@ -126,7 +111,6 @@ class MixesViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.saveCustomMix(toSave)
             _dirty.value = false
-            refreshPreview()
         }
     }
 
@@ -146,7 +130,6 @@ class MixesViewModel @Inject constructor(
             if (pending?.id == id) {
                 val remaining = settings.value.customMixes.filterNot { it.id == id }
                 _draft.value = MixPresets.resolve(MixPresets.DEFAULT_PRESET_ID, remaining)
-                refreshPreview()
             }
         }
     }
@@ -275,28 +258,9 @@ class MixesViewModel @Inject constructor(
             )
         }
 
-    /** Regenerates the preview batch from the current draft. */
-    fun refreshPreview() {
-        val mix = _draft.value ?: return
-        previewJob?.cancel()
-        previewJob = viewModelScope.launch {
-            if (allTracks.isEmpty()) allTracks = trackRepository.getAllTracksOnce()
-            val tracks = allTracks
-            if (tracks.isEmpty()) {
-                _preview.value = emptyList()
-                return@launch
-            }
-            _preview.value = withContext(Dispatchers.Default) {
-                engine.generate(mix = mix, tracks = tracks, count = PREVIEW_COUNT)
-            }
-        }
-    }
-
     private fun newCustomId(): String = "custom." + UUID.randomUUID()
 
     private companion object {
-        const val PREVIEW_COUNT = 20
-
         /** Debounce of the automatic draft persistence. */
         const val AUTO_SAVE_DELAY_MS = 500L
     }

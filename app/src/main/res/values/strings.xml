@@ -913,10 +913,6 @@
     <string name="mixes_add_modifier">Add modifier</string>
     <string name="mixes_empty_sources">No source yet (pure random mix).</string>
     <string name="mixes_empty_modifiers">No modifier.</string>
-    <string name="mixes_preview">Preview</string>
-    <string name="mixes_preview_desc">Tracks this mix would pick right now.</string>
-    <string name="mixes_preview_empty">No track to preview yet.</string>
-
     <string name="mix_preset_discovery">Discovery</string>
     <string name="mix_preset_discovery_desc">Fresh additions, recent listens and genre favorites.</string>
     <string name="mix_preset_classics">My Classics</string>

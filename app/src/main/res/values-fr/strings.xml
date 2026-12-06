@@ -911,10 +911,6 @@
     <string name="mixes_add_modifier">Ajouter un modificateur</string>
     <string name="mixes_empty_sources">Aucune source (mix purement aléatoire).</string>
     <string name="mixes_empty_modifiers">Aucun modificateur.</string>
-    <string name="mixes_preview">Aperçu</string>
-    <string name="mixes_preview_desc">Titres que ce mix choisirait maintenant.</string>
-    <string name="mixes_preview_empty">Aucun titre à prévisualiser pour le moment.</string>
-
     <string name="mix_preset_discovery">Découverte</string>
     <string name="mix_preset_discovery_desc">Nouveautés, écoutes récentes et genres favoris.</string>
     <string name="mix_preset_classics">Mes classiques</string>

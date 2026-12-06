@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
-import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.mix.Mix
 import com.foamplayer.app.data.mix.MixModifierConfig
 import com.foamplayer.app.data.mix.MixParamDisplay
@@ -74,7 +73,6 @@ import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 /**
  * Mixes settings: choose the active mix (or a preset) and tune its weighted
@@ -88,7 +86,6 @@ fun MixesSettingsScreen(
 ) {
     val settings by viewModel.settings.collectAsState()
     val draft by viewModel.draft.collectAsState()
-    val preview by viewModel.preview.collectAsState()
 
     var showMixPicker by remember { mutableStateOf(false) }
     var showSourcePicker by remember { mutableStateOf(false) }
@@ -133,13 +130,6 @@ fun MixesSettingsScreen(
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     LaunchedEffect(imeVisible) {
         if (!imeVisible) focusManager.clearFocus()
-    }
-
-    // Debounced live preview: a slider release or a structural edit refreshes
-    // the batch, while intermediate states do not pile up engine runs.
-    LaunchedEffect(mix) {
-        delay(250)
-        viewModel.refreshPreview()
     }
 
     SettingsPage(
@@ -264,11 +254,6 @@ fun MixesSettingsScreen(
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 }
                 item { Spacer(modifier = Modifier.height(FoamDimens.spacingLarge)) }
-            }
-
-            item {
-                PreviewCard(tracks = preview)
-                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
         }
     }
@@ -627,67 +612,6 @@ private fun formatParam(value: Float, spec: MixParamSpec, unit: String?): String
             if (rounded % 1f == 0f) "x${rounded.roundToInt()}" else "x$rounded"
         }
     }
-
-// ------------------------------------------------------------------- preview
-
-@Composable
-private fun PreviewCard(tracks: List<TrackEntity>) {
-    FoamCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(FoamDimens.paddingMedium)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            BasicText(
-                text = stringResource(R.string.mixes_preview),
-                style = FoamTheme.typography.itemTitle
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            BasicText(
-                text = stringResource(R.string.mixes_preview_desc),
-                style = FoamTheme.typography.body
-            )
-            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-            if (tracks.isEmpty()) {
-                BasicText(
-                    text = stringResource(R.string.mixes_preview_empty),
-                    style = FoamTheme.typography.caption
-                )
-            } else {
-                tracks.forEachIndexed { index, track ->
-                    PreviewTrackRow(position = index + 1, track = track)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PreviewTrackRow(position: Int, track: TrackEntity) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = FoamDimens.spacingTiny),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BasicText(
-            text = position.toString(),
-            style = FoamTheme.typography.caption,
-            modifier = Modifier.width(24.dp)
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            BasicText(
-                text = track.title,
-                style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textPrimary),
-                maxLines = 1
-            )
-            BasicText(
-                text = track.artist,
-                style = FoamTheme.typography.caption,
-                maxLines = 1
-            )
-        }
-    }
-}
 
 // --------------------------------------------------------------------- modals
 
