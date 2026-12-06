@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -27,12 +29,12 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Save
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,9 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
@@ -58,7 +63,7 @@ import com.foamplayer.app.data.mix.MixSourceConfig
 import com.foamplayer.app.data.mix.boolParam
 import com.foamplayer.app.data.mix.floatParam
 import com.foamplayer.app.ui.components.FoamCard
-import com.foamplayer.app.ui.components.FoamSliderStateItem
+import com.foamplayer.app.ui.components.FoamSliderItem
 import com.foamplayer.app.ui.components.FoamSwitch
 import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.modals.FoamBottomModal
@@ -97,6 +102,38 @@ fun MixesSettingsScreen(
     // Name a preset gets when its first edit clones it into a custom mix.
     val cloneName = stringResource(R.string.mixes_custom_suffix, displayName)
 
+    // All registry entries, so a picker's list can be frozen at open time.
+    val allSourceEntries = MixRegistry.sources.map { source ->
+        RegistryEntry(
+            type = source.type,
+            label = stringResource(source.labelRes),
+            description = stringResource(source.descriptionRes),
+            onSelect = { viewModel.addSource(source.type, cloneName) }
+        )
+    }
+    val allModifierEntries = MixRegistry.modifiers.map { modifier ->
+        RegistryEntry(
+            type = modifier.type,
+            label = stringResource(modifier.labelRes),
+            description = stringResource(modifier.descriptionRes),
+            onSelect = { viewModel.addModifier(modifier.type, cloneName) }
+        )
+    }
+    // Picker lists are frozen when a picker opens: tapping a pick updates the
+    // draft, but the sheet keeps showing the same list while it slides away;
+    // the still-available entries are rebuilt the next time the picker opens.
+    var sourcePickerEntries by remember { mutableStateOf(allSourceEntries) }
+    var modifierPickerEntries by remember { mutableStateOf(allModifierEntries) }
+
+    // The keyboard can be dismissed with the back gesture while the name
+    // field keeps its focus, leaving the caret blinking. Clear focus when
+    // the IME closes; the draft is auto-saved, so there is nothing to commit.
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(imeVisible) {
+        if (!imeVisible) focusManager.clearFocus()
+    }
+
     // Debounced live preview: a slider release or a structural edit refreshes
     // the batch, while intermediate states do not pile up engine runs.
     LaunchedEffect(mix) {
@@ -108,20 +145,11 @@ fun MixesSettingsScreen(
         title = stringResource(R.string.settings_mixes),
         onBack = onBack,
         trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PickerHeaderButton(
-                    icon = Icons.Rounded.Add,
-                    contentDescription = stringResource(R.string.mixes_new),
-                    onClick = { viewModel.newMix(untitled) }
-                )
-                if (!isPreset) {
-                    PickerHeaderButton(
-                        icon = Icons.Rounded.Save,
-                        contentDescription = stringResource(R.string.save),
-                        onClick = { viewModel.saveDraft(untitled) }
-                    )
-                }
-            }
+            PickerHeaderButton(
+                icon = Icons.Rounded.Add,
+                contentDescription = stringResource(R.string.mixes_new),
+                onClick = { viewModel.newMix(untitled) }
+            )
         }
     ) {
         LazyColumn(
@@ -176,8 +204,12 @@ fun MixesSettingsScreen(
             item {
                 SectionHeader(
                     title = stringResource(R.string.mixes_sources),
-                    description = stringResource(R.string.mixes_sources_desc),
-                    onAdd = { showSourcePicker = true },
+                    onAdd = {
+                        sourcePickerEntries = allSourceEntries.filter { entry ->
+                            mix.sources.none { it.type == entry.type }
+                        }
+                        showSourcePicker = true
+                    },
                     addDescription = stringResource(R.string.mixes_add_source)
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -204,8 +236,12 @@ fun MixesSettingsScreen(
             item {
                 SectionHeader(
                     title = stringResource(R.string.mixes_modifiers),
-                    description = stringResource(R.string.mixes_modifiers_desc),
-                    onAdd = { showModifierPicker = true },
+                    onAdd = {
+                        modifierPickerEntries = allModifierEntries.filter { entry ->
+                            mix.modifiers.none { it.type == entry.type }
+                        }
+                        showModifierPicker = true
+                    },
                     addDescription = stringResource(R.string.mixes_add_modifier)
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -255,26 +291,14 @@ fun MixesSettingsScreen(
     RegistryPickerModal(
         visible = showSourcePicker,
         title = stringResource(R.string.mixes_add_source),
-        entries = MixRegistry.sources.map { source ->
-            RegistryEntry(
-                label = stringResource(source.labelRes),
-                description = stringResource(source.descriptionRes),
-                onSelect = { viewModel.addSource(source.type, cloneName) }
-            )
-        },
+        entries = sourcePickerEntries,
         onDismiss = { showSourcePicker = false }
     )
 
     RegistryPickerModal(
         visible = showModifierPicker,
         title = stringResource(R.string.mixes_add_modifier),
-        entries = MixRegistry.modifiers.map { modifier ->
-            RegistryEntry(
-                label = stringResource(modifier.labelRes),
-                description = stringResource(modifier.descriptionRes),
-                onSelect = { viewModel.addModifier(modifier.type, cloneName) }
-            )
-        },
+        entries = modifierPickerEntries,
         onDismiss = { showModifierPicker = false }
     )
 
@@ -309,11 +333,6 @@ private fun MixSelectorCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
-                    text = stringResource(R.string.mixes_selected),
-                    style = FoamTheme.typography.caption
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                BasicText(
                     text = name,
                     style = FoamTheme.typography.titleMedium
                 )
@@ -337,7 +356,6 @@ private fun MixSelectorCard(
 @Composable
 private fun SectionHeader(
     title: String,
-    description: String,
     onAdd: () -> Unit,
     addDescription: String
 ) {
@@ -345,14 +363,10 @@ private fun SectionHeader(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            SettingsSectionTitle(text = title)
-            BasicText(
-                text = description,
-                style = FoamTheme.typography.caption,
-                modifier = Modifier.padding(start = FoamDimens.paddingMedium)
-            )
-        }
+        SettingsSectionTitle(
+            text = title,
+            modifier = Modifier.weight(1f)
+        )
         PickerHeaderButton(
             icon = Icons.Rounded.Add,
             contentDescription = addDescription,
@@ -409,13 +423,14 @@ private fun SourceCard(
                 )
             }
 
-            FoamSliderStateItem(
+            SnapSliderItem(
                 title = stringResource(R.string.mixes_weight),
                 initialValue = config.weight.coerceIn(0f, 100f),
-                onValueChangeFinished = { viewModel.updateSourceWeight(index, it, presetName) },
                 valueRange = 0f..100f,
-                steps = 19,
+                // Commit snaps to the nearest 5% step (0, 5, ... 100).
+                snapOnRelease = { (it / 5f).roundToInt() * 5f },
                 formatValue = { "${it.roundToInt()}%" },
+                onValueChangeFinished = { viewModel.updateSourceWeight(index, it, presetName) },
                 verticalPadding = FoamDimens.spacingSmall
             )
 
@@ -504,14 +519,13 @@ private fun ParamControl(
         MixParamKind.SLIDER -> {
             val default = spec.default.toFloatOrNull() ?: spec.min
             val initial = params.floatParam(spec.key, default).coerceIn(spec.min, spec.max)
-            val intervalCount = ((spec.max - spec.min) / spec.step).roundToInt()
             val unit = spec.unitRes?.let { stringResource(it) }
-            FoamSliderStateItem(
+            SnapSliderItem(
                 title = stringResource(spec.labelRes),
                 description = spec.descriptionRes?.let { stringResource(it) },
                 initialValue = initial,
                 valueRange = spec.min..spec.max,
-                steps = if (intervalCount in 1..20) intervalCount - 1 else null,
+                snapOnRelease = { snapToStep(it, spec) },
                 formatValue = { value -> formatParam(snapToStep(value, spec), spec, unit) },
                 onValueChangeFinished = { value ->
                     onValueChange(spec.key, snapToStep(value, spec).toParamString())
@@ -530,6 +544,43 @@ private fun ParamControl(
             )
         }
     }
+}
+
+/**
+ * Continuous slider row with snap-on-release: dragging is free-form (no
+ * discrete steps) and the thumb, readout and committed value snap to
+ * [snapOnRelease]'s result the moment the finger lifts.
+ */
+@Composable
+private fun SnapSliderItem(
+    title: String,
+    initialValue: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    snapOnRelease: (Float) -> Float,
+    formatValue: (Float) -> String,
+    onValueChangeFinished: (Float) -> Unit,
+    description: String? = null,
+    verticalPadding: Dp = FoamDimens.spacingStandard
+) {
+    var localValue by remember { mutableFloatStateOf(initialValue) }
+    // Re-sync when the setting changes from elsewhere (e.g. the committed
+    // draft write landing after release).
+    LaunchedEffect(initialValue) { localValue = initialValue }
+
+    FoamSliderItem(
+        title = title,
+        value = localValue,
+        onValueChange = { localValue = it },
+        onValueChangeFinished = {
+            val committed = snapOnRelease(localValue)
+            localValue = committed
+            onValueChangeFinished(committed)
+        },
+        valueDisplay = formatValue(localValue),
+        valueRange = valueRange,
+        description = description,
+        verticalPadding = verticalPadding
+    )
 }
 
 private fun snapToStep(value: Float, spec: MixParamSpec): Float {
@@ -638,15 +689,7 @@ private fun MixPickerModal(
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
 
-            BasicText(
-                text = stringResource(R.string.mixes_presets_section),
-                style = FoamTheme.typography.caption,
-                modifier = Modifier.padding(
-                    start = FoamDimens.spacingSmall,
-                    top = FoamDimens.spacingSmall,
-                    bottom = FoamDimens.spacingTiny
-                )
-            )
+            // Flat list: presets first, then the user's custom mixes.
             MixPresets.all().forEach { preset ->
                 PickerRow(
                     label = preset.nameRes?.let { stringResource(it) } ?: preset.name,
@@ -655,25 +698,13 @@ private fun MixPickerModal(
                 )
             }
 
-            if (customMixes.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-                BasicText(
-                    text = stringResource(R.string.mixes_custom_section),
-                    style = FoamTheme.typography.caption,
-                    modifier = Modifier.padding(
-                        start = FoamDimens.spacingSmall,
-                        top = FoamDimens.spacingSmall,
-                        bottom = FoamDimens.spacingTiny
-                    )
+            customMixes.forEach { custom ->
+                PickerRow(
+                    label = custom.name.ifBlank { untitled },
+                    selected = custom.id == currentId,
+                    onClick = { onSelect(custom.id) },
+                    onDelete = { onDelete(custom.id) }
                 )
-                customMixes.forEach { custom ->
-                    PickerRow(
-                        label = custom.name.ifBlank { untitled },
-                        selected = custom.id == currentId,
-                        onClick = { onSelect(custom.id) },
-                        onDelete = { onDelete(custom.id) }
-                    )
-                }
             }
         }
     }
@@ -686,7 +717,7 @@ private fun PickerRow(
     onClick: () -> Unit,
     onDelete: (() -> Unit)? = null
 ) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
@@ -699,25 +730,39 @@ private fun PickerRow(
                 indication = ripple(color = FoamTheme.colors.textPrimary),
                 onClick = onClick
             )
-            .padding(
-                start = FoamDimens.spacingMedium,
-                end = FoamDimens.spacingSmall,
-                top = FoamDimens.paddingMedium,
-                bottom = FoamDimens.paddingMedium
-            ),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        BasicText(
-            text = label,
-            style = FoamTheme.typography.body.copy(
-                color = FoamTheme.colors.textPrimary,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-            ),
-            modifier = Modifier.weight(1f)
-        )
+        // The label (plus a spacer reserving room for the delete button)
+        // drives the row height, so the delete affordance never makes a
+        // "my mixes" row thicker than a preset row.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = FoamDimens.spacingMedium,
+                    end = FoamDimens.spacingSmall,
+                    top = FoamDimens.paddingMedium,
+                    bottom = FoamDimens.paddingMedium
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicText(
+                text = label,
+                style = FoamTheme.typography.body.copy(
+                    color = FoamTheme.colors.textPrimary,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            if (onDelete != null) {
+                Spacer(modifier = Modifier.width(40.dp))
+            }
+        }
+
         if (onDelete != null) {
             Box(
                 modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = FoamDimens.spacingSmall)
                     .size(40.dp)
                     .clip(CircleShape)
                     .clickable(
@@ -762,11 +807,6 @@ private fun MixDeleteConfirmModal(
                         vertical = FoamDimens.spacingTiny
                     )
                 )
-                BasicText(
-                    text = stringResource(R.string.mixes_delete_desc),
-                    style = FoamTheme.typography.body,
-                    modifier = Modifier.padding(horizontal = FoamDimens.paddingSmall)
-                )
                 ModalButton(
                     label = stringResource(R.string.delete),
                     filled = true,
@@ -783,6 +823,7 @@ private fun MixDeleteConfirmModal(
 }
 
 private class RegistryEntry(
+    val type: String,
     val label: String,
     val description: String,
     val onSelect: () -> Unit

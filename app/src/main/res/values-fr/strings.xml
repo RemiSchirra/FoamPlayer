@@ -898,9 +898,6 @@
     <!-- Mixes -->
     <string name="settings_mixes">Mixes</string>
     <string name="settings_backup_feature_mixes">Mixes</string>
-    <string name="mixes_selected">Mix actuel</string>
-    <string name="mixes_presets_section">Préréglages</string>
-    <string name="mixes_custom_section">Vos mixes</string>
     <string name="mixes_preset">Préréglage</string>
     <string name="mixes_custom">Personnalisé</string>
     <string name="mixes_new">Nouveau mix</string>
@@ -908,11 +905,8 @@
     <string name="mixes_name_hint">Nom du mix</string>
     <string name="mixes_custom_suffix">%1$s (personnalisé)</string>
     <string name="mixes_delete_title">Supprimer %1$s ?</string>
-    <string name="mixes_delete_desc">Ce mix est retiré de votre bibliothèque. Le préréglage reste disponible.</string>
     <string name="mixes_sources">Sources</string>
-    <string name="mixes_sources_desc">Chaque source est tirée selon un poids ; les poids sont normalisés automatiquement.</string>
     <string name="mixes_modifiers">Modificateurs</string>
-    <string name="mixes_modifiers_desc">Règles appliquées par-dessus toutes les sources.</string>
     <string name="mixes_add_source">Ajouter une source</string>
     <string name="mixes_add_modifier">Ajouter un modificateur</string>
     <string name="mixes_empty_sources">Aucune source. Ajoutez-en une pour façonner ce mix.</string>

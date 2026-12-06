@@ -900,9 +900,6 @@
     <!-- Mixes -->
     <string name="settings_mixes">Mixes</string>
     <string name="settings_backup_feature_mixes">Mixes</string>
-    <string name="mixes_selected">Current mix</string>
-    <string name="mixes_presets_section">Presets</string>
-    <string name="mixes_custom_section">Your mixes</string>
     <string name="mixes_preset">Preset</string>
     <string name="mixes_custom">Custom</string>
     <string name="mixes_new">New mix</string>
@@ -910,11 +907,8 @@
     <string name="mixes_name_hint">Mix name</string>
     <string name="mixes_custom_suffix">%1$s (custom)</string>
     <string name="mixes_delete_title">Delete %1$s?</string>
-    <string name="mixes_delete_desc">This mix is removed from your library. The preset stays available.</string>
     <string name="mixes_sources">Sources</string>
-    <string name="mixes_sources_desc">Each source is drawn with a weight; weights are normalized automatically.</string>
     <string name="mixes_modifiers">Modifiers</string>
-    <string name="mixes_modifiers_desc">Rules applied on top of every source.</string>
     <string name="mixes_add_source">Add source</string>
     <string name="mixes_add_modifier">Add modifier</string>
     <string name="mixes_empty_sources">No source yet. Add one to start shaping this mix.</string>
