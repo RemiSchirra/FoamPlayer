@@ -928,6 +928,8 @@
     <string name="mix_preset_balanced_desc">A bit of everything, tuned to your listening.</string>
     <string name="mix_preset_surprise">Surprise me</string>
     <string name="mix_preset_surprise_desc">Mostly random, with a nudge toward variety.</string>
+    <string name="mix_preset_radio">Radio</string>
+    <string name="mix_preset_radio_desc">Built around the current track: genre first, then artist, then album, plus a bit of random.</string>
 
     <string name="mix_source_most_played">Most played</string>
     <string name="mix_source_most_played_desc">Weights tracks by how often you play them.</string>

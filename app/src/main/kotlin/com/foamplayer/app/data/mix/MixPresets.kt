@@ -103,6 +103,22 @@ object MixPresets {
                 modifier(MixModifierType.MAX_CONSECUTIVE_ARTIST, "max" to "1"),
                 modifier(MixModifierType.MAX_CONSECUTIVE_GENRE, "max" to "2")
             )
+        ),
+        Mix(
+            id = PRESET_PREFIX + "radio",
+            name = "Radio",
+            nameRes = R.string.mix_preset_radio,
+            descriptionRes = R.string.mix_preset_radio_desc,
+            sources = listOf(
+                source(MixSourceType.SAME_GENRE, 40f),
+                source(MixSourceType.SAME_ARTIST, 30f),
+                source(MixSourceType.SAME_ALBUM, 20f),
+                source(MixSourceType.PURE_RANDOM, 10f)
+            ),
+            modifiers = listOf(
+                modifier(MixModifierType.EXCLUDE_DISLIKED),
+                modifier(MixModifierType.MAX_CONSECUTIVE_ARTIST, "max" to "2")
+            )
         )
     )
 

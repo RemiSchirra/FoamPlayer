@@ -926,6 +926,8 @@
     <string name="mix_preset_balanced_desc">Un peu de tout, ajusté à vos écoutes.</string>
     <string name="mix_preset_surprise">Surprends-moi</string>
     <string name="mix_preset_surprise_desc">Surtout aléatoire, avec un penchant pour la variété.</string>
+    <string name="mix_preset_radio">Radio</string>
+    <string name="mix_preset_radio_desc">Construit autour du morceau en cours : le genre d\'abord, puis l\'artiste, puis l\'album, avec un peu d\'aléatoire.</string>
 
     <string name="mix_source_most_played">Les plus écoutés</string>
     <string name="mix_source_most_played_desc">Pondère les titres selon leur nombre d\'écoutes.</string>
