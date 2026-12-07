@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -123,6 +124,12 @@ private val textFlightFadeSpec = FoamMotion.Spec.sharedElementFlight
 private val ImageMimeTypes = arrayOf("image/*")
 
 /**
+ * The title row scrolls with the content as the lazy containers' first item,
+ * so every playlist sits one lazy index below its display index.
+ */
+private const val PlaylistHeaderOffset = 1
+
+/**
  * The playlists screen: every user playlist as a row or grid cell (per view
  * density), with edit-mode drag reordering (custom order only), create / rename /
  * delete modals and M3U / folder import flows with the missing-songs report.
@@ -186,19 +193,21 @@ fun PlaylistsScreen(
     val lazyListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val lazyGridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() }
 
+    // from/to arrive as lazy-container indices; the scrolling title row is
+    // index 0, so they are shifted back to playlist indices here.
     val dragDropOnMove: (Int, Int) -> Unit = { from, to ->
         displayedPlaylists = displayedPlaylists.toMutableList().apply {
-            add(to, removeAt(from))
+            add(to - PlaylistHeaderOffset, removeAt(from - PlaylistHeaderOffset))
         }
     }
     val listDragState = rememberDragDropListState(
         lazyListState = lazyListState,
-        canMove = { _, to -> to < displayedPlaylists.size },
+        canMove = { _, to -> to >= PlaylistHeaderOffset && to < (displayedPlaylists.size + PlaylistHeaderOffset) },
         onMove = dragDropOnMove
     )
     val gridDragState = rememberDragDropGridState(
         gridState = lazyGridState,
-        canMove = { _, to -> to < displayedPlaylists.size },
+        canMove = { _, to -> to >= PlaylistHeaderOffset && to < (displayedPlaylists.size + PlaylistHeaderOffset) },
         onMove = dragDropOnMove
     )
 
@@ -242,41 +251,23 @@ fun PlaylistsScreen(
 
     val longPressScope = rememberCoroutineScope()
 
+    // No top padding: the lazy viewports must reach the status-bar edge so the
+    // scrolling title row crops there; the 16dp top gap lives in content padding.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(top = 16.dp, start = 8.dp, end = 8.dp)
+            .padding(start = 8.dp, end = 8.dp)
     ) {
-        ScreenTitle(
-            icon = FoamTheme.icons.current.playlists,
-            title = stringResource(R.string.playlists)
-        ) {
-            if (sortMode == CollectionSortMode.CUSTOM) {
-                ScreenTitleActionButton(
-                    icon = Icons.Rounded.Edit,
-                    contentDescription = stringResource(R.string.edit),
-                    tint = if (isEditMode) FoamTheme.accentColor else FoamTheme.colors.textPrimary
-                ) {
-                    isEditMode = !isEditMode
-                }
-            }
-            ScreenTitleActionButton(
-                icon = Icons.Rounded.Add,
-                contentDescription = stringResource(R.string.add)
-            ) {
-                showCreateModal = true
-            }
-            ScreenTitleActionButton(
-                icon = Icons.Rounded.MoreVert,
-                contentDescription = stringResource(R.string.navbar_item_more)
-            ) {
-                showMoreModal = true
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         if (playlists.isEmpty()) {
+            PlaylistsHeader(
+                sortMode = sortMode,
+                isEditMode = isEditMode,
+                onToggleEditMode = { isEditMode = !isEditMode },
+                onCreatePlaylist = { showCreateModal = true },
+                onShowMore = { showMoreModal = true },
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -287,15 +278,36 @@ fun PlaylistsScreen(
                 )
             }
         } else if (displayedPlaylists.isEmpty()) {
+            PlaylistsHeader(
+                sortMode = sortMode,
+                isEditMode = isEditMode,
+                onToggleEditMode = { isEditMode = !isEditMode },
+                onCreatePlaylist = { showCreateModal = true },
+                onShowMore = { showMoreModal = true },
+                modifier = Modifier.padding(top = 16.dp)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
             Box(modifier = Modifier.fillMaxSize())
         } else if (density.isGrid) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(density.gridColumns),
                 state = lazyGridState,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 16.dp)
             ) {
+                // The title row scrolls with the grid as its first full-span item.
+                item(key = "playlists_header", span = { GridItemSpan(maxLineSpan) }) {
+                    PlaylistsHeader(
+                        sortMode = sortMode,
+                        isEditMode = isEditMode,
+                        onToggleEditMode = { isEditMode = !isEditMode },
+                        onCreatePlaylist = { showCreateModal = true },
+                        onShowMore = { showMoreModal = true },
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                }
                 itemsIndexed(displayedPlaylists, key = { _, playlist -> playlist.playlistId }) { index, playlist ->
-                    val isDragging = gridDragState.isItemDragging(index)
+                    val isDragging = gridDragState.isItemDragging(index + PlaylistHeaderOffset)
                     val inFlight = isActiveSharedCollection("playlist", "${playlist.playlistId}")
                     val currentIndex by rememberUpdatedState(index)
                     val liftScale by animateFloatAsState(
@@ -320,7 +332,7 @@ fun PlaylistsScreen(
                                     onDragStart = {
                                         dragOriginIndex = currentIndex
                                         dragReleased = false
-                                        gridDragState.onDragStart(currentIndex)
+                                        gridDragState.onDragStart(currentIndex + PlaylistHeaderOffset)
                                     },
                                     onDrag = { change, dragAmount ->
                                         change.consume()
@@ -330,7 +342,7 @@ fun PlaylistsScreen(
                                         val to = gridDragState.draggedIndex
                                         dragReleased = true
                                         gridDragState.onDragEnd()
-                                        persistReorder(to, dragOriginIndex)
+                                        persistReorder(to?.minus(PlaylistHeaderOffset), dragOriginIndex)
                                         dragOriginIndex = null
                                     },
                                     onDragCancel = {
@@ -358,7 +370,7 @@ fun PlaylistsScreen(
                                     Modifier.graphicsLayer {
                                         val itemInfo = if (isDragging) {
                                             lazyGridState.layoutInfo.visibleItemsInfo
-                                                .firstOrNull { it.index == index }
+                                                .firstOrNull { it.index == index + PlaylistHeaderOffset }
                                         } else {
                                             null
                                         }
@@ -389,10 +401,24 @@ fun PlaylistsScreen(
         } else {
             LazyColumn(
                 state = lazyListState,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                // The viewport must reach the status-bar edge so the scrolling
+                // title row crops there; the 16dp top gap is content padding.
+                contentPadding = PaddingValues(top = 16.dp)
             ) {
+                // The title row scrolls with the list as its first item.
+                item(key = "playlists_header") {
+                    PlaylistsHeader(
+                        sortMode = sortMode,
+                        isEditMode = isEditMode,
+                        onToggleEditMode = { isEditMode = !isEditMode },
+                        onCreatePlaylist = { showCreateModal = true },
+                        onShowMore = { showMoreModal = true },
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
+                }
                 itemsIndexed(displayedPlaylists, key = { _, playlist -> playlist.playlistId }) { index, playlist ->
-                    val isDragging = listDragState.isItemDragging(index)
+                    val isDragging = listDragState.isItemDragging(index + PlaylistHeaderOffset)
                     val inFlight = isActiveSharedCollection("playlist", "${playlist.playlistId}")
                     val currentIndex by rememberUpdatedState(index)
                     val liftScale by animateFloatAsState(
@@ -423,7 +449,7 @@ fun PlaylistsScreen(
                                     Modifier.graphicsLayer {
                                         translationY = if (isDragging) {
                                             val itemInfo = lazyListState.layoutInfo.visibleItemsInfo
-                                                .firstOrNull { it.index == index }
+                                                .firstOrNull { it.index == index + PlaylistHeaderOffset }
                                             if (itemInfo != null) {
                                                 listDragState.draggingItemTop - itemInfo.offset
                                             } else {
@@ -446,14 +472,14 @@ fun PlaylistsScreen(
                                         onDragStart = {
                                             dragOriginIndex = currentIndex
                                             dragReleased = false
-                                            listDragState.onDragStart(currentIndex)
+                                            listDragState.onDragStart(currentIndex + PlaylistHeaderOffset)
                                         },
                                         onDrag = listDragState::onDrag,
                                         onDragEnd = {
                                             val to = listDragState.draggedIndex
                                             dragReleased = true
                                             listDragState.onDragEnd()
-                                            persistReorder(to, dragOriginIndex)
+                                            persistReorder(to?.minus(PlaylistHeaderOffset), dragOriginIndex)
                                             dragOriginIndex = null
                                         },
                                         onDragCancel = {
@@ -616,6 +642,49 @@ fun PlaylistsScreen(
             onCancel = { viewModel.cancelMissingSongs() },
             onImportFolder = { viewModel.importMissingFolderAndCreate() }
         )
+    }
+}
+
+/**
+ * The playlists page's title row: edit (custom order only), add and more
+ * actions. Placed as the lazy containers' first item so it scrolls with the
+ * content, or rendered statically when no list is shown.
+ */
+@Composable
+private fun PlaylistsHeader(
+    sortMode: CollectionSortMode,
+    isEditMode: Boolean,
+    onToggleEditMode: () -> Unit,
+    onCreatePlaylist: () -> Unit,
+    onShowMore: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    ScreenTitle(
+        icon = FoamTheme.icons.current.playlists,
+        title = stringResource(R.string.playlists),
+        modifier = modifier
+    ) {
+        if (sortMode == CollectionSortMode.CUSTOM) {
+            ScreenTitleActionButton(
+                icon = Icons.Rounded.Edit,
+                contentDescription = stringResource(R.string.edit),
+                tint = if (isEditMode) FoamTheme.accentColor else FoamTheme.colors.textPrimary
+            ) {
+                onToggleEditMode()
+            }
+        }
+        ScreenTitleActionButton(
+            icon = Icons.Rounded.Add,
+            contentDescription = stringResource(R.string.add)
+        ) {
+            onCreatePlaylist()
+        }
+        ScreenTitleActionButton(
+            icon = Icons.Rounded.MoreVert,
+            contentDescription = stringResource(R.string.navbar_item_more)
+        ) {
+            onShowMore()
+        }
     }
 }
 
