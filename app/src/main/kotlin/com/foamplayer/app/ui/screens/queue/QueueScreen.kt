@@ -425,7 +425,7 @@ private fun QueueHeaderRow(
     val durationText = remember(durationMs) { TimeUtils.formatDurationLong(durationMs) }
 
     Row(
-        modifier = modifier.padding(top = FoamDimens.spacingTiny, bottom = FoamDimens.spacingTiny),
+        modifier = modifier.padding(bottom = FoamDimens.spacingTiny),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
