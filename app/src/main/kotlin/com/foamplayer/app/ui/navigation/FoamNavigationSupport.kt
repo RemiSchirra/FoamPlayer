@@ -50,7 +50,7 @@ internal const val SubScreenSlideFraction = 0.15f
 
 /**
  * Peak alpha of the theme-aware scrim drawn behind the bottom chrome (app nav
- * bar, mini player card and the system navigation bar's inset). 0.5 at the very
+ * bar, mini player card and the system navigation bar's inset). 0.9 at the very
  * bottom edge of the screen, fading to fully transparent at the top of the bar
  * zone (see the layer in [FoamNavHost]).
  */

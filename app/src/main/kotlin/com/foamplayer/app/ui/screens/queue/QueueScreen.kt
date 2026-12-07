@@ -250,7 +250,7 @@ fun QueueScreen(
         modifier = modifier
             .fillMaxSize()
             .background(backgroundColor)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = FoamDimens.paddingMedium)
     ) {
         QueueHeaderRow(
             tracks = displayedItems,
@@ -268,8 +268,8 @@ fun QueueScreen(
 
         // The top fade is kept short and its padding minimal so the first row sits close
         // to the header; the bottom keeps the longer fade (no header above it to crowd).
-        val topFadeHeight = 8.dp
-        val bottomFadeHeight = 24.dp
+        val topFadeHeight = FoamDimens.spacingSmall
+        val bottomFadeHeight = FoamDimens.spacingLarge
 
         LazyColumn(
             state = lazyListState,
@@ -375,7 +375,7 @@ fun QueueScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
         // Rendered in its own window, so composition placement doesn't matter. The
         // dialog window is full-screen and edge-to-edge like the activity, so the

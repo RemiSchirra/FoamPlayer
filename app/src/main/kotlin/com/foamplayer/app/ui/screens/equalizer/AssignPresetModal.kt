@@ -28,6 +28,7 @@ import com.foamplayer.app.audio.dsp.AssignedDeviceKind
 import com.foamplayer.app.audio.dsp.PresetAssignments
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.ui.modals.FoamBottomModal
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 
 /**
@@ -62,7 +63,7 @@ internal fun AssignPresetModal(
                 text = stringResource(R.string.eq_assign_preset_title, presetName.orEmpty()),
                 style = FoamTheme.typography.titleMedium
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
             val track = currentTrack
             if (track != null) {
@@ -124,12 +125,12 @@ internal fun AssignPresetModal(
                 }
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             BasicText(
                 text = stringResource(R.string.eq_assign_note),
                 style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
         }
     }
 }
@@ -144,7 +145,7 @@ private fun AssignRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = FoamTheme.colors.textPrimary)
@@ -163,7 +164,7 @@ private fun AssignRow(
                 uncheckedColor = FoamTheme.colors.textSecondary
             )
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         BasicText(
             text = title,
             style = FoamTheme.typography.body,

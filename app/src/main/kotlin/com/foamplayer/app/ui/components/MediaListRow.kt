@@ -81,6 +81,7 @@ import com.foamplayer.app.ui.navigation.collectionFlightConfig
 import com.foamplayer.app.ui.navigation.isActiveSharedCollectionFlightKey
 import com.foamplayer.app.ui.screens.player.immersiveArtFadeSpan
 import com.foamplayer.app.ui.screens.player.PlayerDimens
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAutomaticColorEnabled
@@ -933,7 +934,7 @@ internal fun MediaListRow(
                 artworkContent()
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         }
 
         Column(modifier = Modifier.weight(1f)) {

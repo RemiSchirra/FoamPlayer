@@ -64,6 +64,7 @@ import com.foamplayer.app.lyrics.LyricsUtils.providedTranslationTextForEntry
 import com.foamplayer.app.lyrics.LyricsUtils.romanizeLyricsLine
 import com.foamplayer.app.lyrics.LyricsUtils.romanizeLyricsWordWithLineContext
 import com.foamplayer.app.lyrics.LyricsUtils.shouldRomanizeLyricsLine
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import kotlinx.coroutines.withContext
 import java.text.BreakIterator
@@ -450,7 +451,7 @@ fun LyricsEnhanced(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(bottom = 12.dp),
+                .padding(bottom = FoamDimens.spacingMedium),
     ) {
         when {
             isPreparingLyrics -> {
@@ -470,7 +471,7 @@ fun LyricsEnhanced(
                     Text(
                         text = noLyricsText,
                         style = FoamTheme.typography.titleMedium,
-                        color = textColor.copy(alpha = 0.6f),
+                        color = FoamTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -484,7 +485,7 @@ fun LyricsEnhanced(
                     Text(
                         text = noLyricsText,
                         style = FoamTheme.typography.titleMedium,
-                        color = textColor.copy(alpha = 0.6f),
+                        color = FoamTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -498,7 +499,7 @@ fun LyricsEnhanced(
                     Text(
                         text = noLyricsText,
                         style = FoamTheme.typography.titleMedium,
-                        color = textColor.copy(alpha = 0.6f),
+                        color = FoamTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -514,7 +515,7 @@ fun LyricsEnhanced(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 24.dp),
+                                .padding(horizontal = FoamDimens.paddingLarge),
                     )
                 }
             }
@@ -553,7 +554,7 @@ fun LyricsEnhanced(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 4.dp),
+                                    .padding(horizontal = FoamDimens.spacingTiny),
                         )
                     }
                 }

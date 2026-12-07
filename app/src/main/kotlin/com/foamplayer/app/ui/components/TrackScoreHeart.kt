@@ -89,10 +89,7 @@ fun TrackScoreHeart(
             popScale.snapTo(0.55f)
             popScale.animateTo(
                 1f,
-                spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
+                FoamMotion.Springs.POP
             )
         }
     }

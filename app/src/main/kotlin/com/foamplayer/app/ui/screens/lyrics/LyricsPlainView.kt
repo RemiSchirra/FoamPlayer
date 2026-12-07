@@ -26,6 +26,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 
 /**
@@ -85,7 +86,7 @@ internal fun PlainLyricsView(
         state = listState,
         modifier = modifier,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingTiny),
     ) {
         items(
             items = lines.items,
@@ -112,7 +113,7 @@ private fun PlainLyricLineItem(
         .fillMaxWidth()
         .heightIn(min = 48.dp)
         .clickable { }
-        .padding(vertical = 8.dp)
+        .padding(vertical = FoamDimens.paddingSmall)
 
     if (line.translation != null) {
         Column(modifier = modifier) {

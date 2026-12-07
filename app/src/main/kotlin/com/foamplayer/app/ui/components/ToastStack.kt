@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.foamplayer.app.toast.ToastCenter
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurface
@@ -171,12 +172,12 @@ private const val ToastMinScale = 0.8f
 /** Pill grows from / shrinks toward its bottom edge, where it sits on the stack. */
 private val ToastTransformOrigin = TransformOrigin(0.5f, 1f)
 
-private val ToastHorizontalPadding = 16.dp
+private val ToastHorizontalPadding = FoamDimens.paddingMedium
 
 /** Screen-edge padding around the stack, so toasts never touch the sides. */
-private val ToastScreenEdgePadding = 24.dp
+private val ToastScreenEdgePadding = FoamDimens.paddingLarge
 
 /** Long toasts wrap instead of stretching across the screen. */
 private val ToastMaxWidth = 360.dp
 private val ToastVerticalPadding = 10.dp
-private val ToastSpacing = 8.dp
+private val ToastSpacing = FoamDimens.spacingSmall

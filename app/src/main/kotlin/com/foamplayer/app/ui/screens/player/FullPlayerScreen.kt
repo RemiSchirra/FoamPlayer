@@ -913,10 +913,10 @@ fun FullPlayerScreen(
                     upTransition.AnimatedVisibility(
                         visible = { it },
                         enter = fadeIn(tween(FoamMotion.Duration.SMOOTH)) +
-                                slideInVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / 6 } +
+                                slideInVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / PlayerDimens.headerSlideDivisor } +
                                 scaleIn(tween(FoamMotion.Duration.SMOOTH), initialScale = 0.95f),
                         exit = fadeOut(tween(FoamMotion.Duration.SMOOTH)) +
-                                slideOutVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / 6 } +
+                                slideOutVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / PlayerDimens.headerSlideDivisor } +
                                 scaleOut(tween(FoamMotion.Duration.SMOOTH), targetScale = 0.95f),
                         modifier = Modifier
                             .fillMaxSize()

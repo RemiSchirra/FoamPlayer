@@ -1,8 +1,6 @@
 package com.foamplayer.app.ui.screens.player
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.TargetedFlingBehavior
 import androidx.compose.foundation.pager.PagerState
@@ -11,6 +9,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.foamplayer.app.ui.theme.FoamMotion
 import kotlin.math.abs
 
 /** Stock pager fling threshold: slower releases snap to the nearest page. */
@@ -73,10 +72,7 @@ private class PagerEffectFlingBehavior(
             initialValue = 0f,
             targetValue = distancePx,
             initialVelocity = initialVelocity,
-            animationSpec = spring(
-                stiffness = Spring.StiffnessMediumLow,
-                visibilityThreshold = 1f
-            )
+            animationSpec = FoamMotion.Springs.SHEET_SETTLE
         ) { value, _ ->
             // Stay between the start and the snap position.
             val clamped = value.coerceIn(low, high)

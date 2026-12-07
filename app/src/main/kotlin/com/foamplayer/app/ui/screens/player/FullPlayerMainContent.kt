@@ -190,7 +190,7 @@ internal fun SharedTransitionScope.MainPlayerContent(
         modifier = Modifier.fillMaxSize().padding(top = PlayerDimens.screenPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
         // Shared drag preview of the seek bar: mirrored by [PlaybackProgressSlider] while
         // the finger is down, read by [TonearmOverlay] so the arm follows a seek drag in
@@ -707,7 +707,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = anchorPageAlpha() }
@@ -724,7 +724,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 onClick = { onOpenAlbum(pageTrack) },
                                 onLongClick = { onOpenArtist(pageTrack) }
                             )
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .padding(horizontal = FoamDimens.paddingSmall, vertical = FoamDimens.paddingSmall)
                     ) {
                         MarqueeText(
                             text = pageTrack.title,
@@ -875,7 +875,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                         NoAlbumArtPlaceholder()
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -887,7 +887,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 onClick = { onOpenAlbum(track) },
                                 onLongClick = { onOpenArtist(track) }
                             )
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .padding(horizontal = FoamDimens.paddingSmall, vertical = FoamDimens.paddingSmall)
                     ) {
                         MarqueeText(
                             text = track.title,
@@ -1339,11 +1339,11 @@ internal fun PlaybackProgressSlider(
                 if (audioInfoText != null) {
                     BasicText(
                         text = audioInfoText,
-                        style = labelStyle.copy(color = FoamTheme.typography.body.color),
+                        style = labelStyle.copy(color = FoamTheme.colors.textSecondary),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = FoamDimens.paddingSmall)
                             .pressShrink(infoInteractions)
                             .clickable(
                                 interactionSource = infoInteractions,

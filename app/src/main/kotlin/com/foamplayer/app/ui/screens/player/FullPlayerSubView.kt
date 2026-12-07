@@ -363,7 +363,7 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                 indication = ripple(color = FoamTheme.colors.textPrimary),
                 onClick = onBack
             )
-            .padding(8.dp),
+            .padding(FoamDimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Animate the song coming in
@@ -428,7 +428,7 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                         NoAlbumArtPlaceholder()
                     }
                 }
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
                 Column(modifier = Modifier.weight(1f)) {
                     MarqueeText(
                         text = headerTrack.title,

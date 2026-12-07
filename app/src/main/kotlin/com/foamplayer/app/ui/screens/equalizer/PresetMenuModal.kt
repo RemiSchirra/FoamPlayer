@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.foamplayer.app.R
 import com.foamplayer.app.ui.modals.FoamBottomModal
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 
 /**
@@ -57,7 +58,7 @@ internal fun PresetMenuModal(
                     tint = FoamTheme.colors.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
                 BasicText(
                     text = presetName.orEmpty(),
                     style = FoamTheme.typography.titleMedium,
@@ -65,7 +66,7 @@ internal fun PresetMenuModal(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
             PresetMenuRow(
                 icon = Icons.Rounded.Edit,
@@ -77,7 +78,7 @@ internal fun PresetMenuModal(
                 label = stringResource(R.string.eq_preset_menu_assign),
                 onClick = onAssign
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
         }
     }
 }
@@ -92,13 +93,13 @@ private fun PresetMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = FoamTheme.colors.textPrimary),
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = FoamDimens.spacingMedium, vertical = FoamDimens.spacingMedium),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -107,7 +108,7 @@ private fun PresetMenuRow(
             tint = FoamTheme.colors.textPrimary,
             modifier = Modifier.size(20.dp)
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         BasicText(
             text = label,
             style = FoamTheme.typography.body.copy(

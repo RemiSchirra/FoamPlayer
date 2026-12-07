@@ -13,9 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
@@ -233,10 +231,7 @@ class CollectionHeroOverscroll(private val scope: CoroutineScope) {
                     animate(
                         initialValue = pull.floatValue,
                         targetValue = 0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMediumLow
-                        )
+                        animationSpec = FoamMotion.Springs.SHEET_SETTLE
                     ) { value, _ -> pull.floatValue = value }
                 }
             }
@@ -856,7 +851,7 @@ private fun CollectionHeroCompact(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp)
+            .padding(FoamDimens.paddingMedium)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -962,7 +957,7 @@ private fun CollectionHeroNormal(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = FoamDimens.paddingMedium)
                 .aspectRatio(1f)
                 .collectionHeroSharedArtwork(
                     sharedTransitionScope = sharedTransitionScope,
@@ -987,8 +982,8 @@ private fun CollectionHeroNormal(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .padding(top = 16.dp),
+                .padding(horizontal = FoamDimens.paddingMedium)
+                .padding(top = FoamDimens.paddingMedium),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             CollectionHeroTexts(
@@ -1235,7 +1230,7 @@ private fun CollectionHeroOverlayContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = FoamDimens.paddingMedium),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     ) {
         CollectionHeroTexts(
@@ -1791,7 +1786,7 @@ private fun CollectionHeroSearchBar(
                 .padding(top = 8.dp)
                 .clip(CircleShape)
                 .foamSurface(alpha = 0.55f)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingMedium),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicTextField(

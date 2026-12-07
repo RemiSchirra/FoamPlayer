@@ -67,7 +67,7 @@ private const val MountStaggerStepMs = 40
 /** Cap on the stagger delay so a long list never feels like it is waiting. */
 private const val MaxMountStaggerMs = 240
 /** How far a mount row drifts up while fading in. */
-private val MountDriftDp = 12.dp
+private val MountDriftDp = FoamDimens.spacingMedium
 
 /**
  * Bottom sheet behind the player's "Play on" cast button: a header (cast icon +

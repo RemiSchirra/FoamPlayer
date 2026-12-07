@@ -109,7 +109,7 @@ private val NavBarSlotAnimation = tween<Float>(FoamMotion.Duration.STANDARD, eas
 /** [NavBarSlotAnimation] for Dp values. */
 private val NavBarSlotDpAnimation = tween<Dp>(FoamMotion.Duration.STANDARD, easing = FoamMotion.Easings.STANDARD)
 
-/** Alpha of the bubble mode's selection pill (semi-transparent textPrimary). */
+/** Alpha of the bubble mode's selection pill (semi-transparent accent color). */
 private const val NavBarBubbleAlpha = 0.15f
 
 /** Fade of the player-open lift: in on grab, out on a release that keeps the player open. */

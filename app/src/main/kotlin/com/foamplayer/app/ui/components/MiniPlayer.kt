@@ -69,6 +69,7 @@ import com.foamplayer.app.ui.navigation.LocalNavBarShader
 import com.foamplayer.app.ui.navigation.NavBarDimens
 import com.foamplayer.app.ui.navigation.drawShaderSurface
 import com.foamplayer.app.ui.screens.player.PlayerDimens
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAccentTintState
@@ -834,7 +835,7 @@ fun MiniPlayer(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = NavBarDimens.MiniPlayerCardVerticalPadding)
+                .padding(horizontal = FoamDimens.spacingMedium, vertical = NavBarDimens.MiniPlayerCardVerticalPadding)
         ) {
             if (showContainer) {
                 MiniPlayerContainer(
@@ -972,7 +973,7 @@ fun MiniPlayer(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
                                 key(titleSharedState, artistSharedState) {
                                     Column(modifier = Modifier.weight(1f)) {
@@ -1009,7 +1010,7 @@ fun MiniPlayer(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
 
                         with(sharedTransitionScope) {
                             MiniPlayerPlayPauseButton(
@@ -1018,7 +1019,7 @@ fun MiniPlayer(
                                 animatedVisibilityScope = animatedVisibilityScope,
                                 useSharedElements = useSharedElements,
                                 onPlayPauseClick = onPlayPauseClick,
-                                modifier = Modifier.padding(end = 4.dp)
+                                modifier = Modifier.padding(end = FoamDimens.spacingTiny)
                             )
                         }
                     }

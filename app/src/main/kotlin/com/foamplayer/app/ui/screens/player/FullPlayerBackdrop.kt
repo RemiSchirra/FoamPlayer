@@ -46,6 +46,7 @@ import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
 import com.foamplayer.app.ui.components.AlbumArtRequestSize
 import com.foamplayer.app.ui.components.buildGradientImage
 import com.foamplayer.app.ui.components.fullResAlbumArtRequest
+import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
@@ -195,7 +196,7 @@ internal fun DynamicAlbumArtBackground(
         .data(if (isEmbedded) EmbeddedAlbumArt(path.toUri()) else path)
         .size(AlbumArtRequestSize)
         .memoryCacheKey(albumArtMemoryCacheKey(path))
-        .crossfade(if (hasShownArtwork) 300 else 0)
+        .crossfade(if (hasShownArtwork) FoamMotion.Duration.SMOOTH else 0)
         .build()
 
     Box(modifier = modifier) {
@@ -263,7 +264,7 @@ internal fun CustomImageBackground(
             val request = remember(imageUri) {
                 ImageRequest.Builder(context)
                     .data(imageUri.toUri())
-                    .crossfade(if (hasShownImage) 300 else 0)
+                    .crossfade(if (hasShownImage) FoamMotion.Duration.SMOOTH else 0)
                     .build()
             }
             AsyncImage(

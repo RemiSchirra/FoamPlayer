@@ -65,6 +65,7 @@ import com.foamplayer.app.constants.MediaDensity
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.ui.modals.LocalTrackFoamModalState
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
@@ -630,7 +631,7 @@ fun TrackListItem(
             trailingContent = {
                 // Score indicator: informational only, so taps stay on the row.
                 if (track.score != 0) {
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
                     val (scoreIcon, _) = trackScoreVisual(track.score)
                     Icon(
@@ -648,7 +649,7 @@ fun TrackListItem(
                     exit = fadeOut(animationSpec = tween(FoamMotion.Duration.SWIFT)) +
                             shrinkHorizontally(animationSpec = tween(FoamMotion.Duration.SWIFT))
                 ) {
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
                     val dragHandleInteractionSource = remember { MutableInteractionSource() }
                     Column(
@@ -657,8 +658,8 @@ fun TrackListItem(
                                 interactionSource = dragHandleInteractionSource,
                                 indication = null
                             ) {/* Consume the click */}
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(FoamDimens.paddingSmall),
+                        verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingTiny),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         repeat(2) {

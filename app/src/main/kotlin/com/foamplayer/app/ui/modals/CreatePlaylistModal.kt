@@ -497,7 +497,7 @@ private fun SourceOptionRow(
                     color = if (selected) FoamTheme.accentColor else FoamTheme.colors.textSecondary,
                     shape = CircleShape
                 )
-                .padding(4.dp),
+                .padding(FoamDimens.spacingTiny),
             contentAlignment = Alignment.Center
         ) {
             if (selected) {
