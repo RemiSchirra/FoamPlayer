@@ -23,6 +23,14 @@ fun credential(name: String): String =
 fun buildConfigString(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+val appVersionName = "2.1.0"
+val appVersionCode: Int = appVersionName.split(".").let { p ->
+    val major = p.getOrNull(0)?.toIntOrNull() ?: 0
+    val minor = p.getOrNull(1)?.toIntOrNull() ?: 0
+    val patch = p.getOrNull(2)?.toIntOrNull() ?: 0
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "com.foamplayer.app"
     compileSdk = 36
@@ -31,8 +39,8 @@ android {
         applicationId = "com.foamplayer.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "2.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
