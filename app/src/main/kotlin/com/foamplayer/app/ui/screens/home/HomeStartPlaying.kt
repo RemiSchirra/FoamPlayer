@@ -56,9 +56,11 @@ import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.data.scanner.ArtistCover
 import com.foamplayer.app.ui.components.AlbumArtRequestSize
 import com.foamplayer.app.ui.components.MediaArtKind
+import com.foamplayer.app.ui.components.MediaGridCellPadding
 import com.foamplayer.app.ui.components.NoAlbumArtLetter
 import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
 import com.foamplayer.app.ui.components.mediaArtPlaceholderIcon
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
@@ -66,7 +68,14 @@ import kotlinx.coroutines.launch
 
 private val StartPlayingGridSpacing = 8.dp
 private val StartPlayingGridPadding = 8.dp
-private val StartPlayingRowEdgePadding = 24.dp
+
+/** Left edge of the random sections: titles share the Home rows' paddingMedium edge. */
+private val StartPlayingRowEdgePadding = FoamDimens.paddingMedium
+
+/** Grid inset: the cards' art bleeds to the cell edge, so it sits one
+ *  [MediaGridCellPadding] right of the title edge — matching the Home rows'
+ *  card art, which carries the same breathing room inside its cell. */
+private val StartPlayingGridEdgePadding = StartPlayingRowEdgePadding + MediaGridCellPadding
 private val StartPlayingHeaderButtonGap = 16.dp
 private val StartPlayingHeaderSpacing = 4.dp
 private val StartPlayingArtSize = 40.dp
@@ -117,7 +126,7 @@ internal fun StartPlayingSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(StartPlayingCardSize * 3 + StartPlayingGridSpacing * 2),
-            contentPadding = PaddingValues(horizontal = StartPlayingRowEdgePadding - StartPlayingGridPadding),
+            contentPadding = PaddingValues(horizontal = StartPlayingGridEdgePadding),
             verticalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             horizontalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             userScrollEnabled = false
@@ -157,7 +166,7 @@ internal fun RandomAlbumsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(StartPlayingCardSize * 3 + StartPlayingGridSpacing * 2),
-            contentPadding = PaddingValues(horizontal = StartPlayingRowEdgePadding - StartPlayingGridPadding),
+            contentPadding = PaddingValues(horizontal = StartPlayingGridEdgePadding),
             verticalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             horizontalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             userScrollEnabled = false
@@ -200,7 +209,7 @@ internal fun RandomArtistsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(StartPlayingCardSize * 3 + StartPlayingGridSpacing * 2),
-            contentPadding = PaddingValues(horizontal = StartPlayingRowEdgePadding - StartPlayingGridPadding),
+            contentPadding = PaddingValues(horizontal = StartPlayingGridEdgePadding),
             verticalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             horizontalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             userScrollEnabled = false

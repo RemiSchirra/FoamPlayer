@@ -48,10 +48,12 @@ import com.foamplayer.app.R
 import com.foamplayer.app.constants.CollectionHeroTarget
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.ui.navigation.isActiveSharedCollectionFlightKey
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 
-private val HomeRowEdgePadding = 12.dp
+/** Left edge of every Home section: titles and cards share FoamDimens.paddingMedium. */
+private val HomeRowEdgePadding = FoamDimens.paddingMedium
 private val HomeRowHeaderButtonGap = 16.dp
 
 /** Cards sit flush: the press highlight spans the full card, so no gap. */
