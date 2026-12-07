@@ -7,12 +7,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import com.foamplayer.app.ui.theme.FoamMotion
+import com.foamplayer.app.ui.theme.FoamTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -124,7 +122,8 @@ fun TrackScoreBurstOverlay(
 ) {
     val arcHeightPx = with(LocalDensity.current) { FlightArcHeight.toPx() }
 
-    val icon: ImageVector = if (spec.score == 2) Icons.Filled.AutoAwesome else Icons.Filled.Favorite
+    val icons = FoamTheme.icons.current
+    val icon: ImageVector = if (spec.score == 2) icons.star else icons.heart
     // Drawn in the draw phase so the tint can follow the pop spring per frame.
     val iconPainter = rememberVectorPainter(icon)
     // The tint the icon takes at the pop's overshoot: pink for the heart burst,

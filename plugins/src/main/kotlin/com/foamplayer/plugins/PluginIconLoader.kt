@@ -17,11 +17,14 @@ import org.xmlpull.v1.XmlPullParser
  *
  * Role icons are usually SVGs. The parser covers the subset icon packs use:
  * `path` elements (plus circles, rectangles, lines and polygons), viewBox,
- * fill/stroke flags, opacities and fill rules. Colors are discarded because
- * the app tints icons itself, but fill/stroke opacities are kept so shapes
- * like translucent badges still read correctly under the tint. Raster role
- * icons are not representable as an ImageVector and fall back to the default
- * pack; they still work as plugin banners/previews.
+ * fill/stroke flags, opacities and fill rules. Paint attributes inherit the
+ * SVG way: a path without its own `fill`/`stroke` falls back to the enclosing
+ * `<svg>`/`<g>` elements, so stroke-only outline icons (`<svg fill="none">`
+ * with stroked paths) parse as outlines instead of filled shapes. Colors are
+ * discarded because the app tints icons itself, but fill/stroke opacities are
+ * kept so shapes like translucent badges still read correctly under the tint.
+ * Raster role icons are not representable as an ImageVector and fall back to
+ * the default pack; they still work as plugin banners/previews.
  */
 object PluginIconLoader {
     fun load(context: Context, plugin: InstalledPlugin, relativePath: String): ImageVector? {
@@ -43,11 +46,13 @@ object PluginIconLoader {
         var defaultWidth = 24f
         var defaultHeight = 24f
         val paths = mutableListOf<SvgPath>()
+        var inherited = InheritedPaint()
+        val paintStack = mutableListOf<InheritedPaint>()
         try {
             var event = parser.eventType
             while (event != XmlPullParser.END_DOCUMENT) {
-                if (event == XmlPullParser.START_TAG) {
-                    when (parser.name.lowercase()) {
+                when (event) {
+                    XmlPullParser.START_TAG -> when (parser.name.lowercase()) {
                         "svg" -> {
                             val viewBox = parser.getAttributeValue(null, "viewBox")
                                 ?: parser.getAttributeValue(null, "viewbox")
@@ -61,9 +66,14 @@ object PluginIconLoader {
                             }
                             defaultWidth = length(parser.getAttributeValue(null, "width")) ?: viewportWidth
                             defaultHeight = length(parser.getAttributeValue(null, "height")) ?: viewportHeight
+                            inherited = readPaintState(parser)
+                        }
+                        "g" -> {
+                            paintStack += inherited
+                            inherited = inherited.overlay(readPaintState(parser))
                         }
                         "path" -> parser.getAttributeValue(null, "d")?.let {
-                            paths += svgPath(parser, it)
+                            paths += svgPath(parser, it, inherited)
                         }
                         "circle" -> {
                             val cx = number(parser.getAttributeValue(null, "cx")) ?: continue
@@ -71,7 +81,8 @@ object PluginIconLoader {
                             val r = number(parser.getAttributeValue(null, "r")) ?: continue
                             paths += svgPath(
                                 parser,
-                                "M${cx - r},$cy a$r,$r 0 1,0 ${r * 2},0 a$r,$r 0 1,0 ${-r * 2},0"
+                                "M${cx - r},$cy a$r,$r 0 1,0 ${r * 2},0 a$r,$r 0 1,0 ${-r * 2},0",
+                                inherited
                             )
                         }
                         "rect" -> {
@@ -79,19 +90,24 @@ object PluginIconLoader {
                             val y = number(parser.getAttributeValue(null, "y")) ?: 0f
                             val w = number(parser.getAttributeValue(null, "width")) ?: continue
                             val h = number(parser.getAttributeValue(null, "height")) ?: continue
-                            paths += svgPath(parser, "M$x,$y h$w v$h h${-w} z")
+                            paths += svgPath(parser, "M$x,$y h$w v$h h${-w} z", inherited)
                         }
                         "line" -> {
                             val x1 = number(parser.getAttributeValue(null, "x1")) ?: 0f
                             val y1 = number(parser.getAttributeValue(null, "y1")) ?: 0f
                             val x2 = number(parser.getAttributeValue(null, "x2")) ?: 0f
                             val y2 = number(parser.getAttributeValue(null, "y2")) ?: 0f
-                            paths += svgPath(parser, "M$x1,$y1 L$x2,$y2")
+                            paths += svgPath(parser, "M$x1,$y1 L$x2,$y2", inherited)
                         }
                         "polygon", "polyline" -> {
                             val points = parser.getAttributeValue(null, "points") ?: continue
                             val closed = parser.name.equals("polygon", ignoreCase = true)
-                            paths += svgPath(parser, "M$points" + if (closed) " z" else "")
+                            paths += svgPath(parser, "M$points" + if (closed) " z" else "", inherited)
+                        }
+                    }
+                    XmlPullParser.END_TAG -> {
+                        if (parser.name.lowercase() == "g") {
+                            inherited = paintStack.removeLastOrNull() ?: InheritedPaint()
                         }
                     }
                 }
@@ -170,24 +186,55 @@ object PluginIconLoader {
         return runCatching { builder.build() }.getOrNull()
     }
 
-    private fun addPath(builder: ImageVector.Builder, parser: XmlPullParser, data: String) {
-        svgPath(parser, data).addTo(builder)
+    /**
+     * Fill/stroke state declared on an enclosing `<svg>`/`<g>` element.
+     * SVG paint attributes inherit, so a path that omits `fill` — the usual
+     * stroke-only outline icon: `<svg fill="none">` with stroked paths —
+     * must not read as filled.
+     */
+    private data class InheritedPaint(
+        val fill: String? = null,
+        val stroke: String? = null,
+        val strokeWidth: Float? = null,
+        val fillRule: String? = null,
+        val fillAlpha: Float? = null,
+        val strokeAlpha: Float? = null
+    ) {
+        /** [overrides] wins per attribute; the rest keeps inheriting. */
+        fun overlay(overrides: InheritedPaint): InheritedPaint = InheritedPaint(
+            fill = overrides.fill ?: fill,
+            stroke = overrides.stroke ?: stroke,
+            strokeWidth = overrides.strokeWidth ?: strokeWidth,
+            fillRule = overrides.fillRule ?: fillRule,
+            fillAlpha = overrides.fillAlpha ?: fillAlpha,
+            strokeAlpha = overrides.strokeAlpha ?: strokeAlpha
+        )
     }
 
-    private fun svgPath(parser: XmlPullParser, data: String): SvgPath {
-        val fill = parser.getAttributeValue(null, "fill")
-        val stroke = parser.getAttributeValue(null, "stroke")
-        val strokeWidth = number(parser.getAttributeValue(null, "stroke-width")) ?: 1f
-        val evenOdd = parser.getAttributeValue(null, "fill-rule")
-            ?.contains("evenodd", ignoreCase = true) == true
+    private fun readPaintState(parser: XmlPullParser): InheritedPaint = InheritedPaint(
+        fill = parser.getAttributeValue(null, "fill"),
+        stroke = parser.getAttributeValue(null, "stroke"),
+        strokeWidth = number(parser.getAttributeValue(null, "stroke-width")),
+        fillRule = parser.getAttributeValue(null, "fill-rule"),
+        fillAlpha = number(parser.getAttributeValue(null, "fill-opacity")),
+        strokeAlpha = number(parser.getAttributeValue(null, "stroke-opacity"))
+    )
+
+    private fun svgPath(parser: XmlPullParser, data: String, inherited: InheritedPaint): SvgPath {
+        val fill = parser.getAttributeValue(null, "fill") ?: inherited.fill
+        val stroke = parser.getAttributeValue(null, "stroke") ?: inherited.stroke
+        val strokeWidth = number(parser.getAttributeValue(null, "stroke-width"))
+            ?: inherited.strokeWidth ?: 1f
+        val fillRule = parser.getAttributeValue(null, "fill-rule") ?: inherited.fillRule
+        val evenOdd = fillRule?.contains("evenodd", ignoreCase = true) == true
         return SvgPath(
             data = data,
             fill = fill == null || !fill.equals("none", ignoreCase = true),
             stroke = stroke != null && !stroke.equals("none", ignoreCase = true),
             strokeWidth = strokeWidth,
             evenOdd = evenOdd,
-            fillAlpha = number(parser.getAttributeValue(null, "fill-opacity")) ?: 1f,
-            strokeAlpha = number(parser.getAttributeValue(null, "stroke-opacity")) ?: 1f
+            fillAlpha = number(parser.getAttributeValue(null, "fill-opacity")) ?: inherited.fillAlpha ?: 1f,
+            strokeAlpha = number(parser.getAttributeValue(null, "stroke-opacity")) ?: inherited.strokeAlpha ?: 1f
         )
     }
 

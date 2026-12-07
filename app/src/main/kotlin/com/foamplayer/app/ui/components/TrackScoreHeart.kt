@@ -15,11 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.HeartBroken
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,20 +38,24 @@ import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 
-// Hoisted: this list was rebuilt on every recomposition of the score popup.
-private val ScoreOptions = listOf(
-    2 to Icons.Filled.AutoAwesome,
-    1 to Icons.Filled.Favorite,
-    -1 to Icons.Filled.HeartBroken
+/** The long-press rating options, top to bottom: super like, like, dislike. */
+@Composable
+private fun scoreOptions(): List<Pair<Int, ImageVector>> = listOf(
+    2 to FoamTheme.icons.current.star,
+    1 to FoamTheme.icons.current.heart,
+    -1 to FoamTheme.icons.current.heartBroken
 )
 
 /** Icon/tint pair for the track score heart. Always textPrimary, never the accent. */
 @Composable
-fun trackScoreVisual(score: Int): Pair<ImageVector, Color> = when (score) {
-    2 -> Icons.Filled.AutoAwesome to FoamTheme.colors.textPrimary
-    1 -> Icons.Filled.Favorite to FoamTheme.colors.textPrimary
-    -1 -> Icons.Filled.HeartBroken to FoamTheme.colors.textPrimary
-    else -> Icons.Filled.FavoriteBorder to FoamTheme.colors.textSecondary
+fun trackScoreVisual(score: Int): Pair<ImageVector, Color> {
+    val icons = FoamTheme.icons.current
+    return when (score) {
+        2 -> icons.star to FoamTheme.colors.textPrimary
+        1 -> icons.heart to FoamTheme.colors.textPrimary
+        -1 -> icons.heartBroken to FoamTheme.colors.textPrimary
+        else -> icons.heartEmpty to FoamTheme.colors.textSecondary
+    }
 }
 
 /**
@@ -177,7 +176,7 @@ fun TrackScoreHeart(
                         .foamSurfaceVariant()
                         .padding(vertical = 6.dp, horizontal = 4.dp)
                 ) {
-                    ScoreOptions.forEach { (option, optionIcon) ->
+                    scoreOptions().forEach { (option, optionIcon) ->
                             val selected = score == option
                             Box(
                                 modifier = Modifier

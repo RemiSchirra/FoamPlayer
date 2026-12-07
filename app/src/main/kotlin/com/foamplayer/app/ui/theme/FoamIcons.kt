@@ -52,7 +52,11 @@ enum class FoamIconRole(val label: String) {
     PLUGIN("Plugins"),
     UI("UI"),
     INFO("Info"),
-    REPAIR("Repair")
+    REPAIR("Repair"),
+    HEART("Heart"),
+    HEART_EMPTY("Heart empty"),
+    HEART_BROKEN("Heart broken"),
+    STAR("Star")
 }
 
 /**
@@ -93,6 +97,10 @@ data class FoamIconSet(private val icons: Map<FoamIconRole, ImageVector>) {
     val ui: ImageVector get() = icons.getValue(FoamIconRole.UI)
     val info: ImageVector get() = icons.getValue(FoamIconRole.INFO)
     val repair: ImageVector get() = icons.getValue(FoamIconRole.REPAIR)
+    val heart: ImageVector get() = icons.getValue(FoamIconRole.HEART)
+    val heartEmpty: ImageVector get() = icons.getValue(FoamIconRole.HEART_EMPTY)
+    val heartBroken: ImageVector get() = icons.getValue(FoamIconRole.HEART_BROKEN)
+    val star: ImageVector get() = icons.getValue(FoamIconRole.STAR)
 
     /** The icon of [role]; the dynamic twin of the matching named accessor. */
     operator fun get(role: FoamIconRole): ImageVector = icons.getValue(role)
@@ -157,7 +165,11 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.PLUGIN to Icons.Filled.Extension,
         FoamIconRole.UI to Icons.Filled.Palette,
         FoamIconRole.INFO to Icons.Filled.Info,
-        FoamIconRole.REPAIR to Icons.Filled.Build
+        FoamIconRole.REPAIR to Icons.Filled.Build,
+        FoamIconRole.HEART to Icons.Filled.Favorite,
+        FoamIconRole.HEART_EMPTY to Icons.Filled.FavoriteBorder,
+        FoamIconRole.HEART_BROKEN to Icons.Filled.HeartBroken,
+        FoamIconRole.STAR to Icons.Filled.Star
     ),
     outline = FoamIconSet.of(
         FoamIconRole.PLAY to Icons.Outlined.PlayArrow,
@@ -188,7 +200,11 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.PLUGIN to Icons.Outlined.Extension,
         FoamIconRole.UI to Icons.Outlined.Palette,
         FoamIconRole.INFO to Icons.Outlined.Info,
-        FoamIconRole.REPAIR to Icons.Outlined.Build
+        FoamIconRole.REPAIR to Icons.Outlined.Build,
+        FoamIconRole.HEART to Icons.Outlined.Favorite,
+        FoamIconRole.HEART_EMPTY to Icons.Outlined.FavoriteBorder,
+        FoamIconRole.HEART_BROKEN to Icons.Outlined.HeartBroken,
+        FoamIconRole.STAR to Icons.Outlined.StarBorder
     ),
     flat = FoamIconSet.of(
         FoamIconRole.PLAY to Icons.Rounded.PlayArrow,
@@ -219,7 +235,11 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.PLUGIN to Icons.Rounded.Extension,
         FoamIconRole.UI to Icons.Rounded.Palette,
         FoamIconRole.INFO to Icons.Rounded.Info,
-        FoamIconRole.REPAIR to Icons.Rounded.Build
+        FoamIconRole.REPAIR to Icons.Rounded.Build,
+        FoamIconRole.HEART to Icons.Rounded.Favorite,
+        FoamIconRole.HEART_EMPTY to Icons.Rounded.FavoriteBorder,
+        FoamIconRole.HEART_BROKEN to Icons.Rounded.HeartBroken,
+        FoamIconRole.STAR to Icons.Rounded.StarBorder
     ),
     currentStyle = FoamIconStyle.FLAT
 )
