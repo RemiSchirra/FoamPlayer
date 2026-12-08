@@ -151,6 +151,9 @@ internal fun SharedTransitionScope.MainPlayerContent(
     placeholderColor: () -> Color,
     immersive: Boolean,
     vinyl: Boolean,
+    // Whether the app's navbar mode is ATTACHED: gates the artwork's rounding
+    // shrink, forwarded to TrackHeroPager (see MiniPlayer's art layer).
+    isAttachedToNavBar: Boolean = false,
     pagerEffect: PlayerPagerEffect,
     pagerFlingTarget: MutableState<Int?>,
     outerVisibilityScope: AnimatedVisibilityScope,
@@ -210,6 +213,7 @@ internal fun SharedTransitionScope.MainPlayerContent(
             placeholderColor = placeholderColor,
             immersive = immersive,
             vinyl = vinyl,
+            isAttachedToNavBar = isAttachedToNavBar,
             pagerEffect = pagerEffect,
             pagerFlingTarget = pagerFlingTarget,
             outerVisibilityScope = outerVisibilityScope,
@@ -328,6 +332,10 @@ internal fun SharedTransitionScope.TrackHeroPager(
     placeholderColor: () -> Color,
     immersive: Boolean,
     vinyl: Boolean,
+    // Whether the app's navbar mode is ATTACHED: gates the artwork's rounding
+    // shrink (the mini art's rest look), which the hero departs from on open
+    // and settles back into on close (see MiniPlayer's art layer).
+    isAttachedToNavBar: Boolean = false,
     pagerEffect: PlayerPagerEffect,
     pagerFlingTarget: MutableState<Int?>,
     outerVisibilityScope: AnimatedVisibilityScope,
@@ -427,6 +435,11 @@ internal fun SharedTransitionScope.TrackHeroPager(
 
     val miniPlayerRounding = FoamTheme.shapes.miniPlayerRounding
     val fullPlayerRounding = FoamTheme.shapes.fullPlayerRounding
+
+    // Attached navbar's artwork shrink (see MiniPlayer's AttachedNavArtMinScale):
+    // the mini art's rest look while the bar's rounding is over 50%. The hero
+    // departs from this exact look when the player opens (the open flight's
+    // overlay renders THIS hero's layer) and settles back into it on close.
     val fullRadius = (fullImageSize / 2) * fullPlayerRounding
     // The graphicsLayer scope's own `density` Float is shadowed by the Density
     // parameter above, so resolve the scalar once for camera distance.
@@ -825,8 +838,28 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                         lerp(miniPlayerRounding, fullPlayerRounding, flightFraction)
                             )
                             clip = true
-                            scaleX = pausedArtScale + (1f - pausedArtScale) * (1f - heroRestFraction())
-                            scaleY = pausedArtScale + (1f - pausedArtScale) * (1f - heroRestFraction())
+                            // The mini art's rest look (the attached navbar's rounding
+                            // shrink, right-anchored) departs on open and settles back
+                            // in on close, along the SAME direction-aware eased fraction
+                            // the shared bounds ride (outerFraction) — mirrored with the
+                            // paused-scale blend above, so both are continuous at every
+                            // frame (open: endpoint's mini look → hero's paused rest;
+                            // close: hero rest → mini look; subview up: untouched).
+                            // The open flight's overlay renders THIS hero's layer, so
+                            // this is where the mini's look must depart from.
+                            // The attached-navbar shrink lives in the mini's LAYOUT now
+                            // (its shared bounds ARE the shrunk rect), so the hero only
+                            // blends the paused scale: no extra scale/translation to fight
+                            // the bounds animation, and the path is a straight line.
+                            val artScale =
+                                pausedArtScale + (1f - pausedArtScale) * (1f - heroRestFraction())
+                            scaleX = artScale
+                            scaleY = artScale
+                            // The right-edge anchor against the center pivot, in this
+                            // layer's own space: the shared bounds scale the whole layer
+                            // uniformly, so the pin rides the bounds proportionally and
+                            // the flight's first frame matches the mini's anchored rest
+                            // look exactly.
                             shadowElevation = if (!immersive && !vinyl) {
                                 with(density) {
                                     PlayerDimens.fullPlayerArtElevation.toPx()

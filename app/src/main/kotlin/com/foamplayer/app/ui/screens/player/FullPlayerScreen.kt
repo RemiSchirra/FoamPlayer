@@ -82,6 +82,7 @@ import com.foamplayer.app.ui.utils.WaveformCache
 import com.foamplayer.app.ui.utils.WaveformState
 import com.foamplayer.app.ui.utils.rememberWaveform
 import com.foamplayer.app.audio.engine.RepeatMode
+import com.foamplayer.app.constants.NavigationBarMode
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.withContext
@@ -881,6 +882,9 @@ fun FullPlayerScreen(
                                 placeholderColor = placeholderColor,
                                 immersive = isImmersiveEnabled,
                                 vinyl = isVinylEnabled,
+                                // ATTACHED navbar mode: gates the hero's departure from
+                                // the mini art's rounding-shrink rest look on open/close.
+                                isAttachedToNavBar = settings.navigationBarMode == NavigationBarMode.ATTACHED,
                                 pagerEffect = settings.playerPagerEffect,
                                 pagerFlingTarget = pagerFlingTarget,
                                 outerVisibilityScope = animatedVisibilityScope,

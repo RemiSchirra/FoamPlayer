@@ -47,6 +47,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
@@ -73,6 +76,7 @@ import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAccentTintState
+import com.foamplayer.app.ui.theme.LocalNavBarRoundingPreview
 import com.foamplayer.app.ui.theme.SurfaceVariantAccentTint
 import com.foamplayer.app.ui.theme.foamSurface
 import com.foamplayer.app.ui.utils.AlbumArtPaletteCache
@@ -87,6 +91,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+
+// Attached navbar art shrink: the mini player's artwork follows the bar's
+// rounding so it clears the fully-round end of the bar — full size through
+// AttachedNavArtShrinkStart rounding, then linearly down to
+// AttachedNavArtMinScale at 100%, anchored at the image's right edge (via the
+// center-pivot translation in the art's layer). Internal: the full player's
+// hero art (the mini pair's other endpoint) departs from this exact rest look
+// when the player opens, and relaxes back into it when it closes (see
+// TrackHeroPager).
+internal const val AttachedNavArtShrinkStart = 0.5f
+internal const val AttachedNavArtMinScale = 0.85f
+
+/**
+ * The attached-navbar art shrink for a given navbar [rounding] (0..1). The ONE
+ * definition shared by the mini player's art layer and the full player's hero
+ * art (the flight's other endpoint): the two must agree at every rounding, or
+ * the art pops on the open/close flight's first/last frame.
+ */
+internal fun attachedNavArtShrinkScale(rounding: Float): Float =
+    1f - (1f - AttachedNavArtMinScale) *
+            ((rounding - AttachedNavArtShrinkStart) / (1f - AttachedNavArtShrinkStart))
+                .coerceIn(0f, 1f)
 
 /**
  * A distant jump in progress: while the pager slides one page to [viaPage],
@@ -372,6 +398,10 @@ fun MiniPlayer(
     marqueeMode: MarqueeMode = MarqueeMode.PING_PONG,
     skipTrackChangeAnimation: Boolean = false,
     showContainer: Boolean = true,
+    /** Whether the card is attached to the nav bar (ATTACHED mode): the artwork
+     *  then follows the navbar rounding's shrink so it clears the bar's
+     *  fully-round end (see AttachedNavArtShrinkStart). */
+    isAttachedToNavBar: Boolean = false,
     fallbackPlaybackState: PlaybackState? = null,
     /** Whether the app accent derives from album art; see the pager color effect below. */
     isAutomaticColorEnabled: Boolean = true,
@@ -805,6 +835,16 @@ fun MiniPlayer(
     val miniImageRadius = (miniImageSize / 2) * miniRoundingPercent
     val fullImageRadius = (fullImageSize / 2) * fullRoundingPercent
 
+    // Attached navbar: the artwork shrinks with the bar's rounding to clear the
+    // bar's fully-round end — full size through AttachedNavArtShrinkStart, then
+    // linearly down to AttachedNavArtMinScale at 100%. The committed rounding is
+    // captured here; the settings screen's live preview (see
+    // NavBarRoundingPreviewState) is read inside the art's layer block below, so
+    // a rounding drag rescales the artwork in realtime, draw-only — the same
+    // deferred-read mechanism as the bar's press shrink (see NavBarShrinkState).
+    val navRoundingPreview = LocalNavBarRoundingPreview.current
+    val committedNavRounding = FoamTheme.shapes.navBarRounding
+
     val animatedArtElevationFraction by animatedVisibilityScope.transition.animateFloat(label = "miniArtElevation") { enterExitState ->
         if (enterExitState == EnterExitState.Visible) 0f else 1f
     }
@@ -827,6 +867,22 @@ fun MiniPlayer(
     val heroPausedArtScale by rememberPausedArtScale(
         playbackState.isPlaying || playbackState.isPlaybackRequested
     )
+
+    // Attached navbar shrink of the art's LAYOUT size (1f when not attached). Read
+    // from layout/draw lambdas only, so a settings rounding drag stays recomposition-free.
+    // The mode and committed rounding go through State, read INSIDE the measure/draw
+    // lambdas: a plain captured value left the pager page's layout stale when the
+    // navbar mode changed in settings (it only corrected on the next open/close).
+    val attachedState = rememberUpdatedState(isAttachedToNavBar)
+    val committedRoundingState = rememberUpdatedState(committedNavRounding)
+    val navShrink: () -> Float = {
+        if (attachedState.value) {
+            attachedNavArtShrinkScale(
+                navRoundingPreview.navBarRounding?.let { it / 100f }
+                    ?: committedRoundingState.value
+            )
+        } else 1f
+    }
 
     val containerPadding = NavBarDimens.MiniPlayerContainerPadding
     val containerRadius = miniImageRadius + containerPadding
@@ -908,67 +964,90 @@ fun MiniPlayer(
                                 // the art box on the tag state forces a fresh composition identity,
                                 // so the entry always (re-)registers.
                                 key(artSharedState) {
+                                    // Fixed slot: the title column never shifts. The art sits
+                                    // inside it pinned to the right edge, its layout size shrunk
+                                    // by the navbar rounding (live preview read at measure time).
                                     Box(
-                                        modifier = Modifier
-                                            .size(miniImageSize)
-                                            .then(
-                                                if (artSharedState != null) {
-                                                    Modifier
-                                                        .sharedElement(
-                                                            artSharedState,
-                                                            animatedVisibilityScope = animatedVisibilityScope
-                                                        )
-                                                        .graphicsLayer { alpha = sharedArtFlightAlpha() }
-                                                } else Modifier
-                                            )
-
-                                            .graphicsLayer {
-                                                shape = RoundedCornerShape(
-                                                    flightArtRadiusPx(
-                                                        renderedSizePx = size.minDimension,
-                                                        smallSizePx = miniImageSize.toPx(),
-                                                        smallRadiusPx = miniImageRadius.toPx(),
-                                                        fullSizePx = fullImageSize.toPx(),
-                                                        fullRadiusPx = fullImageRadius.toPx()
-                                                    )
-                                                )
-                                                clip = true
-                                                val scale =
-                                                    1f + (heroPausedArtScale - 1f) * animatedArtElevationFraction
-                                                scaleX = scale
-                                                scaleY = scale
-                                                shadowElevation = if (!isImmersiveEnabled && useSharedElements && isSettledCurrentTrackPage) {
-                                                    PlayerDimens.fullPlayerArtElevation.toPx() * animatedArtElevationFraction
-                                                } else {
-                                                    0f
-                                                }
-                                            }
-                                            .foamSurface(),
-                                        contentAlignment = Alignment.Center
+                                        modifier = Modifier.size(miniImageSize),
+                                        contentAlignment = Alignment.CenterEnd
                                     ) {
-                                        if (pageTrack.albumArtPath != null) {
-                                            val albumArtRequest = remember(pageTrack.albumArtPath) {
-                                                ImageRequest.Builder(context)
-                                                    .data(EmbeddedAlbumArt(pageTrack.albumArtPath.toUri()))
-                                                    .size(AlbumArtRequestSize)
-                                                    .placeholderMemoryCacheKey(
-                                                        albumArtMemoryCacheKey(pageTrack.albumArtPath)
+                                        Box(
+                                            modifier = Modifier
+                                                .layout { measurable, constraints ->
+                                                    val shrink = navShrink()
+                                                    val side = (miniImageSize.roundToPx() * shrink).roundToInt()
+                                                    val p = measurable.measure(Constraints.fixed(side, side))
+                                                    layout(p.width, p.height) { p.place(0, 0) }
+                                                }
+                                                .then(
+                                                    if (artSharedState != null) {
+                                                        Modifier
+                                                            .sharedElement(
+                                                                artSharedState,
+                                                                animatedVisibilityScope = animatedVisibilityScope
+                                                            )
+                                                            .graphicsLayer { alpha = sharedArtFlightAlpha() }
+                                                    } else Modifier
+                                                )
+
+                                                .graphicsLayer {
+                                                    // `size` is the SHRUNK slot here (the shrink is real
+                                                    // layout, see the wrapper above), so the radius is
+                                                    // derived against the shrunk mini size.
+                                                    val shrink = navShrink()
+                                                    shape = RoundedCornerShape(
+                                                        flightArtRadiusPx(
+                                                            renderedSizePx = size.minDimension,
+                                                            smallSizePx = miniImageSize.toPx() * shrink,
+                                                            smallRadiusPx = miniImageRadius.toPx() * shrink,
+                                                            fullSizePx = fullImageSize.toPx(),
+                                                            fullRadiusPx = fullImageRadius.toPx()
+                                                        )
                                                     )
-                                                    .memoryCacheKey(
-                                                        albumArtMemoryCacheKey(pageTrack.albumArtPath)
-                                                    )
-                                                    .build()
+                                                    clip = true
+                                                    // Only the hero's paused scale blends here. The
+                                                    // attached-navbar shrink is NOT a layer transform
+                                                    // any more: a scale + eased translation on top of
+                                                    // the shared bounds made the art travel a curved
+                                                    // path. As layout, the bounds interpolate straight
+                                                    // from the shrunk rect to the hero's.
+                                                    val scale =
+                                                        1f + (heroPausedArtScale - 1f) * animatedArtElevationFraction
+                                                    scaleX = scale
+                                                    scaleY = scale
+                                                    shadowElevation = if (!isImmersiveEnabled && useSharedElements && isSettledCurrentTrackPage) {
+                                                        PlayerDimens.fullPlayerArtElevation.toPx() * animatedArtElevationFraction
+                                                    } else {
+                                                        0f
+                                                    }
+                                                }
+                                                .foamSurface(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (pageTrack.albumArtPath != null) {
+                                                val albumArtRequest = remember(pageTrack.albumArtPath) {
+                                                    ImageRequest.Builder(context)
+                                                        .data(EmbeddedAlbumArt(pageTrack.albumArtPath.toUri()))
+                                                        .size(AlbumArtRequestSize)
+                                                        .placeholderMemoryCacheKey(
+                                                            albumArtMemoryCacheKey(pageTrack.albumArtPath)
+                                                        )
+                                                        .memoryCacheKey(
+                                                            albumArtMemoryCacheKey(pageTrack.albumArtPath)
+                                                        )
+                                                        .build()
+                                                }
+                                                AsyncImage(
+                                                    model = albumArtRequest,
+                                                    contentDescription = stringResource(R.string.album_art),
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else {
+                                                // Fills this slot like real artwork would and
+                                                // scales with the shared-element flight.
+                                                NoAlbumArtPlaceholder()
                                             }
-                                            AsyncImage(
-                                                model = albumArtRequest,
-                                                contentDescription = stringResource(R.string.album_art),
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
-                                            // Fills this slot like real artwork would and
-                                            // scales with the shared-element flight.
-                                            NoAlbumArtPlaceholder()
                                         }
                                     }
                                 }

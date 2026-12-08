@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.tween
@@ -303,6 +305,7 @@ internal fun BoxScope.FoamBottomChrome(
                     marqueeMode = settings.marqueeMode,
                     skipTrackChangeAnimation = skipMiniPlayerTrackAnimation,
                     showContainer = navigationBarMode != NavigationBarMode.ATTACHED,
+                    isAttachedToNavBar = navigationBarMode == NavigationBarMode.ATTACHED,
                     fallbackPlaybackState = lastPlayingState,
                     modifier = Modifier
                         .onGloballyPositioned { cardRootPosition = it.positionInRoot() }
