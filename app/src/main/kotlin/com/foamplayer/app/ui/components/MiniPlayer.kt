@@ -76,6 +76,7 @@ import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAccentTintState
+import com.foamplayer.app.ui.theme.LocalMiniPlayerRoundingPreview
 import com.foamplayer.app.ui.theme.LocalNavBarRoundingPreview
 import com.foamplayer.app.ui.theme.SurfaceVariantAccentTint
 import com.foamplayer.app.ui.theme.foamSurface
@@ -309,14 +310,12 @@ private fun MiniPlayerProgressSlider(
  */
 @Composable
 private fun MiniPlayerContainer(
-    radius: Dp,
+    liveRadius: () -> Dp,
     opacity: () -> Float,
     modifier: Modifier = Modifier
 ) {
     var cardPosition by remember { mutableStateOf(Offset.Zero) }
-    val density = LocalDensity.current
-    val radiusPx = with(density) { radius.toPx() }
-    val elevationPx = with(density) { 8.dp.toPx() }
+    val elevationPx = with(LocalDensity.current) { 8.dp.toPx() }
 
     // Navbar shader look: when a navbar plugin is selected, the card's
     // container renders through the plugin's shader as well. Chrome-less
@@ -338,21 +337,15 @@ private fun MiniPlayerContainer(
         modifier = modifier
             .onGloballyPositioned { cardPosition = it.positionInRoot() }
             .graphicsLayer {
-                shape = RoundedCornerShape(radius)
+                shape = RoundedCornerShape(liveRadius())
                 clip = true
                 alpha = opacity()
-                // The shader surface is translucent: an elevation shadow
-                // would ring through it, so the plugin look renders without
-                // one (the navbar surface drops its shadow too).
                 shadowElevation = if (shaderActive) 0f else elevationPx
             }
             .drawBehind {
                 if (shaderState != null && shaderWorlds != null && shaderActive &&
                     opacity() > 0.001f
                 ) {
-                    // Plugin look: the shader composites what's behind the
-                    // card and replaces the solid surface entirely. The layer
-                    // alpha above applies the container fade.
                     drawShaderSurface(
                         worlds = shaderWorlds,
                         shaderState = shaderState,
@@ -361,7 +354,7 @@ private fun MiniPlayerContainer(
                         localTop = 0f,
                         width = size.width,
                         height = size.height,
-                        radiusPx = radiusPx,
+                        radiusPx = liveRadius().toPx(),
                         blurPx = shaderState.pipelineBlurPx(shaderState.surfaceShader),
                         alpha = 1f,
                         rootCropOffset = cardPosition,
@@ -833,7 +826,6 @@ fun MiniPlayer(
     val fullRoundingPercent = FoamTheme.shapes.fullPlayerRounding
 
     val miniImageRadius = (miniImageSize / 2) * miniRoundingPercent
-    val fullImageRadius = (fullImageSize / 2) * fullRoundingPercent
 
     // Attached navbar: the artwork shrinks with the bar's rounding to clear the
     // bar's fully-round end — full size through AttachedNavArtShrinkStart, then
@@ -887,6 +879,25 @@ fun MiniPlayer(
     val containerPadding = NavBarDimens.MiniPlayerContainerPadding
     val containerRadius = miniImageRadius + containerPadding
 
+    // The image's corner radius, read as State INSIDE the art's layer block
+    // below: the settings screen's live preview (see
+    // MiniPlayerRoundingPreviewState) and the committed rounding are deferred
+    // reads there, so a rounding drag updates the corners in realtime,
+    // draw-only — the same mechanism as navShrink above. A plain captured Dp
+    // re-captured the new value on recomposition, but nothing invalidated the
+    // art's draw, so the corners stayed stale until the next open/close flight
+    // forced a redraw.
+    val miniRoundingPreview = LocalMiniPlayerRoundingPreview.current
+    val committedMiniRoundingState = rememberUpdatedState(miniRoundingPercent)
+    val committedFullRoundingState = rememberUpdatedState(fullRoundingPercent)
+    val liveMiniRounding: () -> Float = {
+        miniRoundingPreview.miniPlayerRounding?.let { it / 100f }
+            ?: committedMiniRoundingState.value
+    }
+    val liveContainerRadius: () -> Dp = {
+        (miniImageSize / 2) * liveMiniRounding() + containerPadding
+    }
+
     with(sharedTransitionScope) {
         Box(
             modifier = modifier
@@ -895,7 +906,7 @@ fun MiniPlayer(
         ) {
             if (showContainer) {
                 MiniPlayerContainer(
-                    radius = containerRadius,
+                    liveRadius = liveContainerRadius,
                     opacity = visibilityAlpha,
                     modifier = Modifier.matchParentSize()
                 )
@@ -993,15 +1004,20 @@ fun MiniPlayer(
                                                 .graphicsLayer {
                                                     // `size` is the SHRUNK slot here (the shrink is real
                                                     // layout, see the wrapper above), so the radius is
-                                                    // derived against the shrunk mini size.
+                                                    // derived against the shrunk mini size. The roundings
+                                                    // are live State reads (see liveMiniRounding above):
+                                                    // a rounding drag invalidates this draw alone, so the
+                                                    // corners follow the slider in realtime.
                                                     val shrink = navShrink()
                                                     shape = RoundedCornerShape(
                                                         flightArtRadiusPx(
                                                             renderedSizePx = size.minDimension,
                                                             smallSizePx = miniImageSize.toPx() * shrink,
-                                                            smallRadiusPx = miniImageRadius.toPx() * shrink,
+                                                            smallRadiusPx = (miniImageSize / 2).toPx() *
+                                                                    liveMiniRounding() * shrink,
                                                             fullSizePx = fullImageSize.toPx(),
-                                                            fullRadiusPx = fullImageRadius.toPx()
+                                                            fullRadiusPx = (fullImageSize / 2).toPx() *
+                                                                    committedFullRoundingState.value
                                                         )
                                                     )
                                                     clip = true
