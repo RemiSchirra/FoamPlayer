@@ -207,6 +207,103 @@ class LyricsKaraokeBuilderTest {
         assertTrue("".toLyricsWrappingUnits().isEmpty())
     }
 
+    // ------------------------------------------------------ LRC singer prefixes
+
+    @Test
+    fun `v1 and v2 prefixes are stripped and v2 is recorded as the agent`() {
+        val entries = normalizeLrcSingerPrefixes(
+            listOf(
+                LyricsEntry(0L, "v1:first singer"),
+                LyricsEntry(1_000L, "V2 : second singer"),
+            )
+        )
+
+        assertEquals("first singer", entries[0].text)
+        assertEquals(null, entries[0].agent)
+        assertEquals("second singer", entries[1].text)
+        assertEquals("v2", entries[1].agent)
+    }
+
+    @Test
+    fun `a v2 prefix is stripped from the first word timing`() {
+        val entries = normalizeLrcSingerPrefixes(
+            listOf(
+                LyricsEntry(
+                    time = 0L,
+                    text = "v2:hello world",
+                    words = listOf(
+                        WordTimestamp("v2:hello", 0.0, 0.5),
+                        WordTimestamp("world", 0.5, 1.0)
+                    )
+                )
+            )
+        )
+
+        assertEquals("hello world", entries.single().text)
+        assertEquals(listOf("hello", "world"), entries.single().words!!.map { it.text })
+    }
+
+    @Test
+    fun `entries without singer prefixes are returned unchanged`() {
+        val entries = listOf(LyricsEntry(0L, "plain line"))
+
+        assertEquals(entries, normalizeLrcSingerPrefixes(entries))
+    }
+
+    @Test
+    fun `a v2 line-synced line stays line-synced`() {
+        val synced = buildSyncedLyrics(
+            entries = normalizeLrcSingerPrefixes(listOf(LyricsEntry(1_000L, "v2:duet line"))),
+            romanizationMap = emptyMap()
+        )
+
+        assertTrue(synced.lines.single() is SyncedLine)
+    }
+
+    @Test
+    fun `a v1 line-synced line stays left-aligned`() {
+        val synced = buildSyncedLyrics(
+            entries = normalizeLrcSingerPrefixes(listOf(LyricsEntry(1_000L, "v1:normal line"))),
+            romanizationMap = emptyMap()
+        )
+
+        assertTrue(synced.lines.single() is SyncedLine)
+    }
+
+    @Test
+    fun `a word-synced v2 line with a prefix right-aligns`() {
+        val synced = buildSyncedLyrics(
+            entries = normalizeLrcSingerPrefixes(
+                listOf(
+                    LyricsEntry(
+                        time = 0L,
+                        text = "v2:word",
+                        words = listOf(WordTimestamp("word", 0.0, 0.5))
+                    )
+                )
+            ),
+            romanizationMap = emptyMap()
+        )
+
+        assertEquals(
+            KaraokeAlignment.End,
+            (synced.lines.single() as KaraokeLine.MainKaraokeLine).alignment
+        )
+    }
+
+    @Test
+    fun `a romanized v2 line right-aligns`() {
+        val synced = buildSyncedLyrics(
+            entries = normalizeLrcSingerPrefixes(listOf(LyricsEntry(1_000L, "v2:hello world"))),
+            romanizationMap = mapOf(0 to listOf("ni hao"))
+        )
+
+        assertEquals(
+            KaraokeAlignment.End,
+            (synced.lines.single() as KaraokeLine.MainKaraokeLine).alignment
+        )
+    }
+
     // ------------------------------------------------------------ TTML gate
 
     @Test

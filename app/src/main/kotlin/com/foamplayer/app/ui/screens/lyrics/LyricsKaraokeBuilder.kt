@@ -38,11 +38,7 @@ internal fun buildSyncedLyrics(
             val translation = providedTranslationTextForEntry(entry)
             val mainWords = entry.words.filter { !it.isBackground }
             val bgWords = entry.words.filter { it.isBackground }
-            val alignment =
-                when (entry.agent?.lowercase()) {
-                    "v2" -> KaraokeAlignment.End
-                    else -> KaraokeAlignment.Start
-                }
+            val alignment = entry.agent.toKaraokeAlignment()
 
             val wordsForMain = mainWords.ifEmpty { entry.words }
             val wordPhonetics = romanizationMap[index] ?: emptyList()
@@ -122,8 +118,12 @@ private fun buildLineSyncedLrcLine(
 ): ISyncedLine {
     val translation = providedTranslationTextForEntry(entry)
     val normalizedRomanizedText = romanizedText?.trim()?.takeIf { it.isNotEmpty() }
+    val alignment = entry.agent.toKaraokeAlignment()
 
     if (normalizedRomanizedText == null) {
+        // Second-singer lines stay line-synced like the rest of the file — no karaoke
+        // sweep. Note: SyncedLine carries no alignment in the current lyrics-core
+        // version, so plain lines cannot be right-aligned without karaoke rendering.
         return SyncedLine(
             content = entry.text,
             translation = translation,
@@ -143,10 +143,59 @@ private fun buildLineSyncedLrcLine(
     return KaraokeLine.MainKaraokeLine(
         syllables = syllables,
         translation = translation,
-        alignment = KaraokeAlignment.Start,
+        alignment = alignment,
         start = start,
         end = end,
     )
+}
+
+/** `v2` marks the second singer — mirror the TTML handling and align it to the trailing edge. */
+private fun String?.toKaraokeAlignment(): KaraokeAlignment =
+    when (this?.lowercase()) {
+        "v2" -> KaraokeAlignment.End
+        else -> KaraokeAlignment.Start
+    }
+
+/**
+ * LRC files often tag each singer with an inline `v1:` / `v2:` prefix in the line text
+ * instead of carrying real singer metadata. Strip the prefix from the display text (and
+ * from the first word-timing or provider translation when the parser left it there) and
+ * record the singer on the entry's [LyricsEntry.agent], so the second singer's lines
+ * right-align exactly like TTML lyrics already do. `v1` is the default (left-aligned)
+ * singer, so only `v2` is recorded.
+ */
+internal fun normalizeLrcSingerPrefixes(entries: List<LyricsEntry>): List<LyricsEntry> {
+    if (entries.none { LRC_SINGER_PREFIX_REGEX.containsMatchIn(it.text) }) return entries
+    return entries.map(::normalizeLrcSingerPrefix)
+}
+
+private fun normalizeLrcSingerPrefix(entry: LyricsEntry): LyricsEntry {
+    val match = LRC_SINGER_PREFIX_REGEX.find(entry.text) ?: return entry
+    val isSecondSinger = match.groupValues[1].equals("2", ignoreCase = true)
+
+    return entry.copy(
+        text = LRC_SINGER_PREFIX_REGEX.replaceFirst(entry.text, "").trim(),
+        agent = if (isSecondSinger) "v2" else entry.agent,
+        words = stripSingerPrefixFromFirstWord(entry.words),
+        providerTranslationText = stripSingerPrefix(entry.providerTranslationText),
+    )
+}
+
+private fun stripSingerPrefixFromFirstWord(words: List<WordTimestamp>?): List<WordTimestamp>? {
+    if (words.isNullOrEmpty()) return words
+    if (!LRC_SINGER_PREFIX_REGEX.containsMatchIn(words.first().text)) return words
+
+    val stripped =
+        words.mapIndexed { index, word ->
+            if (index == 0) word.copy(text = LRC_SINGER_PREFIX_REGEX.replaceFirst(word.text, "")) else word
+        }.filter { it.text.isNotBlank() }
+
+    return stripped.ifEmpty { null }
+}
+
+private fun stripSingerPrefix(text: String?): String? {
+    if (text == null || !LRC_SINGER_PREFIX_REGEX.containsMatchIn(text)) return text
+    return LRC_SINGER_PREFIX_REGEX.replaceFirst(text, "").trim().takeIf { it.isNotEmpty() }
 }
 
 private fun List<WordTimestamp>.toKaraokeSyllables(phonetics: List<String?>): List<KaraokeSyllable> =
@@ -274,3 +323,6 @@ internal fun isPotentiallyTtml(text: String): Boolean =
 
 private const val TTML_GATE_WINDOW = 128
 private const val MIN_KARAOKE_SYLLABLE_DURATION_MS = 1
+
+/** Inline LRC singer tags: `v1:` / `v2:` at the start of a line's text. */
+private val LRC_SINGER_PREFIX_REGEX = Regex("""^\s*v([12])\s*:\s*""", RegexOption.IGNORE_CASE)

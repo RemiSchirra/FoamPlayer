@@ -159,16 +159,21 @@ fun LyricsEnhanced(
                     .filter { it.isNotBlank() }
                     .map { line -> LyricsEntry(time = -1L, text = line.trim()) }
             }
+            // LRC files tag each singer with an inline `v1:` / `v2:` prefix in the line
+            // text. Strip the prefix and record the singer on the entry so the second
+            // singer's lines right-align, matching how TTML lyrics are already handled.
+            val prefixNormalizedEntries =
+                if (ttml) builtEntries else normalizeLrcSingerPrefixes(builtEntries)
             // "Disable word sync": strip the per-word timings after parsing so every
             // word-synced line falls through to the plain line-synced branch of
             // buildSyncedLyrics instead of rendering as karaoke.
             val normalizedEntries =
-                if (wordSyncDisabled && builtEntries.any { it.words != null }) {
-                    builtEntries.map { entry ->
+                if (wordSyncDisabled && prefixNormalizedEntries.any { it.words != null }) {
+                    prefixNormalizedEntries.map { entry ->
                         if (entry.words != null) entry.copy(words = null) else entry
                     }
                 } else {
-                    builtEntries
+                    prefixNormalizedEntries
                 }
             val builtSynced = buildSyncedLyrics(normalizedEntries, emptyMap())
             normalizedEntries to builtSynced
