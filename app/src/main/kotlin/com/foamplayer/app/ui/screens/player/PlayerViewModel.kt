@@ -346,6 +346,11 @@ class PlayerViewModel @Inject constructor(
     /** Queue-screen mode picker: sets the session repeat mode directly. */
     fun setRepeatMode(mode: RepeatMode) = audioEngine.setRepeatMode(mode)
 
+    /** Queue-screen mix picker: selects the mix that generates the auxiliary suggestions. */
+    fun selectMix(id: String) {
+        viewModelScope.launch { settingsRepository.setSelectedMixId(id) }
+    }
+
     // Track details modal: the queue entities held in PlaybackState are snapshots and go
     // stale as soon as the DB row changes (play count, last-listen date, ...). Re-read the
     // row when the modal opens; fall back to the snapshot if it can't be found.

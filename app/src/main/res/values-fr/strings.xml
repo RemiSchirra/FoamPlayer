@@ -306,6 +306,8 @@
     <string name="queue_shuffle">Mélanger la file d\'attente</string>
     <string name="queue_randomize">Randomiser</string>
     <string name="queue_clear">Vider la file d\'attente</string>
+    <string name="queue_position_count">(%1$d/%2$d)</string>
+    <string name="queue_mix_picker">Sélectionner un mix</string>
 
     <!-- Play on (cast / appareils distants) -->
     <string name="play_on">Lire sur</string>

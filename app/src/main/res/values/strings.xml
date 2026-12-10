@@ -307,6 +307,8 @@
     <string name="queue_shuffle">Shuffle queue</string>
     <string name="queue_randomize">Randomize</string>
     <string name="queue_clear">Clear queue</string>
+    <string name="queue_position_count">(%1$d/%2$d)</string>
+    <string name="queue_mix_picker">Select mix</string>
 
     <!-- Play on (cast / remote devices) -->
     <string name="play_on">Play on</string>
