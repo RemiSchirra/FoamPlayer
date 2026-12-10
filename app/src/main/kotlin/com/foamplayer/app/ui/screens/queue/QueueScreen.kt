@@ -103,7 +103,7 @@ fun QueueScreen(
 
     val repeatAll = state.repeatMode == RepeatMode.ALL
 
-    // "Queue (i/n)": the playing entry's 1-based position among the main queue's
+    // The header's "i/n, mix name" line: the playing entry's 1-based position among the main queue's
     // entries and the main queue's size — the mix's auxiliary suggestions excluded,
     // the same counting the header has always used.
     val queuePosition = remember(state.queue, state.queueIndex, state.auxiliaryFlags) {
@@ -468,9 +468,9 @@ private fun Modifier.bleed(horizontal: Dp, vertical: Dp): Modifier = this.layout
 
 /**
  * Header row of the queue subview. On the left the mix picker: the "Queue"
- * title with the playing entry's position in the queue over its main size
- * ("(i/n)", auxiliary suggestions excluded) beside it and the mix generating
- * those suggestions under it — inside a clickable container with a chevron
+ * title with a description line under it: the playing entry's position in the
+ * queue over its main size (auxiliary suggestions excluded), then the mix
+ * generating those suggestions ("i/n, mix name") — inside a clickable container with a chevron
  * pointing down right of the text; a tap opens the mix picker, reported with
  * the container's center so the modal can scale in from it. On the right the repeat and
  * shuffle mode toggles — long press opens their mode pickers, reported with
@@ -523,19 +523,12 @@ private fun QueueHeaderRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(
-                        text = stringResource(R.string.queue),
-                        style = FoamTheme.typography.titleMedium
-                    )
-                    BasicText(
-                        text = stringResource(R.string.queue_position_count, queuePosition, queueSize),
-                        style = FoamTheme.typography.titleMedium.copy(color = FoamTheme.colors.textPrimary),
-                        modifier = Modifier.padding(start = FoamDimens.spacingTiny)
-                    )
-                }
                 BasicText(
-                    text = mixName,
+                    text = stringResource(R.string.queue),
+                    style = FoamTheme.typography.titleMedium
+                )
+                BasicText(
+                    text = "$queuePosition/$queueSize - $mixName",
                     style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
