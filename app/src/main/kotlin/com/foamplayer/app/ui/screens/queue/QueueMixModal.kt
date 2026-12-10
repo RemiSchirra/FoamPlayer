@@ -235,7 +235,7 @@ private fun QueueMixModalCard(
         modifier = Modifier
             .width(QueueMixModalWidth)
             .heightIn(max = maxHeight)
-            .clip(RoundedCornerShape(FoamDimens.itemRounding))
+            .clip(RoundedCornerShape(FoamDimens.cornerRadiusMedium))
             .foamSurface()
             .verticalScroll(rememberScrollState())
             .padding(vertical = FoamDimens.spacingSmall)
