@@ -23,7 +23,7 @@ fun credential(name: String): String =
 fun buildConfigString(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-val appVersionName = "2.1.0"
+val appVersionName = "3.0.0"
 val appVersionCode: Int = appVersionName.split(".").let { p ->
     val major = p.getOrNull(0)?.toIntOrNull() ?: 0
     val minor = p.getOrNull(1)?.toIntOrNull() ?: 0
