@@ -33,9 +33,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -349,6 +354,31 @@ private fun SharedTransitionScope.MiniPlayerHeader(
     val containerRadius = miniRadius + 8.dp
     val headerInteractions = remember { MutableInteractionSource() }
 
+    // A drag-down toward the full player pairs the header's title/artist with the hero's
+    // (sharedBounds "track_title_header" / "track_artist_header"). When that drag is
+    // released before the threshold, the transition is settled back to the subview, but
+    // the shared-element bookkeeping for those two keys is left stale: the next track
+    // change then animates through that stale pairing (text hidden for the whole
+    // AnimatedContent animation) and the next drag-down no longer pairs (text just
+    // vanishes). Bumping this epoch once the cancelled seek has settled re-creates the
+    // text subtree below, which drops the stale shared state. Nothing visible changes at
+    // that moment (same text, same place) and only cancelled collapses trigger it.
+    var textSharedEpoch by remember { mutableIntStateOf(0) }
+    LaunchedEffect(upTransitionState) {
+        var seekedTowardCollapse = false
+        snapshotFlow { upTransitionState.currentState to upTransitionState.targetState }
+            .collect { (current, target) ->
+                when {
+                    current && !target -> seekedTowardCollapse = true
+                    current && target && seekedTowardCollapse -> {
+                        seekedTowardCollapse = false
+                        textSharedEpoch++
+                    }
+                    !current -> seekedTowardCollapse = false
+                }
+            }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -429,19 +459,30 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                     }
                 }
                 Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
-                Column(modifier = Modifier.weight(1f)) {
-                    MarqueeText(
-                        text = headerTrack.title,
-                        style = FoamTheme.typography.titleMedium,
-                        mode = marqueeMode,
-                        modifier = Modifier.sharedBounds(rememberSharedContentState(key = "track_title_header"), animatedVisibilityScope = headerVisibilityScope)
-                    )
-                    MarqueeText(
-                        text = stringResource(R.string.artist_album_separator, headerTrack.artist, headerTrack.album),
-                        style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
-                        mode = marqueeMode,
-                        modifier = Modifier.sharedBounds(rememberSharedContentState(key = "track_artist_header"), animatedVisibilityScope = headerVisibilityScope)
-                    )
+                val ownsSharedText = headerTrack.id == track.id
+                key(textSharedEpoch) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        MarqueeText(
+                            text = headerTrack.title,
+                            style = FoamTheme.typography.titleMedium,
+                            mode = marqueeMode,
+                            modifier = if (ownsSharedText) {
+                                Modifier.sharedBounds(rememberSharedContentState(key = "track_title_header"), animatedVisibilityScope = headerVisibilityScope)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        MarqueeText(
+                            text = stringResource(R.string.artist_album_separator, headerTrack.artist, headerTrack.album),
+                            style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
+                            mode = marqueeMode,
+                            modifier = if (ownsSharedText) {
+                                Modifier.sharedBounds(rememberSharedContentState(key = "track_artist_header"), animatedVisibilityScope = headerVisibilityScope)
+                            } else {
+                                Modifier
+                            }
+                        )
+                    }
                 }
             }
         }
