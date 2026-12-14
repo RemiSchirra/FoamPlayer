@@ -993,7 +993,6 @@
     <string name="mix_param_favorite_multiplier">Favorite multiplier</string>
     <string name="mix_param_dislike_multiplier">Dislike multiplier</string>
     <string name="mix_param_include_unknown">Include unknown genre</string>
-    <string name="mix_param_include_unknown_desc">Tracks without a genre form an Unknown group.</string>
     <string name="mix_unit_days">days</string>
     <string name="mix_unit_tracks">tracks</string>
 </resources>

@@ -991,7 +991,6 @@
     <string name="mix_param_favorite_multiplier">Multiplicateur favori</string>
     <string name="mix_param_dislike_multiplier">Multiplicateur non aimé</string>
     <string name="mix_param_include_unknown">Inclure le genre inconnu</string>
-    <string name="mix_param_include_unknown_desc">Les titres sans genre forment un groupe Inconnu.</string>
     <string name="mix_unit_days">jours</string>
     <string name="mix_unit_tracks">titres</string>
 </resources>

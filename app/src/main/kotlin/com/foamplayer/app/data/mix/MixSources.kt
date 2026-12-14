@@ -435,7 +435,6 @@ private class GroupPlayCountSource(
                     labelRes = com.foamplayer.app.R.string.mix_param_include_unknown,
                     kind = MixParamKind.SWITCH,
                     default = "true",
-                    descriptionRes = com.foamplayer.app.R.string.mix_param_include_unknown_desc
                 )
             )
         } else {
