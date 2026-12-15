@@ -855,7 +855,7 @@
 
     <!-- Look plugins -->
     <string name="plugins">Plugins</string>
-    <string name="add_plugin">+ Add a plugin</string>
+    <string name="add_plugin">Add a plugin</string>
     <string name="add_plugin_via_link">Add via link</string>
     <string name="add_plugin_from_file">Add from a file</string>
     <string name="plugin_source_hint">Link or github repo</string>

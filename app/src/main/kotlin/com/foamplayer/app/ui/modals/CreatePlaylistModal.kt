@@ -672,7 +672,8 @@ fun MissingSongsModal(
 }
 
 /**
- * Filled (accent) or flat full-width button, shared by the modal sheets.
+ * Fully rounded filled (accent) or flat full-width button, shared by the
+ * modal sheets — same rounding and padding as the settings action button.
  * A disabled button dims to 40% opacity and swallows taps.
  */
 @Composable
@@ -687,7 +688,7 @@ internal fun ModalButton(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.4f)
-            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .clip(CircleShape)
             .background(if (filled) FoamTheme.accentColor else FoamTheme.tintedSurfaceVariant)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -696,8 +697,8 @@ internal fun ModalButton(
                 onClick = onClick
             )
             .padding(
-                horizontal = FoamDimens.spacingStandard,
-                vertical = FoamDimens.spacingStandard
+                horizontal = FoamDimens.paddingMedium,
+                vertical = FoamDimens.spacingMedium
             ),
         contentAlignment = Alignment.Center
     ) {

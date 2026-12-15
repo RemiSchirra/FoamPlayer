@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.CircularProgressIndicator
@@ -160,7 +161,7 @@ internal fun SettingsActionButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .clip(CircleShape)
             .background(
                 when {
                     enabled && accent -> FoamTheme.accentColor
@@ -173,7 +174,7 @@ internal fun SettingsActionButton(
                 enabled = enabled,
                 onClick = onClick
             )
-            .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingSmall),
+            .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingMedium),
         contentAlignment = Alignment.Center
     ) {
         BasicText(

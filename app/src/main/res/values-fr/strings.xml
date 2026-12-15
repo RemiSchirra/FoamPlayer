@@ -853,7 +853,7 @@
 
     <!-- Plugins d'apparence -->
     <string name="plugins">Plugins</string>
-    <string name="add_plugin">+ Ajouter un plugin</string>
+    <string name="add_plugin">Ajouter un plugin</string>
     <string name="add_plugin_via_link">Ajouter via un lien</string>
     <string name="add_plugin_from_file">Ajouter depuis un fichier</string>
     <string name="plugin_source_hint">Lien ou dépôt GitHub</string>

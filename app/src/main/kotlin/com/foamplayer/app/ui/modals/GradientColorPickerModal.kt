@@ -206,6 +206,8 @@ private fun ColorPickerContent(
             }
         }
 
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
+
         PickerButton(
             label = stringResource(R.string.ok),
             filled = true,
@@ -347,14 +349,14 @@ private fun PickerButton(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .clip(CircleShape)
             .background(if (filled) FoamTheme.accentColor else FoamTheme.tintedSurfaceVariant)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = FoamTheme.colors.textPrimary),
                 onClick = onClick
             )
-            .padding(vertical = FoamDimens.spacingStandard),
+            .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingMedium),
         contentAlignment = Alignment.Center
     ) {
         BasicText(
