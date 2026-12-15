@@ -241,7 +241,7 @@ fun RepairPlaylistsCard(
                 Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
                 BasicText(
                     text = stringResource(R.string.playlist_repair_description),
-                    style = FoamTheme.typography.caption
+                    style = FoamTheme.typography.body
                 )
             }
 

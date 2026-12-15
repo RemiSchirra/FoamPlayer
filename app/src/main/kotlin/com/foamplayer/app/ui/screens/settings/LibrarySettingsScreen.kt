@@ -266,7 +266,7 @@ private fun SeparatorListSection(
             ) {
                 BasicText(
                     text = title,
-                    style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textPrimary),
+                    style = FoamTheme.typography.itemTitle,
                     modifier = Modifier.weight(1f)
                 )
                 PickerHeaderButton(
