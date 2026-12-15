@@ -146,7 +146,7 @@ internal fun SettingsExpandVisibility(
 /**
  * Filled button used for actions in settings. With [accent] (default) the
  * button is filled with the theme accent; without it the button stays on a
- * neutral surface — for secondary actions such as cancel.
+ * neutral tinted surface variant — for secondary actions such as cancel.
  */
 @Composable
 internal fun SettingsActionButton(
@@ -164,7 +164,6 @@ internal fun SettingsActionButton(
             .background(
                 when {
                     enabled && accent -> FoamTheme.accentColor
-                    enabled -> FoamTheme.tintedSurface
                     else -> FoamTheme.tintedSurfaceVariant
                 }
             )
@@ -181,7 +180,7 @@ internal fun SettingsActionButton(
             text = label,
             style = FoamTheme.typography.titleMedium.copy(
                 color = if (enabled && accent) FoamTheme.colors.background else FoamTheme.colors.textPrimary,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Medium
             )
         )
     }

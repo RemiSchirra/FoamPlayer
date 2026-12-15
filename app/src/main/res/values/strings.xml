@@ -856,10 +856,11 @@
     <!-- Look plugins -->
     <string name="plugins">Plugins</string>
     <string name="add_plugin">+ Add a plugin</string>
-    <string name="add_plugin_desc">Install a look plugin from a link, a GitHub repository, or a local zip. Nothing changes until you select it.</string>
-    <string name="add_from_github">Add from GitHub</string>
-    <string name="add_from_link">Add from a link</string>
-    <string name="choose_zip">Choose a zip file</string>
+    <string name="add_plugin_via_link">Add via link</string>
+    <string name="add_plugin_from_file">Add from a file</string>
+    <string name="plugin_source_hint">Link or github repo</string>
+    <string name="plugin_verify_source">Verify</string>
+    <string name="choose_zip">Select a .zip</string>
     <string name="plugin_preparing">Checking the package…</string>
     <string name="plugin_update">Update</string>
     <string name="plugin_update_available">Version %1$s is available</string>

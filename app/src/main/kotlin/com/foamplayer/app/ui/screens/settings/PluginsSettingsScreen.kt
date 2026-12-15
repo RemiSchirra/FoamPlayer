@@ -100,16 +100,18 @@ fun PluginsSettingsScreen(
         }
     }
 
-    fun prepareLink(github: Boolean) {
+    fun prepareSource() {
         val text = sourceText.trim()
-        if (text.isEmpty()) {
-            error = "Enter a link or an owner/repo"
-            return
-        }
+        if (text.isEmpty()) return
         loading = true
         error = null
         scope.launch {
-            val result = if (github) viewModel.preparePluginGitHub(text)
+            // "owner/repo" (with or without the github.com prefix) resolves
+            // the repository's newest release; anything else is a zip link.
+            val bareRepo = !text.contains("://") &&
+                text.trimEnd('/').count { it == '/' } == 1
+            val isGitHub = text.contains("github.com/", ignoreCase = true) || bareRepo
+            val result = if (isGitHub) viewModel.preparePluginGitHub(text)
             else viewModel.preparePluginLink(text)
             loading = false
             result.onSuccess { preview = it }.onFailure { error = it.message }
@@ -167,33 +169,28 @@ fun PluginsSettingsScreen(
     FoamBottomModal(visible = showAdd, onDismissRequest = { if (!loading) showAdd = false }) {
         Column(modifier = Modifier.fillMaxWidth()) {
             BasicText(
-                text = stringResource(R.string.add_plugin),
+                text = stringResource(R.string.add_plugin_via_link),
                 style = FoamTheme.typography.titleMedium
-            )
-            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-            BasicText(
-                text = stringResource(R.string.add_plugin_desc),
-                style = FoamTheme.typography.body
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             PluginTextField(
                 value = sourceText,
                 onValueChange = { sourceText = it },
-                placeholder = "https://github.com/owner/repo"
+                placeholder = stringResource(R.string.plugin_source_hint)
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             SettingsActionButton(
-                label = stringResource(R.string.add_from_github),
-                enabled = !loading,
-                onClick = { prepareLink(github = true) }
+                label = stringResource(R.string.plugin_verify_source),
+                enabled = !loading && sourceText.isNotBlank(),
+                accent = false,
+                onClick = { prepareSource() }
             )
-            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
-            SettingsActionButton(
-                label = stringResource(R.string.add_from_link),
-                enabled = !loading,
-                onClick = { prepareLink(github = false) }
+            Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
+            BasicText(
+                text = stringResource(R.string.add_plugin_from_file),
+                style = FoamTheme.typography.titleMedium
             )
-            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             SettingsActionButton(
                 label = stringResource(R.string.choose_zip),
                 enabled = !loading,
@@ -450,15 +447,48 @@ internal fun PluginPreviewSheet(
     val author = preview.manifest.author.ifEmpty { stringResource(R.string.plugin_unknown_author) }
     FoamBottomModal(visible = true, onDismissRequest = onDismiss) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            BasicText(
-                text = preview.manifest.name,
-                style = FoamTheme.typography.titleLarge
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            BasicText(
-                text = "${preview.kind.displayLabel()} · ${preview.manifest.version} · $author",
-                style = FoamTheme.typography.caption
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // The staged package's declared image; the first letter when
+                // there is none. The package is not installed yet, so the
+                // image loads from the staging folder through a throwaway
+                // plugin view of the preview.
+                val stagedPlugin = remember(preview) {
+                    InstalledPlugin(
+                        manifest = preview.manifest,
+                        namespace = preview.namespace,
+                        source = preview.source,
+                        installedAt = 0L,
+                        fingerprint = preview.fingerprint,
+                        assetRoot = preview.stagedDirectory
+                    )
+                }
+                val iconImage = rememberPluginImage(stagedPlugin, preview.manifest.icon)
+                if (iconImage != null) {
+                    PluginImageContent(
+                        image = iconImage,
+                        modifier = Modifier
+                            .size(PluginImageSlot)
+                            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                    )
+                } else {
+                    PluginLetterAvatar(
+                        text = preview.manifest.name.take(1),
+                        modifier = Modifier.size(PluginImageSlot)
+                    )
+                }
+                Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = preview.manifest.name,
+                        style = FoamTheme.typography.titleLarge
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    BasicText(
+                        text = "${preview.kind.displayLabel()} - ${preview.manifest.version} - $author",
+                        style = FoamTheme.typography.caption
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
             BasicText(text = preview.manifest.description, style = FoamTheme.typography.body)
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
