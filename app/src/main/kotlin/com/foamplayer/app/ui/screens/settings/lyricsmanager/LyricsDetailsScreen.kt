@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.CircularProgressIndicator
@@ -220,7 +221,7 @@ private fun LyricsDetailsTabs(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .clip(CircleShape)
             .background(FoamTheme.tintedSurface)
             .padding(FoamDimens.spacingTiny)
     ) {
@@ -242,7 +243,7 @@ private fun LyricsDetailsTabs(
                 .offset { IntOffset(pillOffset.roundToPx(), 0) }
                 .width(pillWidth)
                 .height(LyricsTabHeight)
-                .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                .clip(CircleShape)
                 .background(FoamTheme.accentColor)
         )
 
@@ -277,7 +278,7 @@ private fun TabLabel(
     Box(
         modifier = modifier
             .height(LyricsTabHeight)
-            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = FoamTheme.colors.textPrimary)
@@ -320,7 +321,6 @@ private fun SavedLyricsTab(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        top = FoamDimens.spacingSmall,
                         bottom = FoamDimens.spacingLarge + LocalBottomBarClearance.current
                     ),
                     verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
@@ -660,7 +660,6 @@ private fun LyricsResultsList(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                top = FoamDimens.spacingSmall,
                 bottom = FoamDimens.spacingLarge + LocalBottomBarClearance.current
             ),
             verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
