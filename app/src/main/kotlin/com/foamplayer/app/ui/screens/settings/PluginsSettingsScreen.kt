@@ -42,7 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.data.settings.parseBundleFontValue
 import com.foamplayer.app.ui.components.FoamCard
-import com.foamplayer.app.ui.components.PluginImageContent
+import com.foamplayer.app.ui.components.PluginImageAvatar
 import com.foamplayer.app.ui.components.PluginImageSlot
 import com.foamplayer.app.ui.components.PluginLetterAvatar
 import com.foamplayer.app.ui.components.rememberPluginImage
@@ -357,15 +357,14 @@ private fun PluginCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // The plugin's declared image; the font's "Aa" mark, then the
-            // first letter when there is none.
+            // The plugin's declared image inside the tinted mark box (like
+            // the font marks below); the font's "Aa" mark, then the first
+            // letter when there is none.
             val iconImage = rememberPluginImage(plugin, plugin.manifest.icon)
             when {
-                iconImage != null -> PluginImageContent(
+                iconImage != null -> PluginImageAvatar(
                     image = iconImage,
-                    modifier = Modifier
-                        .size(PluginImageSlot)
-                        .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                    modifier = Modifier.size(PluginImageSlot)
                 )
                 fontFamily != null -> Box(
                     modifier = Modifier
@@ -464,11 +463,9 @@ internal fun PluginPreviewSheet(
                 }
                 val iconImage = rememberPluginImage(stagedPlugin, preview.manifest.icon)
                 if (iconImage != null) {
-                    PluginImageContent(
+                    PluginImageAvatar(
                         image = iconImage,
-                        modifier = Modifier
-                            .size(PluginImageSlot)
-                            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                        modifier = Modifier.size(PluginImageSlot)
                     )
                 } else {
                     PluginLetterAvatar(

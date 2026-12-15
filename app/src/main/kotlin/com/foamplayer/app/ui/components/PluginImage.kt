@@ -4,6 +4,8 @@ import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Icon
@@ -99,6 +101,34 @@ fun PluginImageContent(
             contentDescription = null,
             tint = tint,
             modifier = modifier
+        )
+    }
+}
+
+/**
+ * The plugin's declared image inside the tinted mark box its fallback marks
+ * draw into: rasters fill and crop the box, vectors sit centered at the
+ * standard icon size so icons like an icon pack's play mark keep padding
+ * inside the box instead of touching its edges.
+ */
+@Composable
+fun PluginImageAvatar(
+    image: PluginImage,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .background(FoamTheme.tintedSurfaceVariant),
+        contentAlignment = Alignment.Center
+    ) {
+        PluginImageContent(
+            image = image,
+            modifier = if (image is PluginImage.Vector) {
+                Modifier.size(FoamDimens.iconMedium)
+            } else {
+                Modifier.fillMaxSize()
+            }
         )
     }
 }

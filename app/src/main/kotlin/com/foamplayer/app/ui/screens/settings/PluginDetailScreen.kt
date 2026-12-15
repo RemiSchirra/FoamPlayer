@@ -901,7 +901,13 @@ private fun PluginIdentityIcon(
         when {
             iconImage != null -> PluginImageContent(
                 image = iconImage,
-                modifier = Modifier.fillMaxSize()
+                // Vectors keep the standard icon size so they do not blow up
+                // to the slot's edges; rasters fill and crop.
+                modifier = if (iconImage is PluginImage.Vector) {
+                    Modifier.size(FoamDimens.iconMedium)
+                } else {
+                    Modifier.fillMaxSize()
+                }
             )
             fontFamily != null -> if (plugin.kind == PluginKind.FONT_BUNDLE &&
                 PluginFonts.bundleNames(plugin).isNotEmpty()
