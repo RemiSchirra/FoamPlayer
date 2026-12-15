@@ -87,7 +87,7 @@ fun MiscSettingsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
 
             item {

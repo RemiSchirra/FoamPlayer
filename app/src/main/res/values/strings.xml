@@ -210,6 +210,7 @@
     <string name="device_bit_perfect_mode">Bit-Perfect Mode</string>
     <string name="device_sample_rate_override">Sample Rate Override</string>
     <string name="audio_pipeline">Audio Pipeline</string>
+    <string name="audio_playback_section">Playback</string>
 
     <!-- Audio settings: playback (fades + inter-track silence) -->
     <string name="effects">Effects</string>

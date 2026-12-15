@@ -111,6 +111,8 @@ fun AudioSettingsScreen(
             }
 
             item {
+                SettingsSectionTitle(text = stringResource(R.string.audio_playback_section))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         FoamNavigationButton(

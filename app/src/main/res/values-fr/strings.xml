@@ -209,6 +209,7 @@
     <string name="device_bit_perfect_mode">Mode Bit-Perfect</string>
     <string name="device_sample_rate_override">Fréquence d\'échantillonnage imposée</string>
     <string name="audio_pipeline">Piepline audio</string>
+    <string name="audio_playback_section">Lecture</string>
 
     <!-- Audio : lecture (fondus + silence inter-pistes) -->
     <string name="effects">Effets</string>
