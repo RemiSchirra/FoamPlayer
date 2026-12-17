@@ -3,6 +3,8 @@ package com.foamplayer.app.ui.screens.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,7 +36,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -50,6 +64,7 @@ import com.foamplayer.app.ui.modals.FoamBottomModal
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.foamSurface
 import com.foamplayer.app.ui.theme.rememberBundleFontFamily
 import com.foamplayer.app.ui.theme.rememberPluginFontFamily
 import com.foamplayer.plugins.InstalledPlugin
@@ -129,7 +144,7 @@ fun PluginsSettingsScreen(
             )
         ) {
             item {
-                SettingsActionButton(
+                AddPluginButton(
                     label = stringResource(R.string.add_plugin),
                     onClick = {
                         showAdd = true
@@ -336,6 +351,94 @@ internal fun BundleFontMark(
     }
 }
 
+/** Alpha of the add-plugin entry card's translucent tinted surface. */
+private const val AddPluginSurfaceAlpha = 0.6f
+
+/** Alpha of the add-plugin entry card's dashed outline. */
+private const val AddPluginOutlineAlpha = 0.4f
+
+/**
+ * "+ Add a plugin" entry card. Same shape and padding as the plugin cards,
+ * but visually secondary: a translucent tinted surface with a dashed
+ * outline, a leading + icon and the label.
+ */
+@Composable
+private fun AddPluginButton(
+    label: String,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(FoamDimens.cornerRadiusMedium)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = PluginImageSlot + FoamDimens.paddingMedium * 2)
+            .clip(shape)
+            .foamSurface(shape = shape, alpha = AddPluginSurfaceAlpha)
+            .dashedOutline(
+                color = FoamTheme.colors.textPrimary.copy(alpha = AddPluginOutlineAlpha),
+                shape = shape
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = ripple(color = FoamTheme.colors.textPrimary),
+                onClick = onClick
+            )
+            .padding(FoamDimens.paddingMedium),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Add,
+            contentDescription = null,
+            tint = FoamTheme.colors.textPrimary,
+            modifier = Modifier
+                .padding(horizontal = FoamDimens.spacingSmall)
+                .size(28.dp)
+        )
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
+        BasicText(
+            text = label,
+            style = FoamTheme.typography.titleMedium.copy(
+                color = FoamTheme.colors.textPrimary,
+                fontWeight = FontWeight.Medium
+            )
+        )
+    }
+}
+
+/**
+ * Dashed outline of [shape] in [color], inset by half the stroke width so the
+ * dashes stay inside the clipped bounds.
+ */
+private fun Modifier.dashedOutline(
+    color: Color,
+    shape: Shape,
+    strokeWidth: Dp = 2.dp,
+    dashLength: Dp = 12.dp,
+    gapLength: Dp = 8.dp
+): Modifier = drawBehind {
+    val stroke = strokeWidth.toPx()
+    val outline = shape.createOutline(
+        size = Size(size.width - stroke, size.height - stroke),
+        layoutDirection = layoutDirection,
+        density = this
+    )
+    translate(stroke / 2f, stroke / 2f) {
+        drawOutline(
+            outline = outline,
+            color = color,
+            style = Stroke(
+                width = stroke,
+                pathEffect = PathEffect.dashPathEffect(
+                    floatArrayOf(dashLength.toPx(), gapLength.toPx())
+                )
+            )
+        )
+    }
+}
+
+/** Avatar slot inside a plugin card: larger than [PluginImageSlot]'s shared size. */
+private val PluginCardIconSlot = 44.dp
+
 /**
  * One plugin's card. The whole card opens the plugin page, with the ripple
  * bounded to the card via FoamCard's onClick; the switch toggles availability
@@ -350,7 +453,10 @@ private fun PluginCard(
     val author = plugin.manifest.author.ifEmpty { stringResource(R.string.plugin_unknown_author) }
     FoamCard(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(FoamDimens.paddingMedium),
+        contentPadding = PaddingValues(
+            horizontal = FoamDimens.paddingMedium,
+            vertical = 14.dp // (card height - icon) / 2: keeps the card at 72dp
+        ),
         onClick = onClick
     ) {
         Row(
@@ -364,11 +470,11 @@ private fun PluginCard(
             when {
                 iconImage != null -> PluginImageAvatar(
                     image = iconImage,
-                    modifier = Modifier.size(PluginImageSlot)
+                    modifier = Modifier.size(PluginCardIconSlot)
                 )
                 fontFamily != null -> Box(
                     modifier = Modifier
-                        .size(PluginImageSlot)
+                        .size(PluginCardIconSlot)
                         .clip(RoundedCornerShape(FoamDimens.buttonRounding))
                         .background(FoamTheme.tintedSurfaceVariant),
                     contentAlignment = Alignment.Center
@@ -376,7 +482,7 @@ private fun PluginCard(
                     if (plugin.kind == PluginKind.FONT_BUNDLE &&
                         PluginFonts.bundleNames(plugin).isNotEmpty()
                     ) {
-                        BundleFontMark(bundle = plugin, size = PluginImageSlot)
+                        BundleFontMark(bundle = plugin, size = PluginCardIconSlot)
                     } else {
                         BasicText(
                             text = "Aa",
@@ -390,10 +496,10 @@ private fun PluginCard(
                 }
                 else -> PluginLetterAvatar(
                     text = plugin.manifest.name.take(1),
-                    modifier = Modifier.size(PluginImageSlot)
+                    modifier = Modifier.size(PluginCardIconSlot)
                 )
             }
-            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
+            Spacer(modifier = Modifier.width(FoamDimens.paddingMedium))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     BasicText(
