@@ -939,7 +939,8 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                     rememberSharedContentState(key = "track_title_header"),
                                     animatedVisibilityScope = headerVisibilityScope,
                                     enter = fadeIn(FoamMotion.Spec.sharedElementFlight),
-                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight)
+                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight),
+                                    zIndexInOverlay = 1f
                                 )
                         )
                         MarqueeText(
@@ -959,7 +960,8 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                     rememberSharedContentState(key = "track_artist_header"),
                                     animatedVisibilityScope = headerVisibilityScope,
                                     enter = fadeIn(FoamMotion.Spec.sharedElementFlight),
-                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight)
+                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight),
+                                    zIndexInOverlay = 1f
                                 )
                         )
                     }

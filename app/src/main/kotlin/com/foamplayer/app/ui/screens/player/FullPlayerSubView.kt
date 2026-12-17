@@ -467,7 +467,11 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                             style = FoamTheme.typography.titleMedium,
                             mode = marqueeMode,
                             modifier = if (ownsSharedText) {
-                                Modifier.sharedBounds(rememberSharedContentState(key = "track_title_header"), animatedVisibilityScope = headerVisibilityScope)
+                                Modifier.sharedBounds(
+                                    rememberSharedContentState(key = "track_title_header"),
+                                    animatedVisibilityScope = headerVisibilityScope,
+                                    zIndexInOverlay = 1f
+                                )
                             } else {
                                 Modifier
                             }
@@ -477,7 +481,11 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                             style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
                             mode = marqueeMode,
                             modifier = if (ownsSharedText) {
-                                Modifier.sharedBounds(rememberSharedContentState(key = "track_artist_header"), animatedVisibilityScope = headerVisibilityScope)
+                                Modifier.sharedBounds(
+                                    rememberSharedContentState(key = "track_artist_header"),
+                                    animatedVisibilityScope = headerVisibilityScope,
+                                    zIndexInOverlay = 1f
+                                )
                             } else {
                                 Modifier
                             }
