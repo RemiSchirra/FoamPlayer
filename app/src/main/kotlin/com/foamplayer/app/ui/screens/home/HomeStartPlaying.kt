@@ -60,6 +60,7 @@ import com.foamplayer.app.ui.components.MediaGridCellPadding
 import com.foamplayer.app.ui.components.NoAlbumArtLetter
 import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
 import com.foamplayer.app.ui.components.mediaArtPlaceholderIcon
+import com.foamplayer.app.ui.components.overflowingTouchTarget
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
@@ -72,12 +73,22 @@ private val StartPlayingGridPadding = 8.dp
 /** Left edge of the random sections: titles share the Home rows' paddingMedium edge. */
 private val StartPlayingRowEdgePadding = FoamDimens.paddingMedium
 
-/** Grid inset: the cards' art bleeds to the cell edge, so it sits one
- *  [MediaGridCellPadding] right of the title edge — matching the Home rows'
- *  card art, which carries the same breathing room inside its cell. */
-private val StartPlayingGridEdgePadding = StartPlayingRowEdgePadding + MediaGridCellPadding
+/** Edge gap of the random grids: the cards' art bleeds to the cell edge, so
+ *  the list padding alone sets the screen-edge-to-artwork distance — sized to
+ *  [StartPlayingGridSpacing] so it matches the gap between two cards. */
+private val StartPlayingGridEdgePadding = StartPlayingGridSpacing
 private val StartPlayingHeaderButtonGap = 16.dp
 private val StartPlayingHeaderSpacing = 4.dp
+
+/** Breathing room above and below the title row; the shuffle button's 40dp
+ *  touch target overflows into it without affecting the row's layout. */
+private val StartPlayingHeaderPadding = FoamDimens.spacingTiny
+
+/** Gap between the title row and the cards. The random cards' art bleeds to
+ *  the cell edge, while the Home rows' card art sits a [MediaGridCellPadding]
+ *  inset inside its cell, so the inset is added here to keep the
+ *  title-to-artwork gap aligned with the other rows. */
+private val StartPlayingHeaderCardGap = StartPlayingHeaderSpacing + MediaGridCellPadding
 private val StartPlayingArtSize = 40.dp
 
 /** Square side of one grid card: art + padding. */
@@ -238,7 +249,10 @@ private fun RandomSectionScaffold(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = StartPlayingRowEdgePadding),
+                .padding(
+                    horizontal = StartPlayingRowEdgePadding,
+                    vertical = StartPlayingHeaderPadding,
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicText(
@@ -251,6 +265,7 @@ private fun RandomSectionScaffold(
 
             Box(
                 modifier = Modifier
+                    .overflowingTouchTarget()
                     .padding(start = StartPlayingHeaderButtonGap)
                     .size(40.dp)
                     .clip(CircleShape)
@@ -270,7 +285,7 @@ private fun RandomSectionScaffold(
             }
         }
 
-        Spacer(modifier = Modifier.height(StartPlayingHeaderSpacing))
+        Spacer(modifier = Modifier.height(StartPlayingHeaderCardGap))
 
         content()
     }
