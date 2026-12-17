@@ -71,6 +71,21 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
+ * The player's timeline window around a queue index: the media items [AudioEngine] loads around
+ * the current track ([AudioEngine.loadWindowAndPlay] on start and session restore,
+ * [AudioEngine.adjustWindow] as playback proceeds). Session restore and playback resumption
+ * build this window instead of materializing the whole queue on the ExoPlayer timeline.
+ */
+internal data class PlayerWindow(
+    /** Media items of the window, in queue order. */
+    val items: List<MediaItem>,
+    /** Index of the window's center track within [items]. */
+    val centerInWindow: Int,
+    /** Queue-index range the window covers (what the engine's loadedRange tracks). */
+    val queueRange: IntRange,
+)
+
+/**
  * Owns the ExoPlayer, the queue and the playback state.
  *
  * Only a window of the queue around the current track is loaded into the player
@@ -514,7 +529,7 @@ class AudioEngine @Inject constructor(
 
             // Listen counting moves to the incoming track; the outgoing progress is stashed in case the fade aborts.
             listen.stashOutgoing(targetTrackId)
-            listen.begin(targetTrackId)
+            listen.begin(targetTrackId, listenThresholdMs(targetTrackId))
 
             activePlayerField.removeListener(playerListener)
         }
@@ -609,7 +624,9 @@ class AudioEngine @Inject constructor(
             }
 
             val trackId = player.currentMediaItem?.mediaId?.toLongOrNull()
-            if (trackId != null) listen.resume(trackId) else listen.discardStash()
+            if (trackId != null) {
+                listen.resume(trackId, listenThresholdMs(trackId))
+            } else listen.discardStash()
 
             suppressLoadingUntilReady = false
 
@@ -814,14 +831,29 @@ class AudioEngine @Inject constructor(
         onDisplayPlayerChangedListener = listener
     }
 
-    /** Media items for [tracks], matching the timeline the engine builds. */
-    fun mediaItemsFor(tracks: List<TrackEntity>): List<MediaItem> = tracks.map { it.toMediaItem() }
+    /**
+     * Media items for the window around [centerIndex] — the same window [loadWindowAndPlay]
+     * loads and [adjustWindow] maintains — with [centerIndex] mapped into the window. Mapping
+     * runs off the main thread: session restore and resumption map whole persisted sessions,
+     * and a windowed map keeps thousand-item queues from materializing MediaItems at startup.
+     */
+    internal suspend fun playerWindowFor(tracks: List<TrackEntity>, centerIndex: Int): PlayerWindow {
+        val clamped = centerIndex.coerceIn(0, tracks.lastIndex)
+        val windowStart = (clamped - WINDOW_RADIUS).coerceAtLeast(0)
+        val windowEnd = (clamped + WINDOW_RADIUS).coerceAtMost(tracks.lastIndex)
+        val items = withContext(Dispatchers.Default) {
+            tracks.subList(windowStart, windowEnd + 1).map { it.toMediaItem() }
+        }
+        return PlayerWindow(items, clamped - windowStart, windowStart..windowEnd)
+    }
 
     /**
      * Rebuilds a paused session from a resumption snapshot, positioned at [startIndex] / [positionMs].
-     * Does not start playback. Returns the timeline's media items.
+     * Does not start playback. Returns the [PlayerWindow] actually loaded on the player: only the
+     * window around the restored index goes on the ExoPlayer timeline — the rest loads lazily
+     * through [adjustWindow] as playback proceeds, like every other queue entry point.
      */
-    fun restoreQueue(
+    internal suspend fun restoreQueue(
         tracks: List<TrackEntity>,
         startIndex: Int,
         positionMs: Long,
@@ -829,8 +861,8 @@ class AudioEngine @Inject constructor(
         sourceFlags: List<Boolean>?,
         isShuffle: Boolean,
         repeatMode: RepeatMode
-    ): List<MediaItem> {
-        if (tracks.isEmpty()) return emptyList()
+    ): PlayerWindow {
+        if (tracks.isEmpty()) return PlayerWindow(emptyList(), 0, IntRange.EMPTY)
 
         cancelPendingTransitions()
         listen.clear()
@@ -876,17 +908,22 @@ class AudioEngine @Inject constructor(
         player.shuffleModeEnabled = false
         applyPauseAtEndOfMediaItems()
 
-        // The whole queue is loaded here; adjustWindow() trims it as playback proceeds.
-        loadedRange = newQueue.indices
-        val items = newQueue.map { it.toMediaItem() }
-        player.setMediaItems(items, clampedStart, restoredPosition)
+        // Only the window around the restored index goes on the player — the same window
+        // loadWindowAndPlay() loads; adjustWindow() extends it as playback proceeds. The old
+        // full load put a whole persisted session (potentially thousands of items) on the
+        // ExoPlayer timeline at every process start, when only the current track is audible.
+        // Mapping still runs off the main thread, and the windowed map keeps the restore from
+        // materializing MediaItems it would never play.
+        val window = playerWindowFor(newQueue, clampedStart)
+        loadedRange = window.queueRange
+        player.setMediaItems(window.items, window.centerInWindow, restoredPosition)
         player.prepare()
         player.pause()
 
         _positionMs.value = restoredPosition
         _seekEvents.tryEmit(restoredPosition)
 
-        return items
+        return window
     }
 
     /** True once [restoreSession] has run for this process (restored, or nothing to restore). */
@@ -943,7 +980,9 @@ class AudioEngine @Inject constructor(
     ) {
         val currentQueue = _playbackState.value.queue
 
-        listen.begin(trackId)
+        // The threshold is resolved once per occurrence: a per-frame queue scan here was
+        // O(queue) work on the main thread every playing frame.
+        listen.begin(trackId, listenThresholdMs(trackId))
 
         val index = resolveExactQueueIndex(trackId) ?: fallbackIndex ?: return
         val track = currentQueue[index]
@@ -1219,7 +1258,7 @@ class AudioEngine @Inject constructor(
         val track = state.queue.getOrNull(index) ?: return
         // Every call is a new playback occurrence: a receiver-driven track change
         // or a deliberate jump. Listen accounting starts over here.
-        listen.begin(track.id)
+        listen.begin(track.id, listenThresholdMs(track.id))
         val flags = state.auxiliaryFlags
         val wasAuxiliary = flags.getOrNull(index) == true
         _playbackState.value = state.copy(
@@ -1312,7 +1351,11 @@ class AudioEngine @Inject constructor(
         )
     }
 
-    /** Playback time after which [trackId] counts as listened. */
+    /**
+     * Playback time after which [trackId] counts as listened. Resolved once per occurrence
+     * (at begin/resume, and on threshold settings changes) — the per-frame tick path reads the
+     * cached value instead of scanning the queue every playing frame.
+     */
     private fun listenThresholdMs(trackId: Long): Long {
         val percent = listenedThresholdPercent
         if (percent <= 0) return 0L
@@ -1333,7 +1376,7 @@ class AudioEngine @Inject constructor(
         if (!displayPlayer.isPlaying) return
         if (displayPlayer.currentMediaItem?.mediaId?.toLongOrNull() != pendingId) return
 
-        val playedMs = listen.accumulate(positionMs, ::listenThresholdMs) ?: return
+        val playedMs = listen.accumulate(positionMs) ?: return
         _listenedTrackEvents.tryEmit(ListenedTrackEvent(pendingId, playedMs))
         scope.launch {
             trackRepository.incrementPlayCount(pendingId, System.currentTimeMillis())
@@ -1348,7 +1391,7 @@ class AudioEngine @Inject constructor(
         val pendingId = listen.pendingTrackId ?: return
         if (_playbackState.value.currentTrack?.id != pendingId) return
 
-        val playedMs = listen.accumulate(positionMs, ::listenThresholdMs) ?: return
+        val playedMs = listen.accumulate(positionMs) ?: return
         _listenedTrackEvents.tryEmit(ListenedTrackEvent(pendingId, playedMs))
         scope.launch {
             trackRepository.incrementPlayCount(pendingId, System.currentTimeMillis())
@@ -1358,7 +1401,13 @@ class AudioEngine @Inject constructor(
     private fun observeListenedThreshold() {
         scope.launch {
             settingsRepository.settings.collect { settings ->
+                val percentChanged = listenedThresholdPercent != settings.listenedThresholdPercent
                 listenedThresholdPercent = settings.listenedThresholdPercent
+                if (percentChanged) {
+                    // Occurrence thresholds are resolved once at begin(): re-resolve the
+                    // pending one so a settings change still applies to the track in progress.
+                    listen.pendingTrackId?.let { listen.updateThreshold(listenThresholdMs(it)) }
+                }
                 val silenceChanged = silenceBetweenTracksMs !=
                         (settings.silenceBetweenTracksSeconds * 1000).toLong()
                 silenceBetweenTracksMs =

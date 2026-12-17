@@ -96,12 +96,37 @@ internal class PositionClock(
             if (player().isPlaying) onPrimaryPlayingFrame()
 
             // Per frame while audible; awaitFrame() falls back to a slow poll in the background.
-            if (audible) awaitFrame() else delay(PAUSED_POLL_INTERVAL_MS.milliseconds)
+            // Fully paused (no play request pending, no cast connected — the cast branch above
+            // owns that case) drops to ~1 Hz: the projector holds the position, so polling only
+            // buys noticing an external play, seek or cast handoff. A pending play request
+            // (playWhenReady) — buffering or priming — keeps the faster paused poll, since
+            // playback is about to start.
+            if (audible) {
+                awaitFrame()
+            } else if (displayPlayer.playWhenReady) {
+                delay(PAUSED_POLL_INTERVAL_MS.milliseconds)
+            } else {
+                delay(PAUSED_IDLE_POLL_INTERVAL_MS.milliseconds)
+            }
         }
     }
 
     companion object {
-        /** Poll interval while paused; bounds the latency to notice a play or an external seek. */
-        const val PAUSED_POLL_INTERVAL_MS = 50L
+        /**
+         * Poll interval while paused; bounds the latency to notice a play or an external seek to
+         * half a second. The projector holds the position while paused, so faster polling bought
+         * nothing: 20 Hz woke the main thread for a static UI — including while the app was
+         * backgrounded — and playback resumption is still picked up within 500 ms.
+         */
+        const val PAUSED_POLL_INTERVAL_MS = 500L
+
+        /**
+         * Poll interval while fully paused (no play request pending, no cast connected): ~1 Hz.
+         * The projector dead-reckons while audible and holds the position while paused, so the
+         * only thing this tick buys is noticing an external play/seek/handoff — buffer and
+         * priming states (playWhenReady) keep [PAUSED_POLL_INTERVAL_MS] instead, since playback
+         * is about to start there.
+         */
+        const val PAUSED_IDLE_POLL_INTERVAL_MS = 1_000L
     }
 }
