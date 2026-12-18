@@ -501,6 +501,9 @@
     <string name="listenbrainz_scrobble">Scrobbler avec ListenBrainz</string>
 
     <!-- Options de scrobbling communes -->
+    <string name="scrobble_section_account">Compte</string>
+    <string name="scrobble_section_listening">Écoute</string>
+    <string name="scrobble_section_history">Historique</string>
     <string name="scrobble_sign_in">Se connecter</string>
     <string name="scrobble_now_playing">En cours d\'écoute</string>
     <string name="scrobble_first_artist">Scrobbler uniquement le premier artiste</string>

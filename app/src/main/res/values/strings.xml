@@ -504,6 +504,9 @@
     <string name="listenbrainz_scrobble">Scrobble with ListenBrainz</string>
 
     <!-- Shared scrobbling options -->
+    <string name="scrobble_section_account">Account</string>
+    <string name="scrobble_section_listening">Listening</string>
+    <string name="scrobble_section_history">History</string>
     <string name="scrobble_sign_in">Sign in</string>
     <string name="scrobble_now_playing">Now playing</string>
     <string name="scrobble_first_artist">Scrobble only the first artist</string>

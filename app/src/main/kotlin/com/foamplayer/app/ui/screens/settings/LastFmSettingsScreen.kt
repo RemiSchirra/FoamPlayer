@@ -77,6 +77,10 @@ fun LastFmSettingsScreen(
             )
         ) {
             item {
+                SettingsSectionTitle(text = stringResource(R.string.scrobble_section_account))
+
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
                 val username = session?.username?.takeIf { it.isNotBlank() }
 
                 ScrobbleAccountCard(
@@ -113,10 +117,14 @@ fun LastFmSettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
 
             item {
+                SettingsSectionTitle(text = stringResource(R.string.scrobble_section_listening))
+
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
                 ScrobbleListeningCard(
                     nowPlayingEnabled = settings.scrobbleNowPlayingEnabled,
                     onNowPlayingChange = viewModel::setNowPlayingEnabled,
@@ -124,10 +132,14 @@ fun LastFmSettingsScreen(
                     onFirstArtistOnlyChange = viewModel::setScrobbleOnlyFirstArtist
                 )
 
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
 
             item {
+                SettingsSectionTitle(text = stringResource(R.string.scrobble_section_history))
+
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier

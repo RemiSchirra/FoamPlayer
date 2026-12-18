@@ -55,6 +55,10 @@ fun ListenBrainzSettingsScreen(
             )
         ) {
             item {
+                SettingsSectionTitle(text = stringResource(R.string.scrobble_section_account))
+
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
                 val username = account?.username?.takeIf { it.isNotBlank() }
 
                 ScrobbleAccountCard(
@@ -90,10 +94,14 @@ fun ListenBrainzSettingsScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
 
             item {
+                SettingsSectionTitle(text = stringResource(R.string.scrobble_section_listening))
+
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
                 ScrobbleListeningCard(
                     nowPlayingEnabled = settings.scrobbleNowPlayingEnabled,
                     onNowPlayingChange = viewModel::setNowPlayingEnabled,
