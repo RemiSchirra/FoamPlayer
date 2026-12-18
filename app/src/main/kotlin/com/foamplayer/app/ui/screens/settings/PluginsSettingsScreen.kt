@@ -36,13 +36,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,6 +75,7 @@ import com.foamplayer.plugins.PluginKind
 import com.foamplayer.plugins.PluginPreview
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
@@ -124,7 +127,7 @@ fun PluginsSettingsScreen(
             // "owner/repo" (with or without the github.com prefix) resolves
             // the repository's newest release; anything else is a zip link.
             val bareRepo = !text.contains("://") &&
-                text.trimEnd('/').count { it == '/' } == 1
+                    text.trimEnd('/').count { it == '/' } == 1
             val isGitHub = text.contains("github.com/", ignoreCase = true) || bareRepo
             val result = if (isGitHub) viewModel.preparePluginGitHub(text)
             else viewModel.preparePluginLink(text)
@@ -408,6 +411,11 @@ private fun AddPluginButton(
 /**
  * Dashed outline of [shape] in [color], inset by half the stroke width so the
  * dashes stay inside the clipped bounds.
+ *
+ * [dashLength] and [gapLength] are targets: the outline's real length is
+ * measured and the dash pattern is scaled slightly so a whole number of
+ * dash + gap periods fits exactly. That way the pattern closes seamlessly
+ * and the last dash never merges with the first one, whatever the size.
  */
 private fun Modifier.dashedOutline(
     color: Color,
@@ -415,24 +423,38 @@ private fun Modifier.dashedOutline(
     strokeWidth: Dp = 2.dp,
     dashLength: Dp = 12.dp,
     gapLength: Dp = 8.dp
-): Modifier = drawBehind {
+): Modifier = drawWithCache {
     val stroke = strokeWidth.toPx()
     val outline = shape.createOutline(
         size = Size(size.width - stroke, size.height - stroke),
         layoutDirection = layoutDirection,
         density = this
     )
-    translate(stroke / 2f, stroke / 2f) {
-        drawOutline(
-            outline = outline,
-            color = color,
-            style = Stroke(
-                width = stroke,
-                pathEffect = PathEffect.dashPathEffect(
-                    floatArrayOf(dashLength.toPx(), gapLength.toPx())
-                )
-            )
-        )
+    val path = Path().apply {
+        when (outline) {
+            is Outline.Rectangle -> addRect(outline.rect)
+            is Outline.Rounded -> addRoundRect(outline.roundRect)
+            is Outline.Generic -> addPath(outline.path)
+        }
+    }
+    val perimeter = PathMeasure().apply { setPath(path, false) }.length
+    val dash = dashLength.toPx()
+    val gap = gapLength.toPx()
+    val period = dash + gap
+    val periodCount = if (perimeter > 0f) {
+        (perimeter / period).roundToInt().coerceAtLeast(1)
+    } else {
+        1
+    }
+    val scale = if (perimeter > 0f) perimeter / (periodCount * period) else 1f
+    val style = Stroke(
+        width = stroke,
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash * scale, gap * scale))
+    )
+    onDrawBehind {
+        translate(stroke / 2f, stroke / 2f) {
+            drawPath(path = path, color = color, style = style)
+        }
     }
 }
 
