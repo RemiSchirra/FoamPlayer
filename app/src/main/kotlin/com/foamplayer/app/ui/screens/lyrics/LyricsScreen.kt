@@ -106,7 +106,7 @@ fun LyricsScreen(
                         Icon(
                             imageVector = Icons.Filled.MusicNote,
                             contentDescription = stringResource(R.string.instrumental),
-                            tint = FoamTheme.colors.textPrimary.copy(alpha = 0.6f),
+                            tint = FoamTheme.colors.textSecondary,
                             modifier = Modifier.size(72.dp)
                         )
                     }
@@ -116,10 +116,10 @@ fun LyricsScreen(
                             Text(
                                 text = stringResource(R.string.lyrics_not_found),
                                 style = FoamTheme.typography.titleMedium,
-                                color = FoamTheme.colors.textPrimary.copy(alpha = 0.6f),
+                                color = FoamTheme.colors.textSecondary,
                                 textAlign = TextAlign.Center
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
                             Text(
                                 text = stringResource(R.string.mark_song_instrumental),
                                 style = FoamTheme.typography.body,

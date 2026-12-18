@@ -35,10 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,10 +50,12 @@ import com.foamplayer.app.R
 import com.foamplayer.app.constants.CollectionHeroTarget
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.ui.navigation.isActiveSharedCollectionFlightKey
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 
-private val HomeRowEdgePadding = 12.dp
+/** Left edge of every Home section's title row. */
+private val HomeRowEdgePadding = FoamDimens.paddingMedium
 private val HomeRowHeaderButtonGap = 16.dp
 
 /** Cards sit flush: the press highlight spans the full card, so no gap. */
@@ -73,6 +77,26 @@ val HomeRowCardSmallWidth = 112.dp
  */
 private val HomeRowCardPadding = MediaGridCellPadding
 private val HomeRowHeaderSpacing = 4.dp
+
+/** Breathing room above and below the title row; the header buttons' 40dp
+ *  touch targets overflow into it without affecting the row's layout. */
+private val HomeRowHeaderPadding = FoamDimens.spacingTiny
+
+/**
+ * Reports a zero-height footprint to the parent while keeping the measured
+ * size for drawing and touches, centered on the reported line. The title-row
+ * header buttons apply this as their outermost modifier so their 40dp touch
+ * target doesn't inflate the row: the row stays as tall as the title text and
+ * the button overflows above and below it without affecting layout.
+ */
+internal fun Modifier.overflowingTouchTarget(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(
+        constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
+    )
+    layout(placeable.width, 0) {
+        placeable.placeRelative(0, -placeable.height / 2)
+    }
+}
 
 /**
  * One horizontal Home screen section: a title with an optional "See all"
@@ -98,7 +122,10 @@ fun <T> HomeRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = HomeRowEdgePadding),
+                .padding(
+                    horizontal = HomeRowEdgePadding,
+                    vertical = HomeRowHeaderPadding,
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicText(
@@ -112,6 +139,7 @@ fun <T> HomeRow(
             if (onSeeAllClick != null) {
                 Box(
                     modifier = Modifier
+                        .overflowingTouchTarget()
                         .padding(start = HomeRowHeaderButtonGap)
                         .size(40.dp)
                         .clip(CircleShape)
@@ -135,7 +163,11 @@ fun <T> HomeRow(
         Spacer(modifier = Modifier.height(HomeRowHeaderSpacing))
 
         LazyRow(
-            contentPadding = PaddingValues(horizontal = HomeRowEdgePadding),
+            // The cards carry a [MediaGridCellPadding] inset (6dp) inside
+            // their cells, so a list padding of the same size makes the
+            // screen-edge-to-artwork gap equal the 12dp artwork-to-artwork
+            // gap between two cards.
+            contentPadding = PaddingValues(horizontal = MediaGridCellPadding),
             horizontalArrangement = Arrangement.spacedBy(HomeRowCardSpacing)
         ) {
             items(items, key = key) { item ->
@@ -271,7 +303,6 @@ fun HomeRowCard(
                             it.then(sharedArtModifier)
                                 .playerFlightArtwork(
                                     animatedVisibilityScope = animatedVisibilityScope,
-                                    fullArtRadius = fullPlayerArtRadius(),
                                     pausedArtScale = flightPausedArtScale,
                                     immersive = immersiveArt,
                                     restArtElevation = MediaItemArtElevation

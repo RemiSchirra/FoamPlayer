@@ -1,0 +1,39 @@
+// Frosted bubble: a plain rounded box in the accent color, with a single
+// transparency parameter. The bubble never shows the backdrop, so `chrome`
+// is not sampled for pixels — but the navbar effect pipeline binds the
+// captured backdrop as every shader's `chrome` child, so the child must
+// exist (the eval below keeps it alive through the compiler).
+uniform shader chrome;
+uniform float2 size;
+uniform float radius;
+uniform float4 accentColor;
+
+uniform float alpha;
+
+// Signed distance to a rounded rectangle (negative inside).
+float sdRoundRect(float2 p, float2 halfSize, float r) {
+    float2 q = abs(p) - halfSize + float2(r);
+    return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+half4 main(float2 coord) {
+    // Discarded: the pipeline requires the `chrome` child; the bubble itself
+    // is a plain box.
+    chrome.eval(coord);
+
+    float2 halfSize = size * 0.5;
+    float r = clamp(radius, 0.0, min(halfSize.x, halfSize.y));
+    float d = sdRoundRect(coord - halfSize, halfSize, r);
+
+    // Outside the silhouette: transparent. Without the coverage mask the
+    // output would draw over the whole filter area.
+    float coverage = clamp(0.5 - d, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        return half4(0.0);
+    }
+
+    // A plain rounded box in the accent color: `alpha` is the pill's
+    // transparency, premultiplied into the output like every AGSL shader.
+    float a = clamp(alpha, 0.0, 1.0) * accentColor.a;
+    return half4(accentColor.rgb * a, a) * coverage;
+}

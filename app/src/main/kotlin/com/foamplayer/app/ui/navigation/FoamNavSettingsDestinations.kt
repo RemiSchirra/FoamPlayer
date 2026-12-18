@@ -16,10 +16,16 @@ import com.foamplayer.app.ui.screens.settings.DiscordSettingsScreen
 import com.foamplayer.app.ui.screens.settings.EqualizerSettingsScreen
 import com.foamplayer.app.ui.screens.settings.HomeSettingsScreen
 import com.foamplayer.app.ui.screens.settings.IconSettingsScreen
+import com.foamplayer.app.ui.screens.settings.FontSettingsScreen
+import com.foamplayer.app.ui.screens.settings.PluginDetailScreen
+import com.foamplayer.app.ui.screens.settings.PluginsSettingsScreen
 import com.foamplayer.app.ui.screens.settings.LastFmSettingsScreen
+import com.foamplayer.app.ui.screens.settings.LibreFmSettingsScreen
+import com.foamplayer.app.ui.screens.settings.ListenBrainzSettingsScreen
 import com.foamplayer.app.ui.screens.settings.LibrarySettingsScreen
 import com.foamplayer.app.ui.screens.settings.LyricsSettingsScreen
 import com.foamplayer.app.ui.screens.settings.MiscSettingsScreen
+import com.foamplayer.app.ui.screens.settings.MixesSettingsScreen
 import com.foamplayer.app.ui.screens.settings.NavBarSettingsScreen
 import com.foamplayer.app.ui.screens.settings.NotificationSettingsScreen
 import com.foamplayer.app.ui.screens.settings.PlaybackSettingsScreen
@@ -37,8 +43,10 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
             onNavigateToAudio = { context.navController.navigate(Screen.SettingsAudio.route) },
             onNavigateToUI = { context.navController.navigate(Screen.SettingsUI.route) },
             onNavigateToLibrary = { context.navController.navigate(Screen.SettingsLibrary.route) },
+            onNavigateToMixes = { context.navController.navigate(Screen.SettingsMixes.route) },
             onNavigateToLyrics = { context.navController.navigate(Screen.SettingsLyrics.route) },
             onNavigateToMisc = { context.navController.navigate(Screen.SettingsMisc.route) },
+            onNavigateToPlugins = { context.navController.navigate(Screen.SettingsPlugins.route) },
             onNavigateToAbout = { context.navController.navigate(Screen.SettingsAbout.route) },
             // Compiled in only with debug builds; the entry disappears from
             // Settings in release builds.
@@ -78,6 +86,7 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
             onNavigateToNavBar = { context.navController.navigate(Screen.SettingsNavBar.route) },
             onNavigateToBackground = { context.navController.navigate(Screen.SettingsBackground.route) },
             onNavigateToIcons = { context.navController.navigate(Screen.SettingsIcons.route) },
+            onNavigateToFont = { context.navController.navigate(Screen.SettingsFont.route) },
             onNavigateToCollections = { context.navController.navigate(Screen.SettingsUICollections.route) },
             onNavigateToHome = { context.navController.navigate(Screen.SettingsUIHome.route) }
         )
@@ -87,6 +96,26 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
     }
     composable(Screen.SettingsIcons.route) {
         IconSettingsScreen(onBack = { context.back() })
+    }
+    composable(Screen.SettingsFont.route) {
+        FontSettingsScreen(onBack = { context.back() })
+    }
+    composable(Screen.SettingsPlugins.route) {
+        PluginsSettingsScreen(
+            onBack = { context.back() },
+            onOpenPlugin = { namespace ->
+                context.navController.navigate(Screen.SettingsPluginDetail.createRoute(namespace))
+            }
+        )
+    }
+    composable(
+        Screen.SettingsPluginDetail.route,
+        arguments = listOf(navArgument("namespace") { type = NavType.StringType })
+    ) { backStackEntry ->
+        PluginDetailScreen(
+            namespace = backStackEntry.arguments?.getString("namespace").orEmpty(),
+            onBack = { context.back() }
+        )
     }
     composable(Screen.SettingsPlayer.route) {
         PlayerSettingsScreen(onBack = { context.back() })
@@ -132,6 +161,9 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
     composable(Screen.SettingsLibraryArtistImages.route) {
         ArtistImagesSettingsScreen(onBack = { context.back() })
     }
+    composable(Screen.SettingsMixes.route) {
+        MixesSettingsScreen(onBack = { context.back() })
+    }
     composable(Screen.SettingsLyrics.route) {
         LyricsSettingsScreen(
             onBack = { context.back() },
@@ -146,11 +178,17 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
             onNavigateToNotification = {
                 context.navController.navigate(Screen.SettingsNotification.route)
             },
+            onNavigateToDiscord = {
+                context.navController.navigate(Screen.SettingsDiscord.route)
+            },
             onNavigateToLastFm = {
                 context.navController.navigate(Screen.SettingsLastFm.route)
             },
-            onNavigateToDiscord = {
-                context.navController.navigate(Screen.SettingsDiscord.route)
+            onNavigateToLibreFm = {
+                context.navController.navigate(Screen.SettingsLibreFm.route)
+            },
+            onNavigateToListenBrainz = {
+                context.navController.navigate(Screen.SettingsListenBrainz.route)
             }
         )
     }
@@ -159,6 +197,12 @@ internal fun NavGraphBuilder.settingsDestinations(context: FoamNavGraphContext) 
     }
     composable(Screen.SettingsLastFm.route) {
         LastFmSettingsScreen(onBack = { context.back() })
+    }
+    composable(Screen.SettingsLibreFm.route) {
+        LibreFmSettingsScreen(onBack = { context.back() })
+    }
+    composable(Screen.SettingsListenBrainz.route) {
+        ListenBrainzSettingsScreen(onBack = { context.back() })
     }
     composable(Screen.SettingsDiscord.route) {
         DiscordSettingsScreen(onBack = { context.back() })

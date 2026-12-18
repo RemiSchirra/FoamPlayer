@@ -20,12 +20,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import kotlin.math.roundToInt
 
-/** Settings row with a title, live value readout and a Material slider. */
+/**
+ * Settings row with a title, live value readout and a Material slider.
+ *
+ * [trailing] draws at the end of the title row, after the value readout —
+ * lets callers tuck an action (e.g. a remove button) into the row without
+ * wrapping the slider in an extra container.
+ */
 @Composable
 fun FoamSliderItem(
     title: String,
@@ -37,19 +44,21 @@ fun FoamSliderItem(
     steps: Int? = null,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     description: String? = null,
-    minMaxDisplay: Pair<String, String>? = null
+    minMaxDisplay: Pair<String, String>? = null,
+    verticalPadding: Dp = FoamDimens.spacingStandard,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(FoamDimens.spacingStandard)
+            .padding(horizontal = FoamDimens.spacingStandard, vertical = verticalPadding)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                BasicText(text = title, style = FoamTheme.typography.titleMedium)
+                BasicText(text = title, style = FoamTheme.typography.itemTitle)
                 description?.let {
                     Spacer(modifier = Modifier.height(2.dp))
                     BasicText(text = it, style = FoamTheme.typography.body)
@@ -57,8 +66,9 @@ fun FoamSliderItem(
             }
             BasicText(
                 text = valueDisplay,
-                style = FoamTheme.typography.titleMedium.copy(color = FoamTheme.accentColor)
+                style = FoamTheme.typography.itemTitle.copy(color = FoamTheme.accentColor)
             )
+            trailing?.invoke()
         }
 
         Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -114,7 +124,8 @@ fun FoamSliderStateItem(
     description: String? = null,
     minMaxDisplay: Pair<String, String>? = null,
     formatValue: (Float) -> String = { it.roundToInt().toString() },
-    onValueChange: ((Float) -> Unit)? = null
+    onValueChange: ((Float) -> Unit)? = null,
+    verticalPadding: Dp = FoamDimens.spacingStandard
 ) {
     var localValue by remember { mutableFloatStateOf(initialValue) }
     // Re-sync when the setting changes from elsewhere (e.g. a DataStore write
@@ -134,6 +145,7 @@ fun FoamSliderStateItem(
         steps = steps,
         valueRange = valueRange,
         description = description,
-        minMaxDisplay = minMaxDisplay
+        minMaxDisplay = minMaxDisplay,
+        verticalPadding = verticalPadding
     )
 }

@@ -65,7 +65,7 @@ fun LibraryFoldersCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
                     text = stringResource(R.string.library_folders),
-                    style = FoamTheme.typography.titleMedium,
+                    style = FoamTheme.typography.itemTitle,
                     modifier = Modifier.weight(1f)
                 )
                 AddProviderButton(onClick = onAddProvider)
@@ -189,7 +189,7 @@ fun LibraryScanCard(
                 Column(modifier = Modifier.weight(1f)) {
                     BasicText(
                         text = stringResource(R.string.scan_media),
-                        style = FoamTheme.typography.titleMedium
+                        style = FoamTheme.typography.itemTitle
                     )
                     when (val status = scanStatus) {
                         is ScanStatus.Scanning -> ScanningStatusLine(status)
@@ -236,12 +236,12 @@ fun RepairPlaylistsCard(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = stringResource(R.string.playlist_repair),
-                    style = FoamTheme.typography.titleMedium
+                    style = FoamTheme.typography.itemTitle
                 )
                 Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
                 BasicText(
                     text = stringResource(R.string.playlist_repair_description),
-                    style = FoamTheme.typography.caption
+                    style = FoamTheme.typography.body
                 )
             }
 

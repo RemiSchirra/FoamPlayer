@@ -1,0 +1,94 @@
+{
+  "apiVersion": 1,
+  "id": "navbar-glass",
+  "name": "Glass",
+  "version": "1.0.0",
+  "author": "Remouss",
+  "description": "Apple's liquid glass navigation bar.",
+  "kind": "navbar",
+  "icon": "assets/icon.jpg",
+  "shader": "glass.agsl",
+  "bubbleShader": "glass-bubble.agsl",
+  "settings": [
+    {
+      "key": "blur",
+      "label": "Blur",
+      "type": "range",
+      "min": 0,
+      "max": 30,
+      "step": 1,
+      "default": 10,
+      "description": "Radius of the backdrop blur, in pixels"
+    },
+    {
+      "key": "darkness",
+      "label": "Color lift",
+      "type": "select",
+      "default": "medium",
+      "description": "How strong the color lift is",
+      "options": [
+        { "value": "none", "label": "None" },
+        { "value": "low", "label": "Low" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "high", "label": "High" },
+        { "value": "max", "label": "Max" }
+      ]
+    },
+    {
+      "key": "bend",
+      "label": "Rim bend",
+      "type": "select",
+      "default": "smooth",
+      "description": "The edge's bend: gentle and clean, or deep like thick glass",
+      "options": [
+        { "value": "smooth", "label": "Smooth", "description": "Gentler, cleaner edges" },
+        { "value": "strong", "label": "Strong", "description": "Deeper bend at the edge, like thick glass" }
+      ]
+    },
+    {
+      "key": "rimLight",
+      "label": "Rim light",
+      "type": "select",
+      "default": "medium",
+      "description": "The lit edge of the glass",
+      "options": [
+        { "value": "none", "label": "None", "description": "No edge light" },
+        { "value": "low", "label": "Low", "description": "A fine, faint edge light" },
+        { "value": "medium", "label": "Medium", "description": "Softer, lit mostly at two corners" },
+        { "value": "high", "label": "High", "description": "A thin lit line all round, like iOS buttons" }
+      ]
+    },
+    {
+      "key": "fringeLevel",
+      "label": "Colour fringe",
+      "type": "select",
+      "default": "medium",
+      "description": "Splits colours where the rim bends the backdrop. More levels cost more on weak phones",
+      "options": [
+        { "value": "off", "label": "None" },
+        { "value": "low", "label": "Low" },
+        { "value": "medium", "label": "Medium" },
+        { "value": "high", "label": "High" }
+      ]
+    },
+    {
+      "key": "tint",
+      "label": "Tint with the app's colour",
+      "type": "toggle",
+      "default": "false",
+      "description": "Mixes a share of the app's surface color into the glass"
+    },
+    {
+      "key": "accentAlpha",
+      "label": "Bubble accent",
+      "type": "range",
+      "min": 0,
+      "max": 1,
+      "step": 0.05,
+      "default": 0.15,
+      "description": "How strongly the selection bubble tints with the app's accent color"
+    }
+  ],
+  "license": "GPLv3",
+  "licenseUrl": "https://www.gnu.org/licenses/gpl-3.0.html"
+}

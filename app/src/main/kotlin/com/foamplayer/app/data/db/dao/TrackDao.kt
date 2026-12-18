@@ -378,6 +378,10 @@ interface TrackDao {
     @Query("SELECT id, path, playCount, lastPlayedAt, score, instrumental, dateAdded FROM tracks")
     suspend fun getPlayStats(): List<TrackPlayStatsRow>
 
+    /** Play-stats rows for specific paths: scan-time delta writes re-attach only the changed rows. */
+    @Query("SELECT id, path, playCount, lastPlayedAt, score, instrumental, dateAdded FROM tracks WHERE path IN (:paths)")
+    suspend fun getPlayStatsByPaths(paths: List<String>): List<TrackPlayStatsRow>
+
     @Query("""
         UPDATE tracks 
         SET playCount = :playCount, 
@@ -392,6 +396,14 @@ interface TrackDao {
 
     @Query("SELECT id FROM tracks")
     suspend fun getAllTrackIds(): List<Long>
+
+    /**
+     * Scan-change fingerprints of every track: the scanner returns the cached row unchanged for
+     * files whose size is unchanged, and only backfills dateAdded when it is still 0 — so a
+     * matching (path, size, dateAdded) fingerprint means a rescan write would be a no-op.
+     */
+    @Query("SELECT path, size, dateAdded FROM tracks")
+    suspend fun getAllTrackSignatures(): List<TrackSignatureRow>
 
     @Query("DELETE FROM tracks WHERE path IN (:paths)")
     suspend fun deleteTracksByPaths(paths: List<String>)
@@ -446,4 +458,11 @@ data class TrackPlayStatsRow(
     val score: Int = 0,
     val instrumental: Boolean = false,
     val dateAdded: Long = 0
+)
+
+/** One row of [TrackDao.getAllTrackSignatures]: the fingerprint scan-time change detection diffs against. */
+data class TrackSignatureRow(
+    val path: String,
+    val size: Long,
+    val dateAdded: Long
 )

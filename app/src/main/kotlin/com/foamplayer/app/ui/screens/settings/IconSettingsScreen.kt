@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -33,6 +34,7 @@ import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.iconpacks.FoamIconPack
 import com.foamplayer.app.ui.iconpacks.FoamIconPackRegistry
+import com.foamplayer.app.ui.iconpacks.rememberInstalledIconPacks
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamIconRole
@@ -56,7 +58,10 @@ fun IconSettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsState()
+    val plugins by viewModel.plugins.collectAsState()
     val iconPackId = settings.iconPackId
+    val installedPacks = rememberInstalledIconPacks(plugins)
+    val packs = remember(installedPacks) { FoamIconPackRegistry.all + installedPacks }
 
     SettingsPage(
         title = stringResource(R.string.icon_pack),
@@ -71,8 +76,8 @@ fun IconSettingsScreen(
                 bottom = LocalBottomBarClearance.current
             )
         ) {
-            items(FoamIconPackRegistry.all.size) { index ->
-                val pack = FoamIconPackRegistry.all[index]
+            items(packs.size) { index ->
+                val pack = packs[index]
                 IconPackSection(
                     pack = pack,
                     // Each pack previews and selects its own stored variant.
@@ -84,7 +89,7 @@ fun IconSettingsScreen(
                         viewModel.setIconPack(pack.id)
                     }
                 )
-                if (index < FoamIconPackRegistry.all.lastIndex) {
+                if (index < packs.lastIndex) {
                     Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
                 }
             }
@@ -126,7 +131,7 @@ private fun IconPackSection(
                     Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
                     BasicText(
                         text = pack.label,
-                        style = FoamTheme.typography.titleMedium.copy(
+                        style = FoamTheme.typography.itemTitle.copy(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                         )
                     )
@@ -217,7 +222,8 @@ private fun IconRoleGrid(pack: FoamIconPack, style: FoamIconStyle) {
                         // A role renders as a fallback when the pack does not
                         // draw it -- except in the default pack, whose icons
                         // are the defaults themselves, never fallbacks.
-                        isFallback = (pack.resFor(style, role) == null) &&
+                        isFallback = (pack.vectorFor(style, role) == null) &&
+                            (pack.resFor(style, role) == null) &&
                             (pack.id != FoamIconPackRegistry.DEFAULT_ID),
                         modifier = Modifier.weight(1f)
                     )

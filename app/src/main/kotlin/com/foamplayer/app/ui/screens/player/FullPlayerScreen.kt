@@ -7,6 +7,7 @@ import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseInExpo
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.SeekableTransitionState
@@ -67,6 +68,7 @@ import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.SeekBarStyle
 import com.foamplayer.app.ui.components.LoopingPagerModelCache
+import com.foamplayer.app.ui.components.TrackScoreBurstSpec
 import com.foamplayer.app.ui.components.rememberSeekBarProgressState
 import com.foamplayer.app.ui.modals.PlayerAudioInfoModal
 import com.foamplayer.app.ui.modals.PlayOnDevice
@@ -80,7 +82,9 @@ import com.foamplayer.app.ui.utils.WaveformCache
 import com.foamplayer.app.ui.utils.WaveformState
 import com.foamplayer.app.ui.utils.rememberWaveform
 import com.foamplayer.app.audio.engine.RepeatMode
+import com.foamplayer.app.constants.NavigationBarMode
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
@@ -139,15 +143,36 @@ fun FullPlayerScreen(
     val queueEntryIds by remember { derivedStateOf { heroModel.entryIds } }
     val durationMs by remember { derivedStateOf { state.durationMs } }
     val audioOutputInfo by remember { derivedStateOf { state.audioOutputInfo } }
-    val isPlayingProvider = { state.isPlaying }
-    val isLoadingProvider = { state.isLoading }
-    val isPlaybackActiveProvider = { state.isPlaying || state.isPlaybackRequested }
+    val isPlayingProvider = remember { { state.isPlaying } }
+    val isLoadingProvider = remember { { state.isLoading } }
+    val isPlaybackActiveProvider = remember { { state.isPlaying || state.isPlaybackRequested } }
     val track = currentTrack ?: return
     val queueSize = queue.size
 
     var subViewMode by remember { mutableStateOf(SubViewMode.LYRICS) }
     var showAudioInfoModal by remember { mutableStateOf(false) }
     var showPlayOnModal by remember { mutableStateOf(false) }
+
+    // Double-tap score burst: one live spec (null = idle) + the landing-pulse counter
+    // shared with the resting score icon. The overlay renders above the hero pager.
+    val burstState = remember { TrackScoreBurstState() }
+    // Monotonic per-tap counter: every double-tap is a fresh animation, even when
+    // the same icon replays (the star burst).
+    val burstGeneration = remember { mutableIntStateOf(0) }
+    val onDoubleTapped: (TrackEntity) -> Unit = { tappedTrack ->
+        // None or disliked: like it, flying a heart. Already liked: star it,
+        // flying a star. Already starred: replay the star burst. The score is
+        // read LIVE so a rapid second tap sees the like applied by the first.
+        val currentScore = scoreOverrides[tappedTrack.id] ?: tappedTrack.score
+        val burstScore = (currentScore + 1).coerceAtMost(2)
+        if (burstScore != currentScore) viewModel.setTrackScore(tappedTrack.id, burstScore)
+        burstGeneration.intValue += 1
+        burstState.spec = TrackScoreBurstSpec(
+            id = tappedTrack.id,
+            score = burstScore,
+            generation = burstGeneration.intValue
+        )
+    }
 
     val playOnDevices by viewModel.playOnDevices.collectAsState()
     val selectedPlayOnDeviceId by viewModel.selectedPlayOnDeviceId.collectAsState()
@@ -343,7 +368,10 @@ fun FullPlayerScreen(
         }
     }
 
-    val pagerState = key(state.repeatMode == RepeatMode.ALL) {
+    // Derived: a direct `state.repeatMode` read here subscribed the whole screen to every
+    // PlaybackState emission.
+    val repeatAll by remember { derivedStateOf { state.repeatMode == RepeatMode.ALL } }
+    val pagerState = key(repeatAll) {
         rememberPagerState(
             initialPage = queueIndex.coerceAtLeast(0),
             pageCount = { queue.size }
@@ -493,8 +521,11 @@ fun FullPlayerScreen(
 
     val context = LocalContext.current
 
+    // Palette work for the neighbours runs once the pager is at rest: currentPage flips
+    // mid-fling, so doing it there put the extraction right inside the settle animation.
     LaunchedEffect(pagerState, queue) {
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { if (pagerState.isScrollInProgress) -1 else pagerState.currentPage }
+            .filter { it >= 0 }
             .collect { currentPage ->
                 val indices = listOf(currentPage - 1, currentPage, currentPage + 1)
                 val pathsToKeep = indices.mapNotNull { i -> queue.getOrNull(i)?.albumArtPath }.toSet()
@@ -506,7 +537,8 @@ fun FullPlayerScreen(
 
     LaunchedEffect(pagerState, isWaveformSeek, queue) {
         if (!isWaveformSeek) return@LaunchedEffect
-        snapshotFlow { pagerState.currentPage }
+        snapshotFlow { if (pagerState.isScrollInProgress) -1 else pagerState.currentPage }
+            .filter { it >= 0 }
             .collect { currentPage ->
                 val pages = intArrayOf(
                     currentPage, currentPage + 1, currentPage - 1, currentPage + 2, currentPage - 2
@@ -683,8 +715,26 @@ fun FullPlayerScreen(
             if (playerTransitionState.targetState) {
                 EaseOutCubic.transform(raw)
             } else {
+                EaseInExpo.transform(raw)
+            }
+        }
+    }
+
+    // Draw-phase slide of the whole player content (seek bar + timers + audio info,
+    // transport, the title/like/more row, the lyrics/play on/queue row): everything
+    // rises into place while the player opens and sinks back down as it closes, in
+    // lockstep with the shared uiAlpha fade. Applied on the content Column's own
+    // graphicsLayer (draw phase) so open/close frames never recompose anything.
+    val uiSlidePx = with(density) { PlayerDimens.uiEnterSlide.toPx() }
+    val uiTranslationY = remember(playerTransitionState, uiSlidePx) {
+        {
+            val raw = playerTransitionState.progress().coerceIn(0f, 1f)
+            val eased = if (playerTransitionState.targetState) {
+                EaseOutCubic.transform(raw)
+            } else {
                 EaseInCubic.transform(raw)
             }
+            uiSlidePx * (1f - eased)
         }
     }
 
@@ -783,7 +833,10 @@ fun FullPlayerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = uiAlpha() }
+                    .graphicsLayer {
+                        alpha = uiAlpha()
+                        translationY = uiTranslationY()
+                    }
                     .statusBarsPadding()
             ) {
                 Box(modifier = Modifier.weight(1f)) {
@@ -829,6 +882,9 @@ fun FullPlayerScreen(
                                 placeholderColor = placeholderColor,
                                 immersive = isImmersiveEnabled,
                                 vinyl = isVinylEnabled,
+                                // ATTACHED navbar mode: gates the hero's departure from
+                                // the mini art's rounding-shrink rest look on open/close.
+                                isAttachedToNavBar = settings.navigationBarMode == NavigationBarMode.ATTACHED,
                                 pagerEffect = settings.playerPagerEffect,
                                 pagerFlingTarget = pagerFlingTarget,
                                 outerVisibilityScope = animatedVisibilityScope,
@@ -847,10 +903,12 @@ fun FullPlayerScreen(
                                 marqueeMode = marqueeMode,
                                 scoreOverrides = scoreOverrides,
                                 onSetScore = viewModel::setTrackScore,
+                                onDoubleTapped = onDoubleTapped,
                                 onOpenAlbum = onOpenAlbum,
                                 onOpenArtist = onOpenArtist,
                                 flightGeometry = flightGeometry,
                                 onSkipIntent = markSkipIntent,
+                                burstState = burstState,
                                 selectorTopRoot = selectorTopRoot
                             )
                         }
@@ -859,10 +917,10 @@ fun FullPlayerScreen(
                     upTransition.AnimatedVisibility(
                         visible = { it },
                         enter = fadeIn(tween(FoamMotion.Duration.SMOOTH)) +
-                                slideInVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / 6 } +
+                                slideInVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / PlayerDimens.headerSlideDivisor } +
                                 scaleIn(tween(FoamMotion.Duration.SMOOTH), initialScale = 0.95f),
                         exit = fadeOut(tween(FoamMotion.Duration.SMOOTH)) +
-                                slideOutVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / 6 } +
+                                slideOutVertically(tween(FoamMotion.Duration.SMOOTH)) { h -> h / PlayerDimens.headerSlideDivisor } +
                                 scaleOut(tween(FoamMotion.Duration.SMOOTH), targetScale = 0.95f),
                         modifier = Modifier
                             .fillMaxSize()

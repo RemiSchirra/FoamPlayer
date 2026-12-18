@@ -76,10 +76,7 @@ fun AudioSettingsScreen(
             )
         ) {
             item {
-                BasicText(
-                    text = stringResource(R.string.audio_fidelity_score),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.audio_fidelity_score))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FidelityScoreCard(
                     score = playbackState.audioOutputInfo?.fidelity,
@@ -89,10 +86,7 @@ fun AudioSettingsScreen(
             }
 
             item {
-                BasicText(
-                    text = stringResource(R.string.engine_settings),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.engine_settings))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
@@ -117,29 +111,27 @@ fun AudioSettingsScreen(
             }
 
             item {
+                SettingsSectionTitle(text = stringResource(R.string.audio_playback_section))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         FoamNavigationButton(
-                            title = stringResource(R.string.playback),
-                            description = stringResource(R.string.playback_desc),
+                            title = stringResource(R.string.effects),
                             onClick = onNavigateToPlayback
                         )
                         SettingsSectionDivider()
                         FoamNavigationButton(
                             title = stringResource(R.string.audio_behavior),
-                            description = stringResource(R.string.audio_behavior_desc),
                             onClick = onNavigateToBehavior
                         )
                         SettingsSectionDivider()
                         FoamNavigationButton(
                             title = stringResource(R.string.output_devices),
-                            description = stringResource(R.string.audio_devices_desc),
                             onClick = onNavigateToDevices
                         )
                         SettingsSectionDivider()
                         FoamNavigationButton(
                             title = stringResource(R.string.equalizer_dsp),
-                            description = stringResource(R.string.equalizer_dsp_desc),
                             onClick = onNavigateToEqualizer
                         )
                     }
@@ -148,24 +140,17 @@ fun AudioSettingsScreen(
             }
 
             item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
                 FoamCard(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(FoamDimens.paddingMedium),
                     onClick = { showPipelineModal = true }
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            BasicText(
-                                text = stringResource(R.string.audio_pipeline),
-                                style = FoamTheme.typography.titleMedium
-                            )
-                            Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
-                            BasicText(
-                                text = stringResource(R.string.audio_pipeline_desc),
-                                style = FoamTheme.typography.body
-                            )
-                        }
+                        BasicText(
+                            text = stringResource(R.string.audio_pipeline),
+                            style = FoamTheme.typography.itemTitle,
+                            modifier = Modifier.weight(1f)
+                        )
                         Icon(
                             imageVector = Icons.Rounded.ExpandMore,
                             contentDescription = null,

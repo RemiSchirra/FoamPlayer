@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.tween
@@ -29,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -98,12 +102,20 @@ internal fun BoxScope.FoamBottomChrome(
 ) {
     val livePlaybackState by playerViewModel.playbackState.collectAsState()
     var lastPlayingState by remember { mutableStateOf<PlaybackState?>(null) }
+    // Shared by the bar's gestures and the attached card's mirror layer: while a
+    // finger presses or drags on the bar the whole bottom chrome shrinks toward the
+    // bubble and springs back on release (see NavBarShrinkState). The bar's gestures
+    // drive the scale; the card only reads it.
+    val navBarShrink = remember { NavBarShrinkState() }
+    // Root position of the attached card, for mirroring the shrink pivot (published
+    // in root coordinates by the bar's draw phase).
+    var cardRootPosition by remember { mutableStateOf(Offset.Zero) }
     SideEffect {
         if (livePlaybackState.currentTrack != null) lastPlayingState = livePlaybackState
     }
 
-    // The mini player fades itself in this case (see MiniPlayer.expandContainer): a fade
-    // applied here would clip the expanding container to the card's bounds.
+    // The mini player fades itself in this case (see MiniPlayer): a fade applied
+    // here would double up with the container surface's own fade.
     val miniPlayerFadesItself = isTransitionAnimated &&
             trackListTransitionTrackId == null &&
             centerTrackRequest == null
@@ -180,7 +192,8 @@ internal fun BoxScope.FoamBottomChrome(
                         navBarTransparentWhenPlayerOpen = navBarTransparentWhenPlayerOpen,
                         expandFraction = navBarExpandFraction,
                         onToggleExpand = onToggleNavBarExpand,
-                        bubbleMode = settings.navBarBubbleMode
+                        bubbleMode = settings.navBarBubbleMode,
+                        shrinkState = navBarShrink
                     )
                 }
                 NavigationBarMode.ATTACHED -> Box(
@@ -206,7 +219,8 @@ internal fun BoxScope.FoamBottomChrome(
                         navBarTransparentWhenPlayerOpen = navBarTransparentWhenPlayerOpen,
                         expandFraction = navBarExpandFraction,
                         onToggleExpand = onToggleNavBarExpand,
-                        bubbleMode = settings.navBarBubbleMode
+                        bubbleMode = settings.navBarBubbleMode,
+                        shrinkState = navBarShrink
                     )
                 }
             }
@@ -291,13 +305,31 @@ internal fun BoxScope.FoamBottomChrome(
                     marqueeMode = settings.marqueeMode,
                     skipTrackChangeAnimation = skipMiniPlayerTrackAnimation,
                     showContainer = navigationBarMode != NavigationBarMode.ATTACHED,
-                    expandContainer = miniPlayerFadesItself,
+                    isAttachedToNavBar = navigationBarMode == NavigationBarMode.ATTACHED,
                     fallbackPlaybackState = lastPlayingState,
                     modifier = Modifier
+                        .onGloballyPositioned { cardRootPosition = it.positionInRoot() }
                         .graphicsLayer {
                             val presence = cardPresenceFraction()
                             alpha = presence
                             translationY = (1f - presence) * (miniPlayerBoxHeight / 2).toPx()
+                            // In attached mode the chrome shrinks as one surface: the card
+                            // mirrors the bar's shrink (scale + pivot) so its edges follow
+                            // the bar's (see NavBarShrinkState). Read inside the block, so
+                            // press frames are draw-only (see pressShrink).
+                            if (navigationBarMode == NavigationBarMode.ATTACHED) {
+                                val scale = navBarShrink.scale.value
+                                if (scale != 1f) {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    transformOrigin = TransformOrigin(
+                                        pivotFractionX = (navBarShrink.pivotX - cardRootPosition.x) /
+                                                size.width.coerceAtLeast(1f),
+                                        pivotFractionY = (navBarShrink.pivotY - cardRootPosition.y) /
+                                                size.height.coerceAtLeast(1f)
+                                    )
+                                }
+                            }
                         }
                         .onGloballyPositioned { onMiniPlayerTopChange(it.positionInRoot().y) }
                         .onSizeChanged { onMiniPlayerHeightChange(it.height) }

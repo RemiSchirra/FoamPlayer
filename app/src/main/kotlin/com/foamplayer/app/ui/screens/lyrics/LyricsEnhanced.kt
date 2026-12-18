@@ -64,6 +64,7 @@ import com.foamplayer.app.lyrics.LyricsUtils.providedTranslationTextForEntry
 import com.foamplayer.app.lyrics.LyricsUtils.romanizeLyricsLine
 import com.foamplayer.app.lyrics.LyricsUtils.romanizeLyricsWordWithLineContext
 import com.foamplayer.app.lyrics.LyricsUtils.shouldRomanizeLyricsLine
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
 import kotlinx.coroutines.withContext
 import java.text.BreakIterator
@@ -158,16 +159,21 @@ fun LyricsEnhanced(
                     .filter { it.isNotBlank() }
                     .map { line -> LyricsEntry(time = -1L, text = line.trim()) }
             }
+            // LRC files tag each singer with an inline `v1:` / `v2:` prefix in the line
+            // text. Strip the prefix and record the singer on the entry so the second
+            // singer's lines right-align, matching how TTML lyrics are already handled.
+            val prefixNormalizedEntries =
+                if (ttml) builtEntries else normalizeLrcSingerPrefixes(builtEntries)
             // "Disable word sync": strip the per-word timings after parsing so every
             // word-synced line falls through to the plain line-synced branch of
             // buildSyncedLyrics instead of rendering as karaoke.
             val normalizedEntries =
-                if (wordSyncDisabled && builtEntries.any { it.words != null }) {
-                    builtEntries.map { entry ->
+                if (wordSyncDisabled && prefixNormalizedEntries.any { it.words != null }) {
+                    prefixNormalizedEntries.map { entry ->
                         if (entry.words != null) entry.copy(words = null) else entry
                     }
                 } else {
-                    builtEntries
+                    prefixNormalizedEntries
                 }
             val builtSynced = buildSyncedLyrics(normalizedEntries, emptyMap())
             normalizedEntries to builtSynced
@@ -450,7 +456,7 @@ fun LyricsEnhanced(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(bottom = 12.dp),
+                .padding(bottom = FoamDimens.spacingMedium),
     ) {
         when {
             isPreparingLyrics -> {
@@ -470,7 +476,7 @@ fun LyricsEnhanced(
                     Text(
                         text = noLyricsText,
                         style = FoamTheme.typography.titleMedium,
-                        color = textColor.copy(alpha = 0.6f),
+                        color = FoamTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -484,7 +490,7 @@ fun LyricsEnhanced(
                     Text(
                         text = noLyricsText,
                         style = FoamTheme.typography.titleMedium,
-                        color = textColor.copy(alpha = 0.6f),
+                        color = FoamTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -498,7 +504,7 @@ fun LyricsEnhanced(
                     Text(
                         text = noLyricsText,
                         style = FoamTheme.typography.titleMedium,
-                        color = textColor.copy(alpha = 0.6f),
+                        color = FoamTheme.colors.textSecondary,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -514,7 +520,7 @@ fun LyricsEnhanced(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 24.dp),
+                                .padding(horizontal = FoamDimens.paddingLarge),
                     )
                 }
             }
@@ -545,7 +551,7 @@ fun LyricsEnhanced(
                             accompanimentLineTextStyle = accompanimentTextStyle,
                             phoneticTextStyle = phoneticTextStyle,
                             blendMode = BlendMode.SrcOver,
-                            useBlurEffect = lyricsLineBlur && isReadyToParse,
+                            useBlurEffect = lyricsLineBlur && isReadyToParse && !isManualScrolling,
                             showTranslation = showTranslations,
                             showPhonetic = romanizationPreferences.isEnabled,
                             offset = lyricsViewportOffset,
@@ -553,7 +559,7 @@ fun LyricsEnhanced(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 4.dp),
+                                    .padding(horizontal = FoamDimens.spacingTiny),
                         )
                     }
                 }

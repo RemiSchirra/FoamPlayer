@@ -120,14 +120,22 @@ internal class PlayerTransitionController(
         activeTrackId: Long?,
         activeCollectionId: String?
     ) {
-        val trackId = activeTrackId ?: return
-        if (!isOriginCollectionPage(route, arguments, activeCollectionId)) return
-
-        val request = TrackCenterRequest(trackId, ++centerRequestSeq)
-        centerTrackRequest = request
+        // Always flip the target to "closed" at zero fraction and let two frames land,
+        // whatever the origin is. That composes the mini player's side of the shared
+        // pairs (track_title / track_artist / art) BEFORE the finger moves. Doing it on
+        // the first drag delta instead leaves the hero text without a partner for one
+        // frame, so it runs its fadeOut exit (disappears) and the bounds/scale
+        // mismatch shows as a one-frame scale glitch.
         state.seekTo(fraction = 0f, targetState = false)
 
-        withTimeoutOrNull(250) { request.scrolledIntoPlace.await() }
+        val trackId = activeTrackId
+        if (trackId != null &&
+            isOriginCollectionPage(route, arguments, activeCollectionId)
+        ) {
+            val request = TrackCenterRequest(trackId, ++centerRequestSeq)
+            centerTrackRequest = request
+            withTimeoutOrNull(250) { request.scrolledIntoPlace.await() }
+        }
         withFrameNanos { }
         withFrameNanos { }
     }

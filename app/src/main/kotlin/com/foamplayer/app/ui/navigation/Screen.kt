@@ -23,6 +23,11 @@ sealed class Screen(val route: String, val title: String) {
     object SettingsUI : Screen("settings/ui", "UI Settings")
     object SettingsColors : Screen("settings/ui/colors", "Color Settings")
     object SettingsIcons : Screen("settings/ui/icons", "Icon Settings")
+    object SettingsFont : Screen("settings/ui/font", "Font")
+    object SettingsPlugins : Screen("settings/plugins", "Plugins")
+    object SettingsPluginDetail : Screen("settings/plugins/detail?namespace={namespace}", "Plugin") {
+        fun createRoute(namespace: String): String = "settings/plugins/detail?namespace=$namespace"
+    }
     object SettingsPlayer : Screen("settings/ui/player", "Player Settings")
     object SettingsNavBar : Screen("settings/ui/navbar", "Navigation Bar Settings")
     object SettingsBackground : Screen("settings/ui/background", "Background Settings")
@@ -30,6 +35,7 @@ sealed class Screen(val route: String, val title: String) {
     object SettingsUIHome : Screen("settings/ui/home", "Home Layout")
     object SettingsLibrary : Screen("settings/library", "Library Settings")
     object SettingsLibraryArtistImages : Screen("settings/library/artist-images", "Artist Images")
+    object SettingsMixes : Screen("settings/mixes", "Mixes")
     object SettingsLyrics : Screen("settings/lyrics", "Lyrics Settings")
     object SettingsLyricsManager : Screen("settings/lyrics/manager", "Lyrics Manager")
     object SettingsLyricsManagerResults :
@@ -39,6 +45,8 @@ sealed class Screen(val route: String, val title: String) {
     object SettingsMisc : Screen("settings/misc", "Misc Settings")
     object SettingsNotification : Screen("settings/misc/notification", "Notification Settings")
     object SettingsLastFm : Screen("settings/misc/lastfm", "Last.fm")
+    object SettingsLibreFm : Screen("settings/misc/librefm", "Libre.fm")
+    object SettingsListenBrainz : Screen("settings/misc/listenbrainz", "ListenBrainz")
     object SettingsDiscord : Screen("settings/misc/discord", "Discord")
     object SettingsAbout : Screen("settings/about", "About")
     object SettingsTest : Screen("settings/test", "Component Test")

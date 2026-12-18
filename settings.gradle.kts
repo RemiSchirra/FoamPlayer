@@ -24,9 +24,10 @@ dependencyResolutionManagement {
 
 rootProject.name = "FoamPlayer"
 include(":app")
+include(":plugins")
 include(":spotify")
 include(":discord")
-include(":lastfm")
+include(":scrobble")
 include(":canvas:core")
 include(":canvas:apple")
 include(":canvas:echomusic")

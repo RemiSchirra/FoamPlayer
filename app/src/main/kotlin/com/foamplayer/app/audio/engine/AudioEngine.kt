@@ -33,6 +33,8 @@ import com.foamplayer.app.audio.dsp.PresetPlaybackContext
 import com.foamplayer.app.audio.dsp.assignedPresetFor
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.distant.DistantRepository
+import com.foamplayer.app.data.mix.MixEngine
+import com.foamplayer.app.data.mix.MixPresets
 import com.foamplayer.app.data.repository.SettingsRepository
 import com.foamplayer.app.data.repository.TrackRepository
 import com.foamplayer.app.data.scanner.ScanStatus
@@ -67,6 +69,21 @@ import javax.inject.Singleton
 import kotlin.math.abs
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * The player's timeline window around a queue index: the media items [AudioEngine] loads around
+ * the current track ([AudioEngine.loadWindowAndPlay] on start and session restore,
+ * [AudioEngine.adjustWindow] as playback proceeds). Session restore and playback resumption
+ * build this window instead of materializing the whole queue on the ExoPlayer timeline.
+ */
+internal data class PlayerWindow(
+    /** Media items of the window, in queue order. */
+    val items: List<MediaItem>,
+    /** Index of the window's center track within [items]. */
+    val centerInWindow: Int,
+    /** Queue-index range the window covers (what the engine's loadedRange tracks). */
+    val queueRange: IntRange,
+)
 
 /**
  * Owns the ExoPlayer, the queue and the playback state.
@@ -305,6 +322,9 @@ class AudioEngine @Inject constructor(
 
     private var allTracks: List<TrackEntity> = emptyList()
 
+    /** Generates the auxiliary pool from the user's selected mix. */
+    private val mixEngine = MixEngine()
+
     private var refillScheduled: Boolean = false
 
     /** Counts the forward playback of each occurrence toward the listened threshold (see [ListenAccounting]). */
@@ -357,6 +377,9 @@ class AudioEngine @Inject constructor(
         /** The window is extended when playback gets this close to an edge. */
         private const val EDGE_TRIGGER_MARGIN = 5
         private const val AUXILIARY_QUEUE_LENGTH = PlaybackState.AUXILIARY_QUEUE_LENGTH
+
+    /** Bounded retries when playback moves while a fresh auxiliary batch is drawn. */
+    private const val AUXILIARY_APPLY_ATTEMPTS = 3
         /** Poll interval when no frames are delivered (background). */
         private const val POSITION_POLL_SLOW_INTERVAL_MS = 250L
         private const val FRAME_WAIT_TIMEOUT_MS = POSITION_POLL_SLOW_INTERVAL_MS
@@ -506,7 +529,7 @@ class AudioEngine @Inject constructor(
 
             // Listen counting moves to the incoming track; the outgoing progress is stashed in case the fade aborts.
             listen.stashOutgoing(targetTrackId)
-            listen.begin(targetTrackId)
+            listen.begin(targetTrackId, listenThresholdMs(targetTrackId))
 
             activePlayerField.removeListener(playerListener)
         }
@@ -601,7 +624,9 @@ class AudioEngine @Inject constructor(
             }
 
             val trackId = player.currentMediaItem?.mediaId?.toLongOrNull()
-            if (trackId != null) listen.resume(trackId) else listen.discardStash()
+            if (trackId != null) {
+                listen.resume(trackId, listenThresholdMs(trackId))
+            } else listen.discardStash()
 
             suppressLoadingUntilReady = false
 
@@ -806,14 +831,29 @@ class AudioEngine @Inject constructor(
         onDisplayPlayerChangedListener = listener
     }
 
-    /** Media items for [tracks], matching the timeline the engine builds. */
-    fun mediaItemsFor(tracks: List<TrackEntity>): List<MediaItem> = tracks.map { it.toMediaItem() }
+    /**
+     * Media items for the window around [centerIndex] — the same window [loadWindowAndPlay]
+     * loads and [adjustWindow] maintains — with [centerIndex] mapped into the window. Mapping
+     * runs off the main thread: session restore and resumption map whole persisted sessions,
+     * and a windowed map keeps thousand-item queues from materializing MediaItems at startup.
+     */
+    internal suspend fun playerWindowFor(tracks: List<TrackEntity>, centerIndex: Int): PlayerWindow {
+        val clamped = centerIndex.coerceIn(0, tracks.lastIndex)
+        val windowStart = (clamped - WINDOW_RADIUS).coerceAtLeast(0)
+        val windowEnd = (clamped + WINDOW_RADIUS).coerceAtMost(tracks.lastIndex)
+        val items = withContext(Dispatchers.Default) {
+            tracks.subList(windowStart, windowEnd + 1).map { it.toMediaItem() }
+        }
+        return PlayerWindow(items, clamped - windowStart, windowStart..windowEnd)
+    }
 
     /**
      * Rebuilds a paused session from a resumption snapshot, positioned at [startIndex] / [positionMs].
-     * Does not start playback. Returns the timeline's media items.
+     * Does not start playback. Returns the [PlayerWindow] actually loaded on the player: only the
+     * window around the restored index goes on the ExoPlayer timeline — the rest loads lazily
+     * through [adjustWindow] as playback proceeds, like every other queue entry point.
      */
-    fun restoreQueue(
+    internal suspend fun restoreQueue(
         tracks: List<TrackEntity>,
         startIndex: Int,
         positionMs: Long,
@@ -821,8 +861,8 @@ class AudioEngine @Inject constructor(
         sourceFlags: List<Boolean>?,
         isShuffle: Boolean,
         repeatMode: RepeatMode
-    ): List<MediaItem> {
-        if (tracks.isEmpty()) return emptyList()
+    ): PlayerWindow {
+        if (tracks.isEmpty()) return PlayerWindow(emptyList(), 0, IntRange.EMPTY)
 
         cancelPendingTransitions()
         listen.clear()
@@ -835,7 +875,12 @@ class AudioEngine @Inject constructor(
 
         val entryIds = List(tracks.size) { allocateEntryId() } +
                 List(AUXILIARY_QUEUE_LENGTH) { allocateEntryId() }
-        val newQueue = tracks + drawAuxiliaryTracks(queueTrackIds(tracks), AUXILIARY_QUEUE_LENGTH)
+        val newQueue = tracks + drawAuxiliaryTracks(
+            existing = queueTrackIds(tracks),
+            count = AUXILIARY_QUEUE_LENGTH,
+            queue = tracks,
+            currentIndex = clampedStart
+        )
 
         pendingWindowResync = false
         _playbackState.value = _playbackState.value.copy(
@@ -863,17 +908,22 @@ class AudioEngine @Inject constructor(
         player.shuffleModeEnabled = false
         applyPauseAtEndOfMediaItems()
 
-        // The whole queue is loaded here; adjustWindow() trims it as playback proceeds.
-        loadedRange = newQueue.indices
-        val items = newQueue.map { it.toMediaItem() }
-        player.setMediaItems(items, clampedStart, restoredPosition)
+        // Only the window around the restored index goes on the player — the same window
+        // loadWindowAndPlay() loads; adjustWindow() extends it as playback proceeds. The old
+        // full load put a whole persisted session (potentially thousands of items) on the
+        // ExoPlayer timeline at every process start, when only the current track is audible.
+        // Mapping still runs off the main thread, and the windowed map keeps the restore from
+        // materializing MediaItems it would never play.
+        val window = playerWindowFor(newQueue, clampedStart)
+        loadedRange = window.queueRange
+        player.setMediaItems(window.items, window.centerInWindow, restoredPosition)
         player.prepare()
         player.pause()
 
         _positionMs.value = restoredPosition
         _seekEvents.tryEmit(restoredPosition)
 
-        return items
+        return window
     }
 
     /** True once [restoreSession] has run for this process (restored, or nothing to restore). */
@@ -930,7 +980,9 @@ class AudioEngine @Inject constructor(
     ) {
         val currentQueue = _playbackState.value.queue
 
-        listen.begin(trackId)
+        // The threshold is resolved once per occurrence: a per-frame queue scan here was
+        // O(queue) work on the main thread every playing frame.
+        listen.begin(trackId, listenThresholdMs(trackId))
 
         val index = resolveExactQueueIndex(trackId) ?: fallbackIndex ?: return
         val track = currentQueue[index]
@@ -1206,7 +1258,7 @@ class AudioEngine @Inject constructor(
         val track = state.queue.getOrNull(index) ?: return
         // Every call is a new playback occurrence: a receiver-driven track change
         // or a deliberate jump. Listen accounting starts over here.
-        listen.begin(track.id)
+        listen.begin(track.id, listenThresholdMs(track.id))
         val flags = state.auxiliaryFlags
         val wasAuxiliary = flags.getOrNull(index) == true
         _playbackState.value = state.copy(
@@ -1299,7 +1351,11 @@ class AudioEngine @Inject constructor(
         )
     }
 
-    /** Playback time after which [trackId] counts as listened. */
+    /**
+     * Playback time after which [trackId] counts as listened. Resolved once per occurrence
+     * (at begin/resume, and on threshold settings changes) — the per-frame tick path reads the
+     * cached value instead of scanning the queue every playing frame.
+     */
     private fun listenThresholdMs(trackId: Long): Long {
         val percent = listenedThresholdPercent
         if (percent <= 0) return 0L
@@ -1320,7 +1376,7 @@ class AudioEngine @Inject constructor(
         if (!displayPlayer.isPlaying) return
         if (displayPlayer.currentMediaItem?.mediaId?.toLongOrNull() != pendingId) return
 
-        val playedMs = listen.accumulate(positionMs, ::listenThresholdMs) ?: return
+        val playedMs = listen.accumulate(positionMs) ?: return
         _listenedTrackEvents.tryEmit(ListenedTrackEvent(pendingId, playedMs))
         scope.launch {
             trackRepository.incrementPlayCount(pendingId, System.currentTimeMillis())
@@ -1335,7 +1391,7 @@ class AudioEngine @Inject constructor(
         val pendingId = listen.pendingTrackId ?: return
         if (_playbackState.value.currentTrack?.id != pendingId) return
 
-        val playedMs = listen.accumulate(positionMs, ::listenThresholdMs) ?: return
+        val playedMs = listen.accumulate(positionMs) ?: return
         _listenedTrackEvents.tryEmit(ListenedTrackEvent(pendingId, playedMs))
         scope.launch {
             trackRepository.incrementPlayCount(pendingId, System.currentTimeMillis())
@@ -1345,16 +1401,25 @@ class AudioEngine @Inject constructor(
     private fun observeListenedThreshold() {
         scope.launch {
             settingsRepository.settings.collect { settings ->
+                val percentChanged = listenedThresholdPercent != settings.listenedThresholdPercent
                 listenedThresholdPercent = settings.listenedThresholdPercent
+                if (percentChanged) {
+                    // Occurrence thresholds are resolved once at begin(): re-resolve the
+                    // pending one so a settings change still applies to the track in progress.
+                    listen.pendingTrackId?.let { listen.updateThreshold(listenThresholdMs(it)) }
+                }
                 val silenceChanged = silenceBetweenTracksMs !=
                         (settings.silenceBetweenTracksSeconds * 1000).toLong()
                 silenceBetweenTracksMs =
                     (settings.silenceBetweenTracksSeconds * 1000).toLong()
                 val configChanged = latestSettings.bitPerfectEnabled != settings.bitPerfectEnabled ||
                         latestSettings.deviceAudioConfigs != settings.deviceAudioConfigs
+                val mixChanged = latestSettings.selectedMixId != settings.selectedMixId ||
+                        latestSettings.customMixes != settings.customMixes
                 latestSettings = settings
                 if (silenceChanged) applyPauseAtEndOfMediaItems()
                 if (configChanged) audioRouter.recompute()
+                if (mixChanged) refreshAuxiliaryPool()
             }
         }
     }
@@ -1455,7 +1520,15 @@ class AudioEngine @Inject constructor(
 
         val entryIds = List(tracks.size) { allocateEntryId() } +
                 List(AUXILIARY_QUEUE_LENGTH) { allocateEntryId() }
-        val newQueue = tracks + drawAuxiliaryTracks(queueTrackIds(tracks), AUXILIARY_QUEUE_LENGTH)
+        val newQueue = tracks + drawAuxiliaryTracks(
+            existing = queueTrackIds(tracks),
+            count = AUXILIARY_QUEUE_LENGTH,
+            queue = tracks,
+            currentIndex = clampedStart,
+            // Starting in the middle of a collection is not "history": only the
+            // selected track has been played so far.
+            history = listOf(tracks[clampedStart])
+        )
 
         pendingWindowResync = false
         _playbackState.value = _playbackState.value.copy(
@@ -2280,81 +2353,105 @@ class AudioEngine @Inject constructor(
 
     /**
      * Shuffles the upcoming main-queue occurrences among their slots and replaces every
-     * auxiliary slot after them with a fresh random track.
+     * auxiliary slot after them with a fresh track from the selected mix. The mix draw
+     * runs on a background dispatcher; only the cheap prep and the player patching run
+     * on the main thread.
      */
     fun shuffleUpcoming() {
-        val current = _playbackState.value
-        val queue = current.queue
-        val fromIndex = (current.queueIndex + 1).coerceAtLeast(0)
-        if (queue.isEmpty() || fromIndex > queue.lastIndex) return
-
         cancelPendingTransitions()
+        scope.launch { shuffleUpcomingNow() }
+    }
 
-        val flags = current.auxiliaryFlags
-        val entryIds = current.queueEntryIds
-        val sourceFlags = current.queueSourceFlags
-        val upcomingRange = fromIndex..queue.lastIndex
+    private suspend fun shuffleUpcomingNow() {
+        repeat(AUXILIARY_APPLY_ATTEMPTS) {
+            val current = _playbackState.value
+            val queue = current.queue
+            val fromIndex = (current.queueIndex + 1).coerceAtLeast(0)
+            if (queue.isEmpty() || fromIndex > queue.lastIndex) return
 
-        val shuffledMain = upcomingRange
-            .filter { flags.getOrNull(it) != true }
-            .map { i ->
-                Triple(
-                    queue[i],
-                    entryIds.getOrNull(i) ?: allocateEntryId(),
-                    sourceFlags.getOrNull(i) == true
+            val flags = current.auxiliaryFlags
+            val entryIds = current.queueEntryIds
+            val sourceFlags = current.queueSourceFlags
+            val upcomingRange = fromIndex..queue.lastIndex
+
+            val shuffledMain = upcomingRange
+                .filter { flags.getOrNull(it) != true }
+                .map { i ->
+                    Triple(
+                        queue[i],
+                        entryIds.getOrNull(i) ?: allocateEntryId(),
+                        sourceFlags.getOrNull(i) == true
+                    )
+                }
+                .shuffled()
+            // Auxiliary slots are being replaced, so only the rest of the queue (history included) counts.
+            val replacedAuxiliary = upcomingRange.filter { flags.getOrNull(it) == true }
+            val freshAuxiliary = withContext(Dispatchers.Default) {
+                drawAuxiliaryTracks(
+                    existing = queueTrackIds(queue, replacedAuxiliary.toSet()),
+                    count = replacedAuxiliary.size,
+                    queue = queue,
+                    currentIndex = current.queueIndex
                 )
             }
-            .shuffled()
-        // Auxiliary slots are being replaced, so only the rest of the queue (history included) counts.
-        val replacedAuxiliary = upcomingRange.filter { flags.getOrNull(it) == true }
-        val freshAuxiliary = drawAuxiliaryTracks(
-            existing = queueTrackIds(queue, replacedAuxiliary.toSet()),
-            count = replacedAuxiliary.size
-        )
+            if (freshAuxiliary.size != replacedAuxiliary.size) return
 
-        val newQueue = queue.toMutableList()
-        val newEntryIds = entryIds.toMutableList()
-        val newFlags = flags.toMutableList()
-        val newSourceFlags = sourceFlags.toMutableList()
-        var mainCursor = 0
-        var auxiliaryCursor = 0
-        for (index in upcomingRange) {
-            if (flags.getOrNull(index) == true) {
-                if (auxiliaryCursor < freshAuxiliary.size) {
-                    newQueue[index] = freshAuxiliary[auxiliaryCursor]
-                    newEntryIds[index] = allocateEntryId()
-                    auxiliaryCursor++
-                }
-            } else {
-                if (mainCursor < shuffledMain.size) {
-                    val (track, entryId, sourceFlag) = shuffledMain[mainCursor]
-                    newQueue[index] = track
-                    newEntryIds[index] = entryId
-                    newFlags[index] = false
-                    newSourceFlags[index] = sourceFlag
-                    mainCursor++
+            // The draw ran on a background dispatcher: apply only when the queue
+            // the plan was built from is still the live one, or the applied state
+            // would clobber whatever playback did in the meantime.
+            val latest = _playbackState.value
+            val stale = latest.queue !== current.queue ||
+                    latest.queueIndex != current.queueIndex ||
+                    latest.auxiliaryFlags !== current.auxiliaryFlags
+            if (stale) return@repeat
+
+            val newQueue = queue.toMutableList()
+            val newEntryIds = entryIds.toMutableList()
+            val newFlags = flags.toMutableList()
+            val newSourceFlags = sourceFlags.toMutableList()
+            var mainCursor = 0
+            var auxiliaryCursor = 0
+            for (index in upcomingRange) {
+                if (flags.getOrNull(index) == true) {
+                    if (auxiliaryCursor < freshAuxiliary.size) {
+                        newQueue[index] = freshAuxiliary[auxiliaryCursor]
+                        newEntryIds[index] = allocateEntryId()
+                        auxiliaryCursor++
+                    }
+                } else {
+                    if (mainCursor < shuffledMain.size) {
+                        val (track, entryId, sourceFlag) = shuffledMain[mainCursor]
+                        newQueue[index] = track
+                        newEntryIds[index] = entryId
+                        newFlags[index] = false
+                        newSourceFlags[index] = sourceFlag
+                        mainCursor++
+                    }
                 }
             }
-        }
 
-        _playbackState.value = current.copy(
-            queue = newQueue,
-            queueEntryIds = normalizeEntryIds(newEntryIds, newQueue.size),
-            auxiliaryFlags = normalizeAuxiliaryFlags(newFlags, newQueue.size),
-            queueSourceFlags = normalizeQueueSourceFlags(newSourceFlags, newQueue.size)
-        )
+            _playbackState.value = latest.copy(
+                queue = newQueue,
+                queueEntryIds = normalizeEntryIds(newEntryIds, newQueue.size),
+                auxiliaryFlags = normalizeAuxiliaryFlags(newFlags, newQueue.size),
+                queueSourceFlags = normalizeQueueSourceFlags(newSourceFlags, newQueue.size)
+            )
 
-        // Patch the loaded timeline in place: everything after the current item is replaced;
-        // the current item and the played history keep their player indices.
-        if (pendingWindowResync || loadedRange == IntRange.EMPTY) return
-        val playerStart = fromIndex - loadedRange.first
-        if (playerStart >= player.mediaItemCount) return
-        player.removeMediaItems(playerStart, player.mediaItemCount)
-        val windowEnd = loadedRange.last.coerceAtMost(newQueue.lastIndex)
-        if (fromIndex <= windowEnd) {
-            player.addMediaItems(newQueue.subList(fromIndex, windowEnd + 1).map { it.toMediaItem() })
+            // Patch the loaded timeline in place: everything after the current item is replaced;
+            // the current item and the played history keep their player indices.
+            if (pendingWindowResync || loadedRange == IntRange.EMPTY) return
+            val playerStart = fromIndex - loadedRange.first
+            if (playerStart >= player.mediaItemCount) return
+            player.removeMediaItems(playerStart, player.mediaItemCount)
+            val windowEnd = loadedRange.last.coerceAtMost(newQueue.lastIndex)
+            if (fromIndex <= windowEnd) {
+                player.addMediaItems(newQueue.subList(fromIndex, windowEnd + 1).map { it.toMediaItem() })
+            }
+            loadedRange = loadedRange.first..windowEnd
+            return
         }
-        loadedRange = loadedRange.first..windowEnd
+        // Playback kept moving under the draw: leave the pool to the refill.
+        scheduleAuxiliaryRefill()
     }
 
     /**
@@ -2916,22 +3013,102 @@ class AudioEngine @Inject constructor(
     }
 
     /**
-     * Draws [count] random tracks. Tracks not in [existing] are used first, each at most once
-     * per call. Only when the library has too few such tracks are repeats allowed: the rest is
-     * filled by cycling through reshuffled copies of the whole library, so a track repeats
-     * only after every other one has been drawn.
+     * Draws [count] tracks from the selected mix. Tracks already in [existing]
+     * are avoided first; when the mix's sources run out of fresh tracks, the
+     * mix repeats its own pool rather than degrading into random library
+     * tracks. [queue]/[currentIndex] describe the queue being built, so
+     * history-aware sources and modifiers see the right current track.
      */
-    private fun drawAuxiliaryTracks(existing: Collection<Long>, count: Int): List<TrackEntity> {
+    private fun drawAuxiliaryTracks(
+        existing: Collection<Long>,
+        count: Int,
+        queue: List<TrackEntity> = _playbackState.value.queue,
+        currentIndex: Int = _playbackState.value.queueIndex,
+        history: List<TrackEntity>? = null
+    ): List<TrackEntity> {
         val pool = allTracks
         if (pool.isEmpty() || count <= 0) return emptyList()
 
         val excluded = existing as? Set<Long> ?: existing.toHashSet()
-        val draws = ArrayList<TrackEntity>(count)
-        draws += pool.filter { it.id !in excluded }.shuffled().take(count)
-        while (draws.size < count) {
-            draws += pool.shuffled().take(count - draws.size)
+        val settings = latestSettings
+        val mix = MixPresets.resolve(settings.selectedMixId, settings.customMixes)
+        val current = queue.getOrNull(currentIndex)
+        // A freshly started queue has no playback history before its start index.
+        val effectiveHistory = history ?: if (currentIndex in queue.indices) {
+            (currentIndex downTo 0).map { queue[it] }
+        } else {
+            emptyList()
         }
-        return draws
+        return mixEngine.generate(
+            mix = mix,
+            tracks = pool,
+            currentTrack = current,
+            count = count,
+            history = effectiveHistory,
+            excludedIds = excluded,
+            random = Random.Default,
+            now = System.currentTimeMillis()
+        )
+    }
+
+    /**
+     * Replaces the upcoming auxiliary slots with tracks from the newly selected
+     * mix, keeping the primary queue untouched. Called when the mix setting
+     * changes so the new algorithm takes effect without draining the old pool.
+     * The mix draw runs on a background dispatcher; the state and player patching
+     * run on the main thread.
+     */
+    private suspend fun refreshAuxiliaryPool() {
+        val current = _playbackState.value
+        val queue = current.queue
+        if (queue.isEmpty()) return
+        val flags = current.auxiliaryFlags
+        if (flags.size != queue.size) return
+
+        val fromIndex = (current.queueIndex + 1).coerceAtLeast(0)
+        if (fromIndex > queue.lastIndex) return
+        val replaced = (fromIndex..queue.lastIndex).filter { flags.getOrNull(it) == true }
+        if (replaced.isEmpty()) return
+
+        val fresh = withContext(Dispatchers.Default) {
+            drawAuxiliaryTracks(
+                existing = queueTrackIds(queue, replaced.toSet()),
+                count = replaced.size,
+                queue = queue,
+                currentIndex = current.queueIndex
+            )
+        }
+        if (fresh.size != replaced.size) return
+
+        // The draw ran on a background dispatcher: bail when playback moved, the
+        // next refill keeps the pool full instead of applying a stale plan.
+        val latest = _playbackState.value
+        val stale = latest.queue !== current.queue ||
+                latest.queueIndex != current.queueIndex ||
+                latest.auxiliaryFlags !== current.auxiliaryFlags
+        if (stale) return
+
+        val newQueue = queue.toMutableList()
+        val newEntryIds = normalizeEntryIds(latest.queueEntryIds, newQueue.size).toMutableList()
+        replaced.forEachIndexed { index, slot ->
+            newQueue[slot] = fresh[index]
+            newEntryIds[slot] = allocateEntryId()
+        }
+        _playbackState.value = latest.copy(
+            queue = newQueue,
+            queueEntryIds = normalizeEntryIds(newEntryIds, newQueue.size)
+        )
+
+        // Patch the loaded timeline in place, like shuffleUpcoming does.
+        if (pendingWindowResync || loadedRange == IntRange.EMPTY) return
+        val playerStart = fromIndex - loadedRange.first
+        if (playerStart >= player.mediaItemCount) return
+        player.removeMediaItems(playerStart, player.mediaItemCount)
+        val windowEnd = loadedRange.last.coerceAtMost(newQueue.lastIndex)
+        if (fromIndex <= windowEnd) {
+            player.addMediaItems(newQueue.subList(fromIndex, windowEnd + 1).map { it.toMediaItem() })
+        }
+        loadedRange = loadedRange.first..windowEnd
     }
 
     private fun scheduleAuxiliaryRefill() {
@@ -2948,25 +3125,46 @@ class AudioEngine @Inject constructor(
 
     /**
      * Appends random tracks so the auxiliary pool after the current track is full. Tracks already
-     * anywhere in the queue are avoided unless the library is too small.
+     * anywhere in the queue are avoided unless the library is too small. The mix draw runs on a
+     * background dispatcher; the append is applied on the main thread only when the queue the
+     * draw was built from is still the live one.
      */
-    private fun refillAuxiliary() {
-        val current = _playbackState.value
-        val flags = current.auxiliaryFlags
-        if (current.queue.isEmpty() || flags.size != current.queue.size) return
-        if (hasFullAuxiliaryPool(flags, current.queueIndex)) return
+    private suspend fun refillAuxiliary() {
+        repeat(AUXILIARY_APPLY_ATTEMPTS) {
+            val current = _playbackState.value
+            val flags = current.auxiliaryFlags
+            if (current.queue.isEmpty() || flags.size != current.queue.size) return
+            if (hasFullAuxiliaryPool(flags, current.queueIndex)) return
 
-        val needed = AUXILIARY_QUEUE_LENGTH - flags.drop(current.queueIndex + 1).count { it }
-        // Whole queue: played history, current track and upcoming entries.
-        val additions = drawAuxiliaryTracks(queueTrackIds(current.queue), needed)
-        if (additions.isEmpty()) return
+            val needed = AUXILIARY_QUEUE_LENGTH - flags.drop(current.queueIndex + 1).count { it }
+            // Whole queue: played history, current track and upcoming entries. The
+            // generation sweeps the whole library once per slot, so it runs off main.
+            val additions = withContext(Dispatchers.Default) {
+                drawAuxiliaryTracks(
+                    existing = queueTrackIds(current.queue),
+                    count = needed,
+                    queue = current.queue,
+                    currentIndex = current.queueIndex
+                )
+            }
+            if (additions.isEmpty()) return
 
-        _playbackState.value = current.copy(
-            queue = current.queue + additions,
-            queueEntryIds = current.queueEntryIds + List(additions.size) { allocateEntryId() },
-            auxiliaryFlags = flags + List(additions.size) { true },
-            queueSourceFlags = current.queueSourceFlags + List(additions.size) { false }
-        )
+            // The draw ran on a background dispatcher: apply only when the queue
+            // the plan was built from is still the live one.
+            val latest = _playbackState.value
+            val stale = latest.queue !== current.queue ||
+                    latest.queueIndex != current.queueIndex ||
+                    latest.auxiliaryFlags !== current.auxiliaryFlags
+            if (stale) return@repeat
+
+            _playbackState.value = latest.copy(
+                queue = latest.queue + additions,
+                queueEntryIds = latest.queueEntryIds + List(additions.size) { allocateEntryId() },
+                auxiliaryFlags = latest.auxiliaryFlags + List(additions.size) { true },
+                queueSourceFlags = latest.queueSourceFlags + List(additions.size) { false }
+            )
+            return
+        }
     }
 
     /**

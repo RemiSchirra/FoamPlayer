@@ -39,18 +39,24 @@ import com.foamplayer.app.constants.deserializeLyricsProviderOrder
 import com.foamplayer.app.constants.deserializeLyricsSourceOrder
 import com.foamplayer.app.constants.deserializeNavBarItemOrder
 import com.foamplayer.app.data.distant.DistantServersCodec
+import com.foamplayer.app.data.mix.Mix
+import com.foamplayer.app.data.mix.MixCodec
+import com.foamplayer.app.data.mix.MixPresets
 import com.foamplayer.app.data.settings.AppSettings
+import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.distant.DistantServer
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
 import com.foamplayer.app.data.settings.MarqueeMode
+import com.foamplayer.app.data.settings.normalizeIconPackId
 import com.foamplayer.app.data.settings.NotificationExtraButton
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
 import com.foamplayer.app.data.settings.SearchHistoryEntry
 import com.foamplayer.app.data.settings.SeekBarStyle
 import com.foamplayer.app.data.settings.ThemeMode
+import com.foamplayer.plugins.PluginSecondaryValues
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -115,6 +121,46 @@ class SettingsRepository @Inject constructor(
     }
     /** Persists the bundled icon pack whose drawables overlay the default icons. */
     suspend fun setIconPack(id: String) = update { it.copy(iconPackId = id) }
+    /** Selects a font plugin by namespace, or null for the system font. */
+    suspend fun setAppFont(namespace: String?) = update { it.copy(appFont = namespace) }
+    /** Secondary font values, normally written by a selected font plugin. */
+    suspend fun setFontScale(scale: Float) = update { it.copy(fontScale = scale) }
+    suspend fun setFontWeight(weight: AppFontWeight) = update { it.copy(fontWeight = weight) }
+
+    /**
+     * Selects an icon plugin and applies its declared secondary values. The
+     * normal settings stay the source of truth, so later manual edits win
+     * until another plugin is selected.
+     */
+    suspend fun selectIconPlugin(namespace: String, values: PluginSecondaryValues) = update { settings ->
+        val style = values.iconVariant?.let { raw ->
+            FoamIconStyle.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+        }
+        settings.copy(
+            iconPackId = namespace,
+            iconStyles = if (style != null) settings.iconStyles + (namespace to style) else settings.iconStyles
+        )
+    }
+
+    /** Selects a font plugin (null = system) and applies its secondary values. */
+    suspend fun selectFontPlugin(namespace: String?, values: PluginSecondaryValues) = update { settings ->
+        settings.copy(
+            appFont = namespace,
+            fontScale = values.fontScale ?: settings.fontScale,
+            fontWeight = values.fontWeight?.let { raw ->
+                AppFontWeight.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+            } ?: settings.fontWeight
+        )
+    }
+
+    /** Falls back to the system font and its default secondary values. */
+    suspend fun selectSystemFont() = update {
+        it.copy(
+            appFont = null,
+            fontScale = AppSettings.DEFAULT_FONT_SCALE,
+            fontWeight = AppFontWeight.REGULAR
+        )
+    }
     /** Persists whether navbar icon variants swap with the selection. */
     suspend fun setDynamicNavIcons(enabled: Boolean) = update { it.copy(dynamicNavIcons = enabled) }
     /** Persists the navbar icon variant of the selected buttons. */
@@ -251,6 +297,12 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setNavBarBubbleMode(enabled: Boolean) = update { it.copy(navBarBubbleMode = enabled) }
 
+    /** Persists the attached navbar's corner radius (0-100). */
+    suspend fun setNavBarRounding(rounding: Int) = update { it.copy(navBarRounding = rounding) }
+
+    /** Selects the navbar shader plugin by namespace, or the default solid look. */
+    suspend fun setNavBarPlugin(namespace: String) = update { it.copy(navbarPlugin = namespace) }
+
     suspend fun setNavBarPrimaryOrder(order: List<NavBarItem>) = update {
         it.copy(navBarPrimaryOrder = order)
     }
@@ -331,6 +383,18 @@ class SettingsRepository @Inject constructor(
         it.copy(lastFmScrobblingEnabled = enabled)
     }
 
+    suspend fun setLibreFmScrobblingEnabled(enabled: Boolean) = update {
+        it.copy(libreFmScrobblingEnabled = enabled)
+    }
+
+    suspend fun setListenBrainzScrobblingEnabled(enabled: Boolean) = update {
+        it.copy(listenBrainzScrobblingEnabled = enabled)
+    }
+
+    suspend fun setScrobbleNowPlayingEnabled(enabled: Boolean) = update {
+        it.copy(scrobbleNowPlayingEnabled = enabled)
+    }
+
     suspend fun setScrobbleOnlyFirstArtist(enabled: Boolean) = update {
         it.copy(scrobbleOnlyFirstArtist = enabled)
     }
@@ -385,6 +449,30 @@ class SettingsRepository @Inject constructor(
         it.copy(deviceAudioConfigs = it.deviceAudioConfigs + (deviceId to config))
     }
 
+    /** Selects a built-in preset or a custom mix by id. */
+    suspend fun setSelectedMixId(id: String) = update { it.copy(selectedMixId = id) }
+
+    /** Creates or updates a custom mix and selects it. */
+    suspend fun saveCustomMix(mix: Mix) = update { settings ->
+        if (mix.isPreset) return@update settings
+        settings.copy(
+            customMixes = settings.customMixes.filterNot { it.id == mix.id } + mix,
+            selectedMixId = mix.id
+        )
+    }
+
+    /** Deletes a custom mix, falling back to the default preset when it was selected. */
+    suspend fun deleteCustomMix(id: String) = update { settings ->
+        settings.copy(
+            customMixes = settings.customMixes.filterNot { it.id == id },
+            selectedMixId = if (settings.selectedMixId == id) {
+                MixPresets.DEFAULT_PRESET_ID
+            } else {
+                settings.selectedMixId
+            }
+        )
+    }
+
     /** Encodes the per-pack icon style map as comma-separated "packId:STYLE" entries. */
     private fun encodeIconStyles(styles: Map<String, FoamIconStyle>): String =
         styles.entries.joinToString(",") { "${it.key}:${it.value.name}" }
@@ -393,6 +481,7 @@ class SettingsRepository @Inject constructor(
     private fun decodeIconStyles(encoded: String?): Map<String, FoamIconStyle> =
         encoded?.split(",")?.mapNotNull { entry ->
             val packId = entry.substringBefore(":", "").takeIf { it.isNotEmpty() }
+                ?.let(::normalizeIconPackId)
             val style = runCatching { FoamIconStyle.valueOf(entry.substringAfter(":", "")) }.getOrNull()
             if (packId != null && style != null) packId to style else null
         }?.toMap() ?: emptyMap()
@@ -416,7 +505,12 @@ class SettingsRepository @Inject constructor(
         libraryFolders = this[Keys.SELECTED_FOLDERS] ?: emptySet(),
         distantServers = DistantServersCodec.decode(this[Keys.DISTANT_SERVERS]),
         iconStyles = decodeIconStyles(this[Keys.ICON_STYLES]),
-        iconPackId = this[Keys.ICON_PACK] ?: AppSettings().iconPackId,
+        iconPackId = this[Keys.ICON_PACK]?.let(::normalizeIconPackId) ?: AppSettings().iconPackId,
+        appFont = this[Keys.APP_FONT]?.takeIf { it.isNotBlank() },
+        fontScale = this[Keys.FONT_SCALE] ?: AppSettings().fontScale,
+        fontWeight = this[Keys.FONT_WEIGHT]
+            ?.let { runCatching { AppFontWeight.valueOf(it) }.getOrNull() }
+            ?: AppSettings().fontWeight,
         dynamicNavIcons = this[Keys.DYNAMIC_NAV_ICONS] ?: AppSettings().dynamicNavIcons,
         navIconActiveVariant = this[Keys.NAV_ICON_ACTIVE_VARIANT]
             ?.let { runCatching { FoamIconStyle.valueOf(it) }.getOrNull() }
@@ -489,6 +583,8 @@ class SettingsRepository @Inject constructor(
             ?: AppSettings().navigationBarMode,
         navBarTransparentWhenPlayerOpen = this[Keys.NAVBAR_TRANSPARENT_PLAYER_OPEN] ?: AppSettings().navBarTransparentWhenPlayerOpen,
         navBarBubbleMode = this[Keys.NAVBAR_BUBBLE_MODE] ?: AppSettings().navBarBubbleMode,
+    navBarRounding = this[Keys.NAVBAR_ROUNDING] ?: AppSettings().navBarRounding,
+        navbarPlugin = this[Keys.NAVBAR_PLUGIN] ?: AppSettings().navbarPlugin,
         navBarPrimaryOrder = deserializeNavBarItemOrder(this[Keys.NAVBAR_PRIMARY_ORDER], DefaultNavBarPrimaryOrder),
         navBarPrimaryEnabled = this[Keys.NAVBAR_PRIMARY_ENABLED]
             ?.mapNotNull { name -> NavBarItem.entries.find { it.name == name } }
@@ -522,6 +618,12 @@ class SettingsRepository @Inject constructor(
         discordOnlineArt = this[Keys.DISCORD_ONLINE_ART] ?: AppSettings().discordOnlineArt,
         lastFmScrobblingEnabled = this[Keys.LASTFM_SCROBBLING_ENABLED]
             ?: AppSettings().lastFmScrobblingEnabled,
+        libreFmScrobblingEnabled = this[Keys.LIBREFM_SCROBBLING_ENABLED]
+            ?: AppSettings().libreFmScrobblingEnabled,
+        listenBrainzScrobblingEnabled = this[Keys.LISTENBRAINZ_SCROBBLING_ENABLED]
+            ?: AppSettings().listenBrainzScrobblingEnabled,
+        scrobbleNowPlayingEnabled = this[Keys.SCROBBLE_NOW_PLAYING_ENABLED]
+            ?: AppSettings().scrobbleNowPlayingEnabled,
         scrobbleOnlyFirstArtist = this[Keys.LASTFM_SCROBBLE_ONLY_FIRST_ARTIST]
             ?: AppSettings().scrobbleOnlyFirstArtist,
         artistImageResolveEnabled = this[Keys.ARTIST_IMAGE_RESOLVE_ENABLED] ?: AppSettings().artistImageResolveEnabled,
@@ -540,7 +642,9 @@ class SettingsRepository @Inject constructor(
         dspUserPresets = this[Keys.DSP_USER_PRESETS].orEmpty(),
         dspAssignments = this[Keys.DSP_ASSIGNMENTS].orEmpty(),
         deviceAudioConfigs = deserializeDeviceAudioConfigs(this[Keys.DEVICE_AUDIO_CONFIGS]),
-        preferredOutputDeviceId = this[Keys.PREFERRED_OUTPUT_DEVICE_ID]?.takeIf { it.isNotBlank() }
+        preferredOutputDeviceId = this[Keys.PREFERRED_OUTPUT_DEVICE_ID]?.takeIf { it.isNotBlank() },
+        customMixes = MixCodec.decode(this[Keys.MIXES]),
+        selectedMixId = this[Keys.SELECTED_MIX_ID] ?: MixPresets.DEFAULT_PRESET_ID
     ).sanitized()
 
     private fun MutablePreferences.write(settings: AppSettings) {
@@ -558,6 +662,9 @@ class SettingsRepository @Inject constructor(
         this[Keys.DISTANT_SERVERS] = DistantServersCodec.encode(settings.distantServers)
         this[Keys.ICON_STYLES] = encodeIconStyles(settings.iconStyles)
         this[Keys.ICON_PACK] = settings.iconPackId
+        this[Keys.APP_FONT] = settings.appFont.orEmpty()
+        this[Keys.FONT_SCALE] = settings.fontScale
+        this[Keys.FONT_WEIGHT] = settings.fontWeight.name
         this[Keys.DYNAMIC_NAV_ICONS] = settings.dynamicNavIcons
         this[Keys.NAV_ICON_ACTIVE_VARIANT] = settings.navIconActiveVariant.name
         this[Keys.NAV_ICON_INACTIVE_VARIANT] = settings.navIconInactiveVariant.name
@@ -603,6 +710,8 @@ class SettingsRepository @Inject constructor(
         this[Keys.NAVIGATION_BAR_MODE] = settings.navigationBarMode.name
         this[Keys.NAVBAR_TRANSPARENT_PLAYER_OPEN] = settings.navBarTransparentWhenPlayerOpen
         this[Keys.NAVBAR_BUBBLE_MODE] = settings.navBarBubbleMode
+    this[Keys.NAVBAR_ROUNDING] = settings.navBarRounding
+        this[Keys.NAVBAR_PLUGIN] = settings.navbarPlugin
         this[Keys.NAVBAR_PRIMARY_ORDER] = settings.navBarPrimaryOrder.joinToString(",") { it.name }
         this[Keys.NAVBAR_PRIMARY_ENABLED] = settings.navBarPrimaryEnabled.map { it.name }.toSet()
         this[Keys.NAVBAR_SECONDARY_ORDER] = settings.navBarSecondaryOrder.joinToString(",") { it.name }
@@ -621,6 +730,9 @@ class SettingsRepository @Inject constructor(
         this[Keys.DISCORD_PRESENCE_ENABLED] = settings.discordPresenceEnabled
         this[Keys.DISCORD_ONLINE_ART] = settings.discordOnlineArt
         this[Keys.LASTFM_SCROBBLING_ENABLED] = settings.lastFmScrobblingEnabled
+        this[Keys.LIBREFM_SCROBBLING_ENABLED] = settings.libreFmScrobblingEnabled
+        this[Keys.LISTENBRAINZ_SCROBBLING_ENABLED] = settings.listenBrainzScrobblingEnabled
+        this[Keys.SCROBBLE_NOW_PLAYING_ENABLED] = settings.scrobbleNowPlayingEnabled
         this[Keys.LASTFM_SCROBBLE_ONLY_FIRST_ARTIST] = settings.scrobbleOnlyFirstArtist
         this[Keys.ARTIST_IMAGE_RESOLVE_ENABLED] = settings.artistImageResolveEnabled
         this[Keys.ARTIST_IMAGE_CACHE_LIMIT] = settings.artistImageCacheLimit
@@ -634,6 +746,8 @@ class SettingsRepository @Inject constructor(
         this[Keys.DSP_ASSIGNMENTS] = settings.dspAssignments
         this[Keys.PREFERRED_OUTPUT_DEVICE_ID] = settings.preferredOutputDeviceId.orEmpty()
         this[Keys.DEVICE_AUDIO_CONFIGS] = serializeDeviceAudioConfigs(settings.deviceAudioConfigs)
+        this[Keys.MIXES] = MixCodec.encode(settings.customMixes)
+        this[Keys.SELECTED_MIX_ID] = settings.selectedMixId
     }
 
     private object Keys {
@@ -651,6 +765,9 @@ class SettingsRepository @Inject constructor(
         val DISTANT_SERVERS = stringPreferencesKey("distant_servers")
         val ICON_STYLES = stringPreferencesKey("icon_styles")
         val ICON_PACK = stringPreferencesKey("icon_pack")
+        val APP_FONT = stringPreferencesKey("app_font")
+        val FONT_SCALE = floatPreferencesKey("font_scale")
+        val FONT_WEIGHT = stringPreferencesKey("font_weight")
         val DYNAMIC_NAV_ICONS = booleanPreferencesKey("dynamic_nav_icons")
         val NAV_ICON_ACTIVE_VARIANT = stringPreferencesKey("nav_icon_active_variant")
         val NAV_ICON_INACTIVE_VARIANT = stringPreferencesKey("nav_icon_inactive_variant")
@@ -700,6 +817,8 @@ class SettingsRepository @Inject constructor(
         val NAVIGATION_BAR_MODE = stringPreferencesKey("navigation_bar_mode")
         val NAVBAR_TRANSPARENT_PLAYER_OPEN = booleanPreferencesKey("navbar_transparent_player_open")
     val NAVBAR_BUBBLE_MODE = booleanPreferencesKey("navbar_bubble_mode")
+    val NAVBAR_ROUNDING = intPreferencesKey("navbar_rounding")
+    val NAVBAR_PLUGIN = stringPreferencesKey("navbar_plugin")
         val NAVBAR_PRIMARY_ORDER = stringPreferencesKey("navbar_primary_order")
         val NAVBAR_PRIMARY_ENABLED = stringSetPreferencesKey("navbar_primary_enabled")
         val NAVBAR_SECONDARY_ORDER = stringPreferencesKey("navbar_secondary_order")
@@ -718,6 +837,10 @@ class SettingsRepository @Inject constructor(
         val DISCORD_PRESENCE_ENABLED = booleanPreferencesKey("discord_presence_enabled")
         val DISCORD_ONLINE_ART = booleanPreferencesKey("discord_online_art")
         val LASTFM_SCROBBLING_ENABLED = booleanPreferencesKey("lastfm_scrobbling_enabled")
+        val LIBREFM_SCROBBLING_ENABLED = booleanPreferencesKey("librefm_scrobbling_enabled")
+        val LISTENBRAINZ_SCROBBLING_ENABLED =
+            booleanPreferencesKey("listenbrainz_scrobbling_enabled")
+        val SCROBBLE_NOW_PLAYING_ENABLED = booleanPreferencesKey("scrobble_now_playing_enabled")
         val LASTFM_SCROBBLE_ONLY_FIRST_ARTIST = booleanPreferencesKey("lastfm_scrobble_only_first_artist")
         val ARTIST_IMAGE_RESOLVE_ENABLED = booleanPreferencesKey("artist_image_resolve_enabled")
         val ARTIST_IMAGE_CACHE_LIMIT = intPreferencesKey("artist_image_cache_limit")
@@ -731,6 +854,8 @@ class SettingsRepository @Inject constructor(
         val DSP_ASSIGNMENTS = stringPreferencesKey("dsp_assignments")
         val DEVICE_AUDIO_CONFIGS = stringPreferencesKey("device_audio_configs")
         val PREFERRED_OUTPUT_DEVICE_ID = stringPreferencesKey("preferred_output_device_id")
+        val MIXES = stringPreferencesKey("mixes")
+        val SELECTED_MIX_ID = stringPreferencesKey("selected_mix_id")
     }
 }
 

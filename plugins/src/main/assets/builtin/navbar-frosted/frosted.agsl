@@ -1,0 +1,57 @@
+uniform shader chrome;
+uniform float2 size;
+uniform float radius;
+uniform float4 accentColor;
+uniform float4 surfaceColor;
+
+uniform float dim;
+uniform float accentAlpha;
+
+// SDF rounded rectangle
+float sdRoundRect(float2 p, float2 halfSize, float r) {
+    float2 q = abs(p) - halfSize + float2(r);
+    return length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - r;
+}
+
+// Samples may be already blurred by the app
+half4 sampleChrome(float2 p) {
+    return chrome.eval(clamp(p, float2(0.0), max(size - float2(1.0), float2(0.0))));
+}
+
+// Hash-based white noise in [0, 1), used for grain
+float hash12(float2 p) {
+    float3 p3 = fract(p.xyx * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+}
+
+half4 main(float2 coord) {
+    float2 halfSize = size * 0.5;
+    float r = clamp(radius, 0.0, min(halfSize.x, halfSize.y));
+    float d = sdRoundRect(coord - halfSize, halfSize, r);
+
+    // Transparent outsite of the container
+    float coverage = clamp(0.5 - d, 0.0, 1.0);
+    if (coverage <= 0.0) {
+        return half4(0.0);
+    }
+
+    float4 c = float4(sampleChrome(coord));
+
+    // Tint and dim the surface
+    float accentMix = clamp(accentAlpha, 0.0, 1.0) * accentColor.a * 0.5;
+    float3 tint = mix(surfaceColor.rgb, accentColor.rgb, accentMix);
+    float3 rgb = mix(c.rgb, tint, clamp(dim, 0.0, 1.0));
+
+    // Grain: fine per-pixel noise, scaled with how frosted the surface is.
+    float g = hash12(floor(coord)) - 0.5;
+    float grainAmt = 0.05 * mix(0.35, 1.0, clamp(dim, 0.0, 1.0));
+    rgb += g * grainAmt;
+
+    // Thin outline with 5% accentColor addition
+    float outline = smoothstep(-3.0, -1.0, d*0.75) * 0.05 * accentColor.a;
+    float3 outRgb = accentColor.rgb * outline + rgb * (1.0 - outline);
+    float outA = outline + c.a * (1.0 - outline);
+
+    return half4(clamp(float4(outRgb, outA), float4(0.0), float4(1.0)) * coverage);
+}

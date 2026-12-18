@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -57,15 +56,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -78,7 +80,7 @@ import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.app.data.settings.GradientStop
 import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSliderStateItem
-import com.foamplayer.app.ui.components.FoamSwitch
+import com.foamplayer.app.ui.components.FoamSwitchItem
 import com.foamplayer.app.ui.components.buildGradientImage
 import com.foamplayer.app.ui.modals.DefaultStopPalette
 import com.foamplayer.app.ui.modals.GradientColorPickerModal
@@ -108,6 +110,17 @@ private val StopEnter = fadeIn(tween(StopAnimMillis, delayMillis = 50)) +
 private val StopExit = fadeOut(tween(StopAnimMillis - 80)) +
         shrinkVertically(tween(StopAnimMillis), shrinkTowards = Alignment.Top)
 
+/**
+ * Background settings (Settings > UI > Background): the background mode with
+ * its per-mode options, plus the blur / app- and player-color-intensity
+ * sliders.
+ *
+ * This page composes transparently over the root backdrop layers (which ARE
+ * its live preview of the edited parameters — the nav wrapper gives only this
+ * route a transparent surface). The theme-color header fade is skipped
+ * (`headerFade` = false — it would veil the colorful preview); the screen
+ * masks its own scrolled content instead.
+ */
 @Composable
 fun BackgroundSettingsScreen(
     onBack: () -> Unit,
@@ -148,28 +161,32 @@ fun BackgroundSettingsScreen(
         onDispose { backgroundPreview.clear() }
     }
 
-    // No opaque root background on this page: it composes straight over the
-    // root backdrop layers, which ARE its live preview of the edited
-    // parameters (the nav wrapper gives only this route a transparent surface).
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
+    SettingsPage(
+        title = stringResource(R.string.background),
+        onBack = onBack,
+        headerFade = false,
     ) {
-        SettingsHeader(
-            title = stringResource(R.string.background),
-            onBack = onBack,
-            modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    // Custom top screen dissolve
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            SettingsHeaderZoneHeight.toPx() / size.height to Color.Black
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = LocalBottomBarClearance.current),
+                .padding(bottom = LocalBottomBarClearance.current)
+                .padding(top = SettingsHeaderZoneHeight)
         ) {
-            BasicText(
+            SettingsSectionTitle(
                 text = stringResource(R.string.dynamic_effects),
-                style = FoamTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -235,9 +252,8 @@ fun BackgroundSettingsScreen(
             }
             // The two "force dynamic" toggles are only meaningful in CUSTOM or
             // GRADIENT mode: in DYNAMIC mode the art already drives every backdrop.
-            // Compact layout: one shared title + summary line, then two slim
-            // single-line [CompactSwitchRow]s so the whole group fits one card
-            // without airy gaps.
+            // Layout: one shared title + summary line, then two standard
+            // single-line FoamSwitchItems in one card.
             AnimatedVisibility(
                 visible = mode != BackgroundMode.DYNAMIC,
                 enter = modeEnter,
@@ -261,7 +277,7 @@ fun BackgroundSettingsScreen(
                             ) {
                                 BasicText(
                                     text = stringResource(R.string.force_dynamic_background_title),
-                                    style = FoamTheme.typography.titleMedium
+                                    style = FoamTheme.typography.itemTitle
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 BasicText(
@@ -269,22 +285,22 @@ fun BackgroundSettingsScreen(
                                     style = FoamTheme.typography.body
                                 )
                             }
-                            CompactSwitchRow(
+                            FoamSwitchItem(
                                 title = stringResource(R.string.collections),
                                 checked = forceDynamicInCollections,
                                 onCheckedChange = {
                                     animateModeChanges = true
                                     viewModel.setForceDynamicBackgroundInCollections(it)
-                                },
+                                }
                             )
                             SettingsSectionDivider()
-                            CompactSwitchRow(
+                            FoamSwitchItem(
                                 title = stringResource(R.string.player),
                                 checked = forceDynamicInPlayer,
                                 onCheckedChange = {
                                     animateModeChanges = true
                                     viewModel.setForceDynamicBackgroundInPlayer(it)
-                                },
+                                }
                             )
                         }
                     }
@@ -293,9 +309,8 @@ fun BackgroundSettingsScreen(
 
             Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
 
-            BasicText(
+            SettingsSectionTitle(
                 text = stringResource(R.string.appearance),
-                style = FoamTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
             )
             Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
@@ -362,47 +377,6 @@ fun BackgroundSettingsScreen(
     }
 }
 
-/**
- * Slim single-line toggle row used inside the "force dynamic" card, where two
- * stacked rows must sit close together. Same look and behavior as the shared
- * FoamSwitchItem (bounded ripple, accent-colored switch, switch hidden from
- * semantics because the row is toggleable) but with tighter vertical padding:
- * FoamSwitchItem's fixed row padding is too airy for a card that stacks a
- * header plus two rows.
- */
-@Composable
-private fun CompactSwitchRow(
-    title: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = FoamTheme.colors.textPrimary),
-                role = Role.Switch,
-                onValueChange = onCheckedChange
-            )
-            .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingTiny),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BasicText(
-            text = title,
-            style = FoamTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f)
-        )
-
-        FoamSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.clearAndSetSemantics {}
-        )
-    }
-}
-
 /** One selectable row of the mode list (radio-style, FoamPlayer look). */
 @Composable
 private fun ModeOptionRow(
@@ -460,7 +434,7 @@ private fun ModeOptionRow(
         Spacer(modifier = Modifier.size(FoamDimens.paddingMedium))
 
         Column(modifier = Modifier.weight(1f)) {
-            BasicText(text = title, style = FoamTheme.typography.titleMedium)
+            BasicText(text = title, style = FoamTheme.typography.itemTitle)
             BasicText(
                 text = description,
                 style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textSecondary)
@@ -521,7 +495,7 @@ private fun CustomImageSection(
             Column(modifier = Modifier.weight(1f)) {
                 BasicText(
                     text = stringResource(R.string.background_custom_image),
-                    style = FoamTheme.typography.titleMedium
+                    style = FoamTheme.typography.itemTitle
                 )
                 BasicText(
                     text = imageUri?.substringAfterLast('/') ?: stringResource(R.string.background_custom_pick_hint),

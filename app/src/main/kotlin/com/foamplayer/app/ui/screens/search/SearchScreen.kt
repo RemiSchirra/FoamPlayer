@@ -3,6 +3,7 @@ package com.foamplayer.app.ui.screens.search
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.expandHorizontally
@@ -43,6 +44,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.Icon
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.ripple
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.CalendarToday
@@ -82,6 +84,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,6 +124,7 @@ import com.foamplayer.app.ui.theme.foamSurface
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import androidx.core.net.toUri
 import com.foamplayer.app.constants.CollectionHeroTarget
+import com.foamplayer.app.ui.theme.FoamDimens
 import kotlin.math.abs
 import kotlin.math.max
 import kotlinx.coroutines.Job
@@ -165,7 +169,7 @@ private fun BrowseCardItem(card: BrowseCardData, modifier: Modifier = Modifier) 
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(FoamDimens.itemRounding))
             .background(
                 Brush.linearGradient(
                     colors = listOf(
@@ -183,7 +187,7 @@ private fun BrowseCardItem(card: BrowseCardData, modifier: Modifier = Modifier) 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(FoamDimens.spacingMedium),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -192,7 +196,7 @@ private fun BrowseCardItem(card: BrowseCardData, modifier: Modifier = Modifier) 
                 tint = card.color.overlay(FoamTheme.colors.textPrimary, 0.1f).copy(alpha = 0.7f),
                 modifier = Modifier.size(44.dp)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
             BasicText(text = stringResource(card.titleRes), style = FoamTheme.typography.titleMedium)
         }
         Icon(
@@ -367,11 +371,12 @@ fun SearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = FoamDimens.paddingSmall)
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
-        // Search Bar: text field pill with the leading search icon and the
+        // Search Bar: text field pill with the leading search icon (which
+        // crossfades to a back arrow while the bar is active) and the
         // always-visible clear icon inside.
         Row(
             modifier = Modifier
@@ -379,17 +384,61 @@ fun SearchScreen(
                 .height(56.dp)
                 .clip(RoundedCornerShape(50))
                 .foamSurface()
-                .padding(horizontal = 16.dp),
+                // 8.dp horizontal: the 40.dp buttons sit 8dp from the pill
+                // edges, matching their 8dp top/bottom clearance — and the
+                // concentric circles keep the ripples inside the pill caps.
+                .padding(horizontal = FoamDimens.paddingSmall),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                // Force the outline variant
-                imageVector = FoamTheme.icons.outline.search,
-                contentDescription = null,
-                tint = FoamTheme.colors.textSecondary,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
+            // Leading icon: the search glyph over the idle browse cards, a back
+            // arrow once the bar is active (recent-search history or results).
+            // Tapping back clears the query first, then ends the active session
+            // — the same two steps as the system back handling below.
+            val searchModeActive = searchActive || query.isNotEmpty()
+            val backInteractionSource = remember { MutableInteractionSource() }
+            // Same hitbox as the clear cross on the right: the 24.dp visual
+            // sits inside an 8.dp inset so both pills' icons align.
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    // No ripple: the crossfade itself signals the state change.
+                    .clickable(
+                        interactionSource = backInteractionSource,
+                        indication = null,
+                        enabled = searchModeActive
+                    ) {
+                        if (query.isNotEmpty()) {
+                            searchViewModel.search("")
+                        } else {
+                            searchActive = false
+                            focusManager.clearFocus()
+                        }
+                    }
+                    .padding(FoamDimens.paddingSmall)
+            ) {
+                Crossfade(
+                    targetState = searchModeActive,
+                    animationSpec = tween(durationMillis = FoamMotion.Duration.SNAP),
+                    label = "searchIconToBack"
+                ) { back ->
+                    Icon(
+                        imageVector = if (back) {
+                            Icons.AutoMirrored.Rounded.ArrowBack
+                        } else {
+                            // Force the outline variant
+                            FoamTheme.icons.outline.search
+                        },
+                        contentDescription = stringResource(
+                            if (back) R.string.back else R.string.search
+                        ),
+                        tint = FoamTheme.colors.textSecondary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            // Same 8.dp gap as the button's inset from the pill's left edge.
+            Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
                     BasicText(
@@ -420,25 +469,28 @@ fun SearchScreen(
                 contentDescription = stringResource(R.string.clear),
                 tint = FoamTheme.colors.textSecondary,
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .clickable(
                         interactionSource = clearInteractionSource,
                         indication = ripple(color = FoamTheme.colors.textPrimary),
                         onClick = { searchViewModel.search("") }
                     )
-                    .padding(4.dp)
+                    .padding(FoamDimens.paddingSmall)
             )
         }
 
-        Spacer(modifier = Modifier.height(if (query.isNotEmpty()) 8.dp else 16.dp))
+        // Scope filters: while the bar is active (recent-search history or
+        // results), never over the idle browse cards.
+        val filtersVisible = searchActive || query.isNotEmpty()
 
-        // Scope filters: only while actively searching, never over the idle browse cards.
-        if (query.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(if (filtersVisible) FoamDimens.spacingSmall else FoamDimens.spacingStandard))
+
+        if (filtersVisible) {
             val filters = uiState.filters
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingTiny)
             ) {
                 SearchFilterChip(
                     label = stringResource(R.string.filter_all),
@@ -476,7 +528,7 @@ fun SearchScreen(
                     onLongClick = { searchViewModel.soloSearchFilter(SearchFilter.LYRICS) }
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -682,7 +734,7 @@ fun SearchScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .animateItem()
-                                        .padding(vertical = 16.dp),
+                                        .padding(vertical = FoamDimens.paddingMedium),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     BasicText(
@@ -697,7 +749,7 @@ fun SearchScreen(
                                                     color = FoamTheme.colors.textPrimary
                                                 )
                                             ) { searchViewModel.clearHistory() }
-                                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                                            .padding(horizontal = FoamDimens.paddingMedium, vertical = FoamDimens.spacingTiny)
                                     )
                                 }
                             }
@@ -720,7 +772,7 @@ fun SearchScreen(
                                 BrowseCardItem(
                                     card = card,
                                     modifier = if (index == 0) {
-                                        Modifier.padding(top = 4.dp)
+                                        Modifier.padding(top = FoamDimens.spacingTiny)
                                     } else {
                                         Modifier
                                     }
@@ -754,7 +806,7 @@ fun SectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = FoamDimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -763,7 +815,7 @@ fun SectionHeader(
                 .height(2.dp)
                 .background(lineColor)
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         BasicText(
             text = title,
             style = FoamTheme.typography.titleMedium.copy(color = FoamTheme.accentColor)
@@ -777,12 +829,12 @@ fun SectionHeader(
                 exit = fadeOut() + shrinkHorizontally(shrinkTowards = Alignment.Start)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
                     trailing()
                 }
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -812,12 +864,13 @@ private fun SearchFilterChip(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(vertical = 12.dp),
+            .padding(vertical = FoamDimens.paddingSmall),
         contentAlignment = Alignment.Center
     ) {
         BasicText(
             text = label,
             style = FoamTheme.typography.body.copy(
+                fontWeight = FontWeight.Bold,
                 color = if (selected) {
                     FoamTheme.colors.textPrimary
                 } else {
@@ -914,7 +967,7 @@ fun ArtistSearchResultItem(
                 NoAlbumArtLetter(title = artist)
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         BasicText(
             text = artist,
             style = FoamTheme.typography.titleMedium,
@@ -1014,7 +1067,7 @@ fun AlbumSearchResultItem(
                 NoAlbumArtLetter(title = album.album)
             }
         }
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         Column {
             BasicText(
                 text = album.album,

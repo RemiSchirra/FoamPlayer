@@ -33,9 +33,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +58,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.util.lerp as lerpFloat
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -63,6 +67,7 @@ import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.ui.components.AlbumArtRequestSize
 import com.foamplayer.app.ui.components.CrossfadingPlayPauseIcon
+import com.foamplayer.app.ui.components.flightArtRadiusPx
 import com.foamplayer.app.ui.components.MarqueeText
 import com.foamplayer.app.ui.components.NoAlbumArtPlaceholder
 import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
@@ -71,6 +76,7 @@ import com.foamplayer.app.ui.screens.queue.QueueScreen
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.LyricsFontProvider
 import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import com.foamplayer.app.ui.utils.pressShrink
@@ -284,10 +290,12 @@ internal fun SharedTransitionScope.SubViewContent(
                 label = "SubViewContent"
             ) { mode ->
                 when (mode) {
-                    SubViewMode.LYRICS -> LyricsScreen(
-                        backgroundColor = Color.Transparent,
-                        dragModifier = modifier
-                    )
+                    SubViewMode.LYRICS -> LyricsFontProvider {
+                        LyricsScreen(
+                            backgroundColor = Color.Transparent,
+                            dragModifier = modifier
+                        )
+                    }
                     SubViewMode.QUEUE -> QueueScreen(viewModel = viewModel, backgroundColor = Color.Transparent)
                 }
             }
@@ -316,23 +324,10 @@ private fun SharedTransitionScope.MiniPlayerHeader(
     val heroPausedArtScale by rememberPausedArtScale(isPlaybackActive)
 
     val density = LocalDensity.current
+    val miniImageSizePx = with(density) { miniImageSize.toPx() }
+    val fullImageSizePx = with(density) { fullImageSize.toPx() }
     val miniRadiusPx = with(density) { miniRadius.toPx() }
     val fullRadiusPx = with(density) { fullRadius.toPx() }
-    val imageRadiusPx = remember(miniRadiusPx, fullRadiusPx, upTransitionState) {
-        {
-            val raw = upTransitionState.progress().coerceIn(0f, 1f)
-            val fraction = if (upTransitionState.targetState) {
-                EaseOutCubic.transform(raw)
-            } else {
-                EaseInCubic.transform(raw)
-            }
-            lerpFloat(
-                start = fullRadiusPx,
-                stop = miniRadiusPx,
-                fraction = fraction
-            )
-        }
-    }
     val fullArtElevationPx = with(density) { PlayerDimens.fullPlayerArtElevation.toPx() }
     val imageShadowElevationPx = remember(fullArtElevationPx, upTransitionState) {
         {
@@ -359,6 +354,31 @@ private fun SharedTransitionScope.MiniPlayerHeader(
     val containerRadius = miniRadius + 8.dp
     val headerInteractions = remember { MutableInteractionSource() }
 
+    // A drag-down toward the full player pairs the header's title/artist with the hero's
+    // (sharedBounds "track_title_header" / "track_artist_header"). When that drag is
+    // released before the threshold, the transition is settled back to the subview, but
+    // the shared-element bookkeeping for those two keys is left stale: the next track
+    // change then animates through that stale pairing (text hidden for the whole
+    // AnimatedContent animation) and the next drag-down no longer pairs (text just
+    // vanishes). Bumping this epoch once the cancelled seek has settled re-creates the
+    // text subtree below, which drops the stale shared state. Nothing visible changes at
+    // that moment (same text, same place) and only cancelled collapses trigger it.
+    var textSharedEpoch by remember { mutableIntStateOf(0) }
+    LaunchedEffect(upTransitionState) {
+        var seekedTowardCollapse = false
+        snapshotFlow { upTransitionState.currentState to upTransitionState.targetState }
+            .collect { (current, target) ->
+                when {
+                    current && !target -> seekedTowardCollapse = true
+                    current && target && seekedTowardCollapse -> {
+                        seekedTowardCollapse = false
+                        textSharedEpoch++
+                    }
+                    !current -> seekedTowardCollapse = false
+                }
+            }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -373,7 +393,7 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                 indication = ripple(color = FoamTheme.colors.textPrimary),
                 onClick = onBack
             )
-            .padding(8.dp),
+            .padding(FoamDimens.paddingSmall),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Animate the song coming in
@@ -394,7 +414,15 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                         .size(48.dp)
                         .sharedElement(rememberSharedContentState(key = "album_art_header_${headerTrack.id}"), animatedVisibilityScope = headerVisibilityScope)
                         .graphicsLayer {
-                            shape = RoundedCornerShape(imageRadiusPx())
+                            shape = RoundedCornerShape(
+                                flightArtRadiusPx(
+                                    renderedSizePx = size.minDimension,
+                                    smallSizePx = miniImageSizePx,
+                                    smallRadiusPx = miniRadiusPx,
+                                    fullSizePx = fullImageSizePx,
+                                    fullRadiusPx = fullRadiusPx
+                                )
+                            )
                             clip = true
                             alpha = headerArtAlpha()
                             scaleX = imageScalePx()
@@ -430,20 +458,39 @@ private fun SharedTransitionScope.MiniPlayerHeader(
                         NoAlbumArtPlaceholder()
                     }
                 }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    MarqueeText(
-                        text = headerTrack.title,
-                        style = FoamTheme.typography.titleMedium,
-                        mode = marqueeMode,
-                        modifier = Modifier.sharedBounds(rememberSharedContentState(key = "track_title_header"), animatedVisibilityScope = headerVisibilityScope)
-                    )
-                    MarqueeText(
-                        text = stringResource(R.string.artist_album_separator, headerTrack.artist, headerTrack.album),
-                        style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
-                        mode = marqueeMode,
-                        modifier = Modifier.sharedBounds(rememberSharedContentState(key = "track_artist_header"), animatedVisibilityScope = headerVisibilityScope)
-                    )
+                Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
+                val ownsSharedText = headerTrack.id == track.id
+                key(textSharedEpoch) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        MarqueeText(
+                            text = headerTrack.title,
+                            style = FoamTheme.typography.titleMedium,
+                            mode = marqueeMode,
+                            modifier = if (ownsSharedText) {
+                                Modifier.sharedBounds(
+                                    rememberSharedContentState(key = "track_title_header"),
+                                    animatedVisibilityScope = headerVisibilityScope,
+                                    zIndexInOverlay = 1f
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        MarqueeText(
+                            text = stringResource(R.string.artist_album_separator, headerTrack.artist, headerTrack.album),
+                            style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
+                            mode = marqueeMode,
+                            modifier = if (ownsSharedText) {
+                                Modifier.sharedBounds(
+                                    rememberSharedContentState(key = "track_artist_header"),
+                                    animatedVisibilityScope = headerVisibilityScope,
+                                    zIndexInOverlay = 1f
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                    }
                 }
             }
         }

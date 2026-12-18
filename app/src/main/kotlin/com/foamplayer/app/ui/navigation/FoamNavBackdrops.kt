@@ -37,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * App-wide animated album-art backdrop, plus the static custom-image/gradient
@@ -61,27 +62,25 @@ internal fun AppBackdrop(
     playerViewModel: PlayerViewModel,
     playerTargetOpen: Boolean,
 ): (frontArtPath: String?, backArtPath: String?, fraction: Float) -> Unit {
-    var settingsBackdropHidden by remember { mutableStateOf(isSettingsRoute(currentRoute)) }
-    LaunchedEffect(currentRoute) {
-        if (isSettingsRoute(currentRoute) && !isBackgroundSettingsRoute(currentRoute)) {
-            delay(FoamMotion.Duration.FLIGHT.toLong())
+    // Settings pages paint their own opaque surface, and onboarding sits on the
+    // plain tinted host background, so the app-wide layers hide on both — the
+    // background settings page previews them live, so it is exempt.
+    val hideBackdropLayers =
+        currentRoute == Screen.Onboarding.route ||
+                (isSettingsRoute(currentRoute) && !isBackgroundSettingsRoute(currentRoute))
+    var settingsBackdropHidden by remember { mutableStateOf(hideBackdropLayers) }
+    LaunchedEffect(hideBackdropLayers) {
+        if (hideBackdropLayers) {
+            delay(FoamMotion.Duration.FLIGHT.toLong().milliseconds)
             settingsBackdropHidden = true
         } else {
             settingsBackdropHidden = false
         }
     }
-    // The delayed flag only hides after ENTERING settings. Leaving settings must
-    // reveal the layers immediately, without waiting for the effect above, so
-    // the outgoing opaque settings page fades onto an already-drawn backdrop.
-    val backdropAlpha = if (
-        settingsBackdropHidden &&
-        isSettingsRoute(currentRoute) &&
-        !isBackgroundSettingsRoute(currentRoute)
-    ) {
-        0f
-    } else {
-        1f
-    }
+    // The delayed flag only hides after ENTERING a hiding route. Leaving one
+    // must reveal the layers immediately, without waiting for the effect above,
+    // so the outgoing page fades onto an already-drawn backdrop.
+    val backdropAlpha = if (settingsBackdropHidden && hideBackdropLayers) 0f else 1f
     val backdropModifier = Modifier
         .fillMaxSize()
         .graphicsLayer { alpha = backdropAlpha }

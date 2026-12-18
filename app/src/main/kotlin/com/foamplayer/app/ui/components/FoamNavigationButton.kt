@@ -69,7 +69,7 @@ fun FoamNavigationButton(
             Spacer(modifier = Modifier.width(FoamDimens.spacingStandard))
         }
         Column(modifier = Modifier.weight(1f)) {
-            BasicText(text = title, style = FoamTheme.typography.titleMedium)
+            BasicText(text = title, style = FoamTheme.typography.itemTitle)
             if (!description.isNullOrEmpty())
                 BasicText(text = description, style = FoamTheme.typography.body)
         }

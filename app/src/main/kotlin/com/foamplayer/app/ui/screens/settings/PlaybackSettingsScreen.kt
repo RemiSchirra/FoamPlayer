@@ -19,7 +19,6 @@ import com.foamplayer.app.ui.components.FoamCard
 import com.foamplayer.app.ui.components.FoamSliderStateItem
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
 import com.foamplayer.app.ui.theme.FoamDimens
-import com.foamplayer.app.ui.theme.FoamTheme
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -40,7 +39,7 @@ fun PlaybackSettingsScreen(
     val secondsDecimalTemplate = stringResource(R.string.duration_seconds_decimal)
 
     SettingsPage(
-        title = stringResource(R.string.playback),
+        title = stringResource(R.string.effects),
         onBack = onBack
     ) {
         LazyColumn(
@@ -53,7 +52,6 @@ fun PlaybackSettingsScreen(
             )
         ) {
             item {
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         FoamSliderStateItem(

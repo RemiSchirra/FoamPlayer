@@ -20,12 +20,17 @@ import com.foamplayer.app.constants.MediaDensity
 import com.foamplayer.app.constants.MediaListView
 import com.foamplayer.app.constants.NavigationBarMode
 import com.foamplayer.app.constants.PreferredLyricsProvider
+import com.foamplayer.app.data.mix.Mix
+import com.foamplayer.app.data.mix.MixCodec
+import com.foamplayer.app.data.mix.MixPresets
+import com.foamplayer.app.data.mix.MixSanitizer
 import com.foamplayer.app.data.settings.AppSettings
 import com.foamplayer.app.data.settings.BackgroundMode
 import com.foamplayer.app.data.settings.DEFAULT_ICON_PACK_ID
 import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.GradientStop
 import com.foamplayer.app.data.settings.MarqueeMode
+import com.foamplayer.app.data.settings.normalizeIconPackId
 import com.foamplayer.app.data.settings.NotificationExtraButton
 import com.foamplayer.app.data.settings.PlayerMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
@@ -106,6 +111,7 @@ object BackupJson {
         put("navigationBarMode", settings.navigationBarMode.name)
         put("navBarTransparentWhenPlayerOpen", settings.navBarTransparentWhenPlayerOpen)
         put("navBarBubbleMode", settings.navBarBubbleMode)
+    put("navBarRounding", settings.navBarRounding)
         put("navBarPrimaryOrder", toNamesArray(settings.navBarPrimaryOrder))
         put("navBarPrimaryEnabled", toNamesArray(settings.navBarPrimaryEnabled))
         put("navBarSecondaryOrder", toNamesArray(settings.navBarSecondaryOrder))
@@ -122,6 +128,9 @@ object BackupJson {
         put("discordPresenceEnabled", settings.discordPresenceEnabled)
         put("discordOnlineArt", settings.discordOnlineArt)
         put("lastFmScrobblingEnabled", settings.lastFmScrobblingEnabled)
+        put("libreFmScrobblingEnabled", settings.libreFmScrobblingEnabled)
+        put("listenBrainzScrobblingEnabled", settings.listenBrainzScrobblingEnabled)
+        put("scrobbleNowPlayingEnabled", settings.scrobbleNowPlayingEnabled)
         put("scrobbleOnlyFirstArtist", settings.scrobbleOnlyFirstArtist)
         put("artistImageResolveEnabled", settings.artistImageResolveEnabled)
         put("artistImageCacheLimit", settings.artistImageCacheLimit)
@@ -160,7 +169,7 @@ object BackupJson {
         pauseOnFocusLoss = json.optBoolean("pauseOnFocusLoss", true),
         resumeOnFocusRegain = json.optBoolean("resumeOnFocusRegain", true),
         iconStyles = decodeIconStyleMap(json.optJSONObject("iconStyles")),
-  iconPackId = json.optString("iconPackId", DEFAULT_ICON_PACK_ID),
+        iconPackId = normalizeIconPackId(json.optString("iconPackId", DEFAULT_ICON_PACK_ID)),
         dynamicNavIcons = json.optBoolean("dynamicNavIcons", true),
         navIconActiveVariant = decodeEnum(
             json.optString("navIconActiveVariant"),
@@ -233,6 +242,7 @@ object BackupJson {
         navigationBarMode = decodeEnum(json.optString("navigationBarMode"), NavigationBarMode.ATTACHED),
         navBarTransparentWhenPlayerOpen = json.optBoolean("navBarTransparentWhenPlayerOpen", false),
         navBarBubbleMode = json.optBoolean("navBarBubbleMode", false),
+        navBarRounding = json.optInt("navBarRounding", 50),
         navBarPrimaryOrder = decodeEnumList(json.optJSONArray("navBarPrimaryOrder")),
         navBarPrimaryEnabled = decodeEnumSet(
             json.optJSONArray("navBarPrimaryEnabled"),
@@ -259,8 +269,11 @@ object BackupJson {
         discordPresenceEnabled = json.optBoolean("discordPresenceEnabled", false),
         discordOnlineArt = json.optBoolean("discordOnlineArt", true),
         lastFmScrobblingEnabled = json.optBoolean("lastFmScrobblingEnabled", false),
+        libreFmScrobblingEnabled = json.optBoolean("libreFmScrobblingEnabled", false),
+        listenBrainzScrobblingEnabled = json.optBoolean("listenBrainzScrobblingEnabled", false),
+        scrobbleNowPlayingEnabled = json.optBoolean("scrobbleNowPlayingEnabled", true),
         scrobbleOnlyFirstArtist = json.optBoolean("scrobbleOnlyFirstArtist", true),
-        artistImageResolveEnabled = json.optBoolean("artistImageResolveEnabled", false),
+        artistImageResolveEnabled = json.optBoolean("artistImageResolveEnabled", true),
         artistImageCacheLimit = json.optInt(
             "artistImageCacheLimit",
             AppSettings.DEFAULT_ARTIST_IMAGE_CACHE_LIMIT
@@ -377,6 +390,22 @@ object BackupJson {
         }
     }
 
+    // -------------------------------------------------------------------- mixes
+
+    /** Custom mixes and the selected mix, carried by the MIXES backup feature. */
+    fun mixesToJson(mixes: List<Mix>, selectedMixId: String): JSONObject = JSONObject().apply {
+        put("customMixes", MixCodec.encode(mixes))
+        put("selectedMixId", selectedMixId)
+    }
+
+    fun mixesFromJson(json: JSONObject?): Pair<List<Mix>, String> {
+        if (json == null) return emptyList<Mix>() to MixPresets.DEFAULT_PRESET_ID
+        val mixes = MixCodec.decode(json.optString("customMixes"))
+        val selected = json.optString("selectedMixId").takeIf { it.isNotEmpty() }
+            ?: MixPresets.DEFAULT_PRESET_ID
+        return mixes to MixSanitizer.sanitizeSelected(selected, mixes)
+    }
+
     // -------------------------------------------------------- equalizer presets
 
     /**
@@ -456,7 +485,7 @@ object BackupJson {
         val result = mutableMapOf<String, FoamIconStyle>()
         for (packId in obj.keys()) {
             runCatching { FoamIconStyle.valueOf(obj.optString(packId)) }.getOrNull()
-                ?.let { result[packId] = it }
+                ?.let { result[normalizeIconPackId(packId)] = it }
         }
         return result
     }

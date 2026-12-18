@@ -23,6 +23,14 @@ fun credential(name: String): String =
 fun buildConfigString(value: String): String =
     "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+val appVersionName = "3.0.0"
+val appVersionCode: Int = appVersionName.split(".").let { p ->
+    val major = p.getOrNull(0)?.toIntOrNull() ?: 0
+    val minor = p.getOrNull(1)?.toIntOrNull() ?: 0
+    val patch = p.getOrNull(2)?.toIntOrNull() ?: 0
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "com.foamplayer.app"
     compileSdk = 36
@@ -31,8 +39,8 @@ android {
         applicationId = "com.foamplayer.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "2.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -77,14 +85,6 @@ android {
         buildConfig = true
     }
 
-    // Additional sources for the icon packs
-    sourceSets {
-        getByName("main") {
-            res.directories += "src/main/iconpacks/coolicons/res"
-            res.directories += "src/main/iconpacks/coolicons_outline/res"
-        }
-    }
-
     packaging {
         resources {
             excludes += "META-INF/{AL2.0,LGPL2.1}"
@@ -123,6 +123,7 @@ kotlin {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
@@ -188,8 +189,9 @@ dependencies {
     testImplementation(libs.mockito.kotlin)
 
     implementation(project(":spotify"))
+    implementation(project(":plugins"))
     implementation(project(":discord"))
-    implementation(project(":lastfm"))
+    implementation(project(":scrobble"))
     implementation(project(":canvas:apple"))
     implementation(project(":canvas:echomusic"))
     implementation(project(":canvas:tidal"))

@@ -22,14 +22,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.CircularProgressIndicator
@@ -68,7 +67,8 @@ import com.foamplayer.app.data.lyrics.LyricsSearchResult
 import com.foamplayer.app.data.lyrics.SavedLyricsEntry
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.lyrics.LyricsUtils
-import com.foamplayer.app.ui.screens.settings.SettingsHeader
+import com.foamplayer.app.ui.screens.settings.SettingsHeaderZoneHeight
+import com.foamplayer.app.ui.screens.settings.SettingsPage
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.navigation.LocalBottomBarClearance
@@ -91,7 +91,8 @@ private val LyricsTabHeight = 40.dp
  * "Search" shows the results of the multi-provider search (run with the
  * track's own tags on load) with save-as-file / embed actions. Tabs slide +
  * fade with the nav-bar content convention, and a track without saved lyrics
- * opens directly on the search tab.
+ * opens directly on the search tab. The page scrolls as one under the pinned
+ * header, like the other settings screens.
  */
 @Composable
 fun LyricsDetailsScreen(
@@ -130,36 +131,39 @@ fun LyricsDetailsScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
+    SettingsPage(
+        title = stringResource(R.string.lyrics_details_title),
+        onBack = onBack
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = FoamDimens.paddingMedium)
-        ) {
-            SettingsHeader(
-                title = stringResource(R.string.lyrics_details_title),
-                onBack = onBack
-            )
-
-            track?.let { currentTrack ->
-                LyricsResultTrackHeader(track = currentTrack)
-                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
+        if (selectedTab == null) {
+            // The saved-lyrics scan is still deciding the opening tab.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = SettingsHeaderZoneHeight)
+                    .padding(horizontal = FoamDimens.paddingMedium)
+                    .padding(vertical = FoamDimens.paddingLarge),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = FoamTheme.accentColor)
             }
-
-            if (selectedTab == null) {
-                // The saved-lyrics scan is still deciding the opening tab.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = FoamDimens.paddingLarge),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = FoamTheme.accentColor)
+        } else {
+            // The whole page scrolls as one, like the other settings screens:
+            // the track header, the tab control and the tab content scroll
+            // together under the pinned header.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = SettingsHeaderZoneHeight)
+                    .padding(horizontal = FoamDimens.paddingMedium)
+                    .padding(bottom = FoamDimens.spacingLarge + LocalBottomBarClearance.current)
+            ) {
+                track?.let { currentTrack ->
+                    LyricsResultTrackHeader(track = currentTrack)
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
                 }
-            } else {
+
                 LyricsDetailsTabs(
                     selected = selectedTab,
                     onSelect = { selectedTabChoice = it }
@@ -220,7 +224,7 @@ private fun LyricsDetailsTabs(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .clip(CircleShape)
             .background(FoamTheme.tintedSurface)
             .padding(FoamDimens.spacingTiny)
     ) {
@@ -242,7 +246,7 @@ private fun LyricsDetailsTabs(
                 .offset { IntOffset(pillOffset.roundToPx(), 0) }
                 .width(pillWidth)
                 .height(LyricsTabHeight)
-                .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                .clip(CircleShape)
                 .background(FoamTheme.accentColor)
         )
 
@@ -277,7 +281,7 @@ private fun TabLabel(
     Box(
         modifier = modifier
             .height(LyricsTabHeight)
-            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+            .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = FoamTheme.colors.textPrimary)
@@ -304,28 +308,31 @@ private fun SavedLyricsTab(
 ) {
     when (state) {
         SavedLyricsUiState.Loading -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = FoamDimens.paddingLarge),
+                contentAlignment = Alignment.Center
+            ) {
                 CircularProgressIndicator(color = FoamTheme.accentColor)
             }
         }
         is SavedLyricsUiState.Loaded -> {
             if (state.entries.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = FoamDimens.paddingLarge),
+                    contentAlignment = Alignment.Center
+                ) {
                     BasicText(
                         text = stringResource(R.string.lyrics_details_saved_empty),
                         style = FoamTheme.typography.body
                     )
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        top = FoamDimens.spacingSmall,
-                        bottom = FoamDimens.spacingLarge + LocalBottomBarClearance.current
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
-                ) {
-                    items(state.entries, key = { "${it.source.name}_${it.content.hashCode()}" }) { entry ->
+                Column(verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)) {
+                    state.entries.forEach { entry ->
                         SavedLyricsItem(
                             entry = entry,
                             track = track,
@@ -542,12 +549,22 @@ private fun SearchTab(
 ) {
     when (val currentState = state) {
         LyricsSearchUiState.Loading -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = FoamDimens.paddingLarge),
+                contentAlignment = Alignment.Center
+            ) {
                 CircularProgressIndicator(color = FoamTheme.accentColor)
             }
         }
         LyricsSearchUiState.NotFound -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = FoamDimens.paddingLarge),
+                contentAlignment = Alignment.Center
+            ) {
                 BasicText(
                     text = stringResource(R.string.lyrics_not_found),
                     style = FoamTheme.typography.body
@@ -638,7 +655,7 @@ private fun LyricsResultsList(
         else results.filter { it.type in selectedTypes }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         TypeFilterChips(
             selectedTypes = selectedTypes,
             onToggle = { type ->
@@ -648,7 +665,12 @@ private fun LyricsResultsList(
         Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
 
         if (visibleResults.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = FoamDimens.paddingLarge),
+                contentAlignment = Alignment.Center
+            ) {
                 BasicText(
                     text = stringResource(R.string.lyrics_not_found),
                     style = FoamTheme.typography.body
@@ -657,15 +679,8 @@ private fun LyricsResultsList(
             return
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                top = FoamDimens.spacingSmall,
-                bottom = FoamDimens.spacingLarge + LocalBottomBarClearance.current
-            ),
-            verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
-        ) {
-            items(visibleResults, key = { "${it.providerName}_${it.content.hashCode()}" }) { result ->
+        Column(verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)) {
+            visibleResults.forEach { result ->
                 LyricsResultItem(
                     result = result,
                     track = track,

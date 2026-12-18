@@ -25,6 +25,9 @@ import com.foamplayer.app.constants.LyricsSource
 import com.foamplayer.app.constants.PreferredLyricsProvider
 import com.foamplayer.app.constants.completeNavBarItemOrder
 import com.foamplayer.app.constants.defaultSortMode
+import com.foamplayer.app.data.mix.Mix
+import com.foamplayer.app.data.mix.MixPresets
+import com.foamplayer.app.data.mix.MixSanitizer
 import com.foamplayer.distant.DistantServer
 import kotlin.math.pow
 
@@ -35,11 +38,53 @@ import kotlin.math.pow
  */
 const val DEFAULT_ICON_PACK_ID = "default"
 
+/** Id of the default (solid) navbar look, shown as "Default" in the navbar shader picker. */
+const val DEFAULT_NAVBAR_PLUGIN_ID = "default"
+
+/** Pack id of the hardcoded Coolicons pack, before it became a built-in plugin. */
+private const val LEGACY_COOLICONS_PACK_ID = "coolicons"
+
+/**
+ * Pack id of the built-in Coolicons icon plugin: icon plugins resolve their
+ * pack id to their plugin namespace (`builtin.<manifest id>`).
+ */
+const val BUILTIN_COOLICONS_PACK_ID = "builtin.coolicons"
+
+/** Maps icon pack ids persisted by older app versions to their current ids. */
+fun normalizeIconPackId(id: String): String = when (id) {
+    LEGACY_COOLICONS_PACK_ID -> BUILTIN_COOLICONS_PACK_ID
+    else -> id
+}
+
+/** Separator between a font bundle's plugin namespace and its font name. */
+const val BUNDLE_FONT_SEPARATOR = "#"
+
+/**
+ * Splits the `appFont` setting value selecting one font of a font bundle
+ * ("namespace#name") into its two parts, or null when it does not select a
+ * bundle font.
+ */
+fun parseBundleFontValue(appFont: String?): Pair<String, String>? =
+    appFont?.trim()?.split(BUNDLE_FONT_SEPARATOR, limit = 2)
+        ?.takeIf { it.size == 2 && it[0].isNotBlank() && it[1].isNotBlank() }
+        ?.let { (namespace, fontName) -> namespace to fontName }
+
+/** Builds the `appFont` value selecting [fontName] from the bundle at [namespace]. */
+fun buildBundleFontValue(namespace: String, fontName: String): String =
+    "$namespace$BUNDLE_FONT_SEPARATOR$fontName"
+
 /** The complete, validated set of user-configurable application preferences. */
 enum class FoamIconStyle(val label: String) {
     SOLID("Solid"),
     OUTLINE("Outline"),
     FLAT("Flat"),
+}
+
+/** The weight a font plugin asks the app to render at. */
+enum class AppFontWeight(val label: String, val weight: Int) {
+    REGULAR("Regular", 400),
+    MEDIUM("Medium", 500),
+    BOLD("Bold", 700)
 }
 
 enum class MarqueeMode(val label: String) {
@@ -149,6 +194,10 @@ data class AppSettings(
     val iconStyles: Map<String, FoamIconStyle> = emptyMap(),
     /** Id of the bundled icon pack whose drawables overlay the default icons (see FoamIconPackRegistry). */
     val iconPackId: String = DEFAULT_ICON_PACK_ID,
+    /** Namespace of the selected font plugin, or null for the system font. The whole app follows it. */
+    val appFont: String? = null,
+    val fontScale: Float = DEFAULT_FONT_SCALE,
+    val fontWeight: AppFontWeight = AppFontWeight.REGULAR,
     /** Swaps navbar icon variants with selection (see navIconActiveVariant/navIconInactiveVariant). */
     val dynamicNavIcons: Boolean = true,
     /** Navbar icon variant of the selected buttons (Settings > User interface > Icons). */
@@ -214,6 +263,19 @@ data class AppSettings(
      * dragged to navigate (Settings > User interface > Navigation bar).
      */
     val navBarBubbleMode: Boolean = true,
+    /**
+     * Corner radius of the attached navbar's surface, 0..100: 0% is square,
+     * 100% is fully round — the selection bubble's radius plus the padding
+     * between the bubble and the bar's edges. Only the attached bar follows
+     * it; the floating bar's standalone ends stay fully round
+     * (Settings > User interface > Navigation bar).
+     */
+    val navBarRounding: Int = 50,
+    /**
+     * Namespace of the selected navbar shader plugin ([DEFAULT_NAVBAR_PLUGIN_ID]
+     * falls back to the built-in solid look; Settings > User interface > Navigation bar).
+     */
+    val navbarPlugin: String = DEFAULT_NAVBAR_PLUGIN_ID,
     val navBarPrimaryOrder: List<NavBarItem> = DefaultNavBarPrimaryOrder,
     val navBarPrimaryEnabled: Set<NavBarItem> = DefaultNavBarPrimaryEnabled,
     val navBarSecondaryOrder: List<NavBarItem> = DefaultNavBarSecondaryOrder,
@@ -242,9 +304,13 @@ data class AppSettings(
     val discordPresenceEnabled: Boolean = false,
     val discordOnlineArt: Boolean = true,
     val lastFmScrobblingEnabled: Boolean = false,
+    val libreFmScrobblingEnabled: Boolean = false,
+    val listenBrainzScrobblingEnabled: Boolean = false,
+    /** Sends a now-playing update when the track changes, alongside scrobbles. */
+    val scrobbleNowPlayingEnabled: Boolean = true,
     val scrobbleOnlyFirstArtist: Boolean = true,
     /** Resolves a picture for the library's artists from Spotify (Settings > Library scan). */
-    val artistImageResolveEnabled: Boolean = false,
+    val artistImageResolveEnabled: Boolean = true,
     /**
      * How many artist pictures the on-demand cache keeps (0-50). A picture is
      * resolved when its artist page is opened, and the least-recently visited
@@ -277,7 +343,11 @@ data class AppSettings(
      * (pin the phone's local outputs), or null for the platform's default
      * routing. Persisted so the route survives process restarts.
      */
-    val preferredOutputDeviceId: String? = null
+    val preferredOutputDeviceId: String? = null,
+    /** User-created recommendation mixes; built-in presets live in [MixPresets]. */
+    val customMixes: List<Mix> = emptyList(),
+    /** Id of the selected preset or custom mix. */
+    val selectedMixId: String = MixPresets.DEFAULT_PRESET_ID
 ) {
     /**
      * Items of the main bar, in the user's configured order. Includes the [NavBarItem.MORE]
@@ -342,6 +412,8 @@ data class AppSettings(
         val finalEnabledSections =
             if (enabledHomeSections.isEmpty()) setOf(HomeSection.RANDOM_TRACKS) else enabledHomeSections
 
+        val sanitizedMixes = MixSanitizer.sanitizeMixes(customMixes)
+
         return copy(
             libraryFolders = libraryFolders.map(String::trim).filter(String::isNotEmpty).toSet(),
             distantServers = distantServers
@@ -359,6 +431,7 @@ data class AppSettings(
             ),
             miniPlayerRounding = miniPlayerRounding.coerceIn(MIN_ROUNDING, MAX_ROUNDING),
             fullPlayerRounding = fullPlayerRounding.coerceIn(MIN_ROUNDING, MAX_ROUNDING),
+            navBarRounding = navBarRounding.coerceIn(MIN_ROUNDING, MAX_ROUNDING),
             artistImageCacheLimit = artistImageCacheLimit.coerceIn(
                 MIN_ARTIST_IMAGE_CACHE_LIMIT,
                 MAX_ARTIST_IMAGE_CACHE_LIMIT
@@ -378,7 +451,13 @@ data class AppSettings(
             navBarPrimaryOrder = completeNavBarItemOrder(navBarPrimaryOrder, DefaultNavBarPrimaryOrder),
             navBarPrimaryEnabled = finalPrimaryEnabled,
             navBarSecondaryOrder = completeNavBarItemOrder(navBarSecondaryOrder, DefaultNavBarSecondaryOrder),
-            navBarSecondaryEnabled = secondaryEnabled
+            navBarSecondaryEnabled = secondaryEnabled,
+            appFont = appFont?.trim()?.takeIf { it.isNotEmpty() },
+            fontScale = fontScale.takeIf { it.isFinite() }
+                ?.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE)
+                ?: DEFAULT_FONT_SCALE,
+            customMixes = sanitizedMixes,
+            selectedMixId = MixSanitizer.sanitizeSelected(selectedMixId, sanitizedMixes)
         )
     }
 
@@ -396,6 +475,10 @@ data class AppSettings(
         const val MIN_BACKGROUND_BLUR = 0
         const val MAX_BACKGROUND_BLUR = 100
         const val DEFAULT_BACKGROUND_BLUR = 50
+
+        const val MIN_FONT_SCALE = 0.85f
+        const val MAX_FONT_SCALE = 1.15f
+        const val DEFAULT_FONT_SCALE = 1f
 
         const val BACKGROUND_BLUR_MAX_DP = 100f
 

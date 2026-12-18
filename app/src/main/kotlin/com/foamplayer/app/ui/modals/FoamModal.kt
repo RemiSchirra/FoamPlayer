@@ -106,7 +106,13 @@ fun FoamBottomModal(
     val backdrop = LocalFoamBackdropState.current
     DisposableEffect(visible) {
         if (visible) backdrop.acquire()
-        onDispose { if (visible) backdrop.release() }
+        onDispose {
+            if (visible) backdrop.release()
+            // Hand the scrim/scale back on the way out — covers dismissal while
+            // a drag or settle still holds the gesture override. The animations
+            // continue from the finger's last value (see FoamBackdropState).
+            backdrop.handBackDragPresence()
+        }
     }
 
     // System-bar insets are read OUTSIDE the Dialog, in the activity window:
@@ -173,7 +179,7 @@ fun FoamBottomModal(
                 if (visible) {
                     dragOffsetPx = 0f
                     listMovedThisGesture = false
-                    backdrop.dragPresence = null
+                    backdrop.handBackDragPresence()
                 }
             }
 
@@ -198,26 +204,42 @@ fun FoamBottomModal(
 
                     fun dragTo(offsetPx: Float) {
                         dragOffsetPx = offsetPx
-                        backdrop.dragPresence = presence(offsetPx)
+                        backdrop.updateDragPresence(presence(offsetPx))
                     }
 
                     suspend fun settle(flingVelocityY: Float) {
                         val maxOffset = maxOffsetPx()
                         val projected = (dragOffsetPx + flingVelocityY * 0.15f).coerceIn(0f, maxOffset)
                         val dismiss = projected >= restingPx() / 2f
-                        animate(
-                            initialValue = dragOffsetPx,
-                            targetValue = if (dismiss) maxOffset else 0f,
-                            initialVelocity = flingVelocityY,
-                            animationSpec = FoamMotion.Springs.SHEET_SETTLE
-                        ) { value, _ ->
-                            dragTo(value.coerceIn(0f, maxOffset))
-                        }
-                        if (dismiss) {
-                            latestOnDismissRequest()
-                        } else {
-                            dragOffsetPx = 0f
-                            backdrop.dragPresence = null
+                        var settled = false
+                        try {
+                            animate(
+                                initialValue = dragOffsetPx,
+                                targetValue = if (dismiss) maxOffset else 0f,
+                                initialVelocity = flingVelocityY,
+                                animationSpec = FoamMotion.Springs.SHEET_SETTLE
+                            ) { value, _ ->
+                                dragTo(value.coerceIn(0f, maxOffset))
+                            }
+                            settled = true
+                            if (dismiss) {
+                                latestOnDismissRequest()
+                            } else {
+                                dragOffsetPx = 0f
+                                backdrop.handBackDragPresence()
+                            }
+                        } finally {
+                            // The settle runs inside the sheet's gesture coroutine, which
+                            // dies with the modal's composition. If the modal is dismissed
+                            // while this settle is still animating, the exit animation
+                            // removes the sheet and cancels the coroutine mid-flight and
+                            // the cleanup above never runs. The onDispose handback already
+                            // returned control to the scrim/scale animations at the
+                            // dismiss moment; this is a safety net for anything it misses.
+                            if (!settled) {
+                                dragOffsetPx = 0f
+                                backdrop.handBackDragPresence()
+                            }
                         }
                     }
 

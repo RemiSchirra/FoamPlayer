@@ -7,17 +7,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.foamplayer.app.data.repository.SettingsRepository
 import com.foamplayer.app.data.settings.AppSettings
-import com.foamplayer.app.lastfm.LastFmClientFactory
-import com.foamplayer.app.lastfm.LastFmCredentialSource
-import com.foamplayer.app.lastfm.LastFmCredentials
-import com.foamplayer.app.lastfm.LastFmCredentialsStore
-import com.foamplayer.app.lastfm.LastFmHistoryImporter
-import com.foamplayer.app.lastfm.LastFmImportProgress
-import com.foamplayer.app.lastfm.LastFmImportResult
-import com.foamplayer.app.lastfm.LastFmTokenStore
-import com.foamplayer.lastfm.LastFmClient
-import com.foamplayer.lastfm.LastFmSession
-import com.foamplayer.lastfm.LastFmSessionResult
+import com.foamplayer.app.scrobble.lastfm.LastFmClientFactory
+import com.foamplayer.app.scrobble.lastfm.LastFmCredentialSource
+import com.foamplayer.app.scrobble.lastfm.LastFmCredentials
+import com.foamplayer.app.scrobble.lastfm.LastFmCredentialsStore
+import com.foamplayer.app.scrobble.lastfm.LastFmHistoryImporter
+import com.foamplayer.app.scrobble.lastfm.LastFmImportProgress
+import com.foamplayer.app.scrobble.lastfm.LastFmImportResult
+import com.foamplayer.app.scrobble.lastfm.LastFmTokenStore
+import com.foamplayer.scrobble.lastfm.LastFmClient
+import com.foamplayer.scrobble.lastfm.LastFmSession
+import com.foamplayer.scrobble.lastfm.LastFmSessionResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -91,6 +91,12 @@ class LastFmSettingsViewModel @Inject constructor(
     fun setScrobblingEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setLastFmScrobblingEnabled(enabled)
+        }
+    }
+
+    fun setNowPlayingEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setScrobbleNowPlayingEnabled(enabled)
         }
     }
 

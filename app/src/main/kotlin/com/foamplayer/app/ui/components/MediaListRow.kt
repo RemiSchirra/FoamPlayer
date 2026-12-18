@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +81,7 @@ import com.foamplayer.app.ui.navigation.collectionFlightConfig
 import com.foamplayer.app.ui.navigation.isActiveSharedCollectionFlightKey
 import com.foamplayer.app.ui.screens.player.immersiveArtFadeSpan
 import com.foamplayer.app.ui.screens.player.PlayerDimens
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAutomaticColorEnabled
@@ -90,6 +92,39 @@ import kotlin.math.roundToInt
 /** Corner radius of an album-art surface of [artSize]: half the size times the rounding percentage. */
 @Composable
 fun albumArtCornerRadius(artSize: Dp): Dp = (artSize / 2) * FoamTheme.shapes.miniPlayerRounding
+
+/**
+ * Corner radius of the full player's hero artwork: half the square art's side
+ * times the full-player rounding percentage. Start anchor for the player-dismiss
+ * highlight flight (see [playerFlightHighlightTarget]); must stay in sync with
+ * TrackHeroPager.
+ */
+@Composable
+internal fun fullPlayerArtRadius(): Dp =
+    (LocalConfiguration.current.screenWidthDp.dp - 48.dp) / 2 * FoamTheme.shapes.fullPlayerRounding
+
+/**
+ * Corner radius (px) for artwork rendered at [renderedSizePx] mid-flight between
+ * its small endpoint ([smallSizePx] wide, [smallRadiusPx] rounded) and the full
+ * hero ([fullSizePx] wide, [fullRadiusPx] rounded). The shared element re-measures
+ * its content at the flight's interpolated bounds every frame, so mapping the
+ * rendered size linearly onto the radius keeps the shape mathematically tied to
+ * the artwork's true size: at every frame the radius is exactly what the image's
+ * current scale calls for (with equal rounding percentages the radius is exactly
+ * proportional to the size -- 60% of the final scale reads 60% of the final
+ * radius) -- instead of running on an animation curve of its own.
+ */
+internal fun flightArtRadiusPx(
+    renderedSizePx: Float,
+    smallSizePx: Float,
+    smallRadiusPx: Float,
+    fullSizePx: Float,
+    fullRadiusPx: Float
+): Float {
+    if (fullSizePx == smallSizePx) return smallRadiusPx
+    val fraction = ((renderedSizePx - smallSizePx) / (fullSizePx - smallSizePx)).coerceIn(0f, 1f)
+    return smallRadiusPx + (fullRadiusPx - smallRadiusPx) * fraction
+}
 
 /**
  * Corner shape of every album-art surface, percentage-based: the radius is
@@ -164,41 +199,45 @@ val AlbumArtRequestSize = CoilSize(480, 480)
  * RE-opening the same collection — where the request has already warmed the
  * cache under this key — appears to animate.
  *
- * The full player's art surfaces are the one exception: they render the
- * artwork at its ORIGINAL size under [albumArtFullResMemoryCacheKey] (this
- * key would pin them to the cached 480px downscale), but pair that full-res
- * key with this one as their `placeholderMemoryCacheKey` via
- * [fullResAlbumArtRequest] — so a flight still paints this 480px bitmap on
- * frame one and upgrades to full-res once decoded.
+ * The full player's art surfaces and the collection heroes' full-res layer
+ * are the exceptions: they render the artwork at its ORIGINAL size under
+ * [albumArtFullResMemoryCacheKey] (this key would pin them to the cached
+ * 480px downscale), but pair that full-res key with this one as their
+ * `placeholderMemoryCacheKey` via [fullResAlbumArtRequest] — so a flight
+ * still paints this 480px bitmap on frame one and upgrades to full-res once
+ * decoded.
  */
 fun albumArtMemoryCacheKey(path: String): String = "album-art:$path"
 
 /**
- * Warms the shared album-art cache slot for [path] BEFORE a collection flight:
- * fire-and-forgets the exact request the destination hero issues, so the slot
- * is populated (or already decoding) by the time the detail screen's hero
- * composes and reads it synchronously for its first frame (see
- * [albumArtMemoryCacheKey]). Without this, a first open of a collection whose
- * artwork was never decoded under the shared key shows the placeholder surface
- * mid-flight while the decode runs.
+ * Warms the album-art cache slots for [path] BEFORE a collection flight:
+ * fire-and-forgets the shared 480px request the destination hero reads
+ * synchronously for its first frame (see [albumArtMemoryCacheKey]) plus the
+ * hero's own full-res request ([fullResAlbumArtRequest]), so both decodes run
+ * during the flight. Without the 480px warm-up, a first open of a collection
+ * whose artwork was never decoded under the shared key shows the placeholder
+ * surface mid-flight while the decode runs.
  */
 fun preloadAlbumArtForFlight(context: Context, path: String, isEmbeddedArt: Boolean) {
     if (path.isBlank()) return
-    val request = ImageRequest.Builder(context)
-        .data(if (isEmbeddedArt) EmbeddedAlbumArt(path.toUri()) else path)
-        .size(AlbumArtRequestSize)
-        .memoryCacheKey(albumArtMemoryCacheKey(path))
-        .build()
-    context.imageLoader.enqueue(request)
+    context.imageLoader.enqueue(
+        ImageRequest.Builder(context)
+            .data(if (isEmbeddedArt) EmbeddedAlbumArt(path.toUri()) else path)
+            .size(AlbumArtRequestSize)
+            .memoryCacheKey(albumArtMemoryCacheKey(path))
+            .build()
+    )
+    context.imageLoader.enqueue(fullResAlbumArtRequest(context, path, isEmbeddedArt))
 }
 
 /**
  * Deterministic Coil memory-cache key for the full player's FULL-RESOLUTION
  * album art.
  *
- * The full player's art surfaces (hero, pager page, vinyl disc) decode the
- * artwork at its original size instead of the shared [AlbumArtRequestSize]
- * downscale, so they cannot use the shared `album-art:` slot: requests keyed
+ * The full player's art surfaces (hero, pager page, vinyl disc) and the
+ * collection heroes' full-res layer decode the artwork at its original size
+ * instead of the shared [AlbumArtRequestSize] downscale, so they cannot use
+ * the shared `album-art:` slot: requests keyed
  * identically return whichever bitmap is cached there, so a warm 480px entry
  * would pin the full player to the downscale forever (and a full-res entry
  * would evict it for every other surface). A separate key keeps both bitmaps
@@ -208,17 +247,22 @@ fun preloadAlbumArtForFlight(context: Context, path: String, isEmbeddedArt: Bool
 fun albumArtFullResMemoryCacheKey(path: String): String = "album-art-full:$path"
 
 /**
- * Builds the full player's artwork request: the ORIGINAL decode of [path]'s
- * artwork under [albumArtFullResMemoryCacheKey], falling back to the shared
- * 480px [albumArtMemoryCacheKey] slot as the placeholder. The placeholder
- * pairing is what keeps shared-element flights working: the entering
- * full-player art paints the flight-warmed 480px bitmap on its FIRST frame
- * (see [albumArtMemoryCacheKey]) and upgrades to the full-res bitmap once its
- * own decode completes.
+ * Builds the FULL-RESOLUTION artwork request shared by the full player's art
+ * surfaces and the collection heroes' upgrade layer: the ORIGINAL decode of
+ * [path]'s artwork under [albumArtFullResMemoryCacheKey], falling back to the
+ * shared 480px [albumArtMemoryCacheKey] slot as the placeholder. The
+ * placeholder pairing is what keeps shared-element flights working: the
+ * entering full-player art paints the flight-warmed 480px bitmap on its FIRST
+ * frame (see [albumArtMemoryCacheKey]) and upgrades to the full-res bitmap
+ * once its own decode completes.
  */
-fun fullResAlbumArtRequest(context: Context, path: String): ImageRequest =
+fun fullResAlbumArtRequest(
+    context: Context,
+    path: String,
+    isEmbeddedArt: Boolean = true
+): ImageRequest =
     ImageRequest.Builder(context)
-        .data(EmbeddedAlbumArt(path.toUri()))
+        .data(if (isEmbeddedArt) EmbeddedAlbumArt(path.toUri()) else path)
         .size(CoilSize.ORIGINAL)
         .crossfade(false)
         .placeholderMemoryCacheKey(albumArtMemoryCacheKey(path))
@@ -506,8 +550,10 @@ internal fun rememberPlayerDismissFlightActive(
  * content at the interpolated bounds, so the row must itself carry the
  * transition look:
  *
- *  - the corner radius lerps from the full player hero's radius down to the
- *    row's own percentage radius,
+ *  - the corner radius rides the artwork's true animated size, staying
+ *    proportional to the rendered bounds at every frame -- the hero's
+ *    percentage radius at flight start, the row's own percentage radius at
+ *    landing -- instead of running on an easing curve of its own,
  *  - the paused-art shrink is mirrored (every endpoint of an album-art pair
  *    must render at the same scale or the art pops at hand-off),
  *  - the artwork casts the hero's drop shadow, easing from the hero's full
@@ -523,7 +569,6 @@ internal fun rememberPlayerDismissFlightActive(
 @Composable
 internal fun Modifier.playerFlightArtwork(
     animatedVisibilityScope: AnimatedVisibilityScope,
-    fullArtRadius: Dp,
     pausedArtScale: () -> Float,
     immersive: Boolean = false,
     restArtElevation: Dp = MediaItemArtElevation
@@ -532,18 +577,17 @@ internal fun Modifier.playerFlightArtwork(
         if (state == EnterExitState.Visible) 1f else 0f
     }
     val density = LocalDensity.current
-    val fullRadiusPx = remember(fullArtRadius, density) { with(density) { fullArtRadius.toPx() } }
     val fullElevationPx =
         remember(density) { with(density) { PlayerDimens.fullPlayerArtElevation.toPx() } }
     val restElevationPx =
         remember(restArtElevation, density) { with(density) { restArtElevation.toPx() } }
     val rounding = FoamTheme.shapes.miniPlayerRounding
+    val fullRounding = FoamTheme.shapes.fullPlayerRounding
     return this.graphicsLayer {
         val progress = flightProgress
-        // Rest radius is percentage-based on the animated size, so it scales
-        // along with the bounds throughout the flight.
-        val restRadiusPx = (size.minDimension / 2f) * rounding
-        shape = RoundedCornerShape(with(density) { lerp(fullRadiusPx, restRadiusPx, progress).toDp() })
+        shape = RoundedCornerShape(
+            (size.minDimension / 2f) * lerp(fullRounding, rounding, progress)
+        )
         clip = true
         val paused = pausedArtScale()
         val scale = paused + (1f - paused) * progress
@@ -890,7 +934,7 @@ internal fun MediaListRow(
                 artworkContent()
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
         }
 
         Column(modifier = Modifier.weight(1f)) {

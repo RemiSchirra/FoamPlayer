@@ -527,8 +527,7 @@ private fun LyricsManagerSongItem(
         Box(
             modifier = Modifier
                 .size(FoamDimens.headerIconSize)
-                .clip(RoundedCornerShape(FoamDimens.headerIconRounding))
-                .clickable { onOpenResults() },
+                .clip(RoundedCornerShape(FoamDimens.headerIconRounding)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

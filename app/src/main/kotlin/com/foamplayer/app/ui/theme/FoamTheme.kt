@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import com.foamplayer.app.data.settings.FoamIconStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.foamplayer.app.data.settings.AppFontWeight
 import com.foamplayer.app.ui.iconpacks.FoamIconPack
 import com.foamplayer.app.ui.iconpacks.FoamIconPackRegistry
 
@@ -80,6 +81,10 @@ val DefaultPrimaryAccent = Color(0xFFFF5252)
 data class FoamTypography(
     val titleLarge: TextStyle,
     val titleMedium: TextStyle,
+    /** Title of a row inside a settings card: [titleMedium]'s size at regular weight. */
+    val itemTitle: TextStyle,
+    /** Section title right above a settings card: [titleMedium]'s style in the body text color. */
+    val sectionTitle: TextStyle,
     val body: TextStyle,
     val caption: TextStyle,
     val monospace: TextStyle
@@ -88,39 +93,96 @@ data class FoamTypography(
 private fun foamTypography(
     titleColor: Color,
     bodyColor: Color,
-    monoColor: Color
+    monoColor: Color,
+    fontFamily: FontFamily = FontFamily.SansSerif,
+    scale: Float = 1f,
+    bodyWeight: FontWeight = FontWeight.Normal
 ) = FoamTypography(
     titleLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
+        fontSize = (24 * scale).sp,
         color = titleColor
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = fontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
+        fontSize = (18 * scale).sp,
         color = titleColor
     ),
+    itemTitle = TextStyle(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = (18 * scale).sp,
+        color = titleColor
+    ),
+    sectionTitle = TextStyle(
+        fontFamily = fontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = (18 * scale).sp,
+        color = bodyColor
+    ),
     body = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
+        fontFamily = fontFamily,
+        fontWeight = bodyWeight,
+        fontSize = (15 * scale).sp,
         color = bodyColor
     ),
     caption = TextStyle(
-        fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
+        fontFamily = fontFamily,
+        fontWeight = bodyWeight,
+        fontSize = (12 * scale).sp,
         color = bodyColor
     ),
     monospace = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
+        fontSize = (13 * scale).sp,
         color = monoColor
     )
 )
+
+/** Re-renders a typography set with a plugin font, its scale and body weight. */
+fun FoamTypography.withFontFamily(
+    family: FontFamily?,
+    scale: Float = 1f,
+    weight: FontWeight = FontWeight.Normal
+): FoamTypography {
+    if (family == null && scale == 1f && weight == FontWeight.Normal) return this
+    fun TextStyle.adjusted(): TextStyle = copy(
+        fontFamily = family ?: fontFamily,
+        fontWeight = weight,
+        fontSize = (fontSize.value * scale).sp
+    )
+    return copy(
+        titleLarge = titleLarge.adjusted().copy(fontWeight = FontWeight.Bold),
+        titleMedium = titleMedium.adjusted().copy(fontWeight = FontWeight.SemiBold),
+        itemTitle = itemTitle.adjusted().copy(fontWeight = FontWeight.Normal),
+        sectionTitle = sectionTitle.adjusted().copy(fontWeight = FontWeight.SemiBold),
+        body = body.adjusted(),
+        caption = caption.adjusted(),
+        monospace = monospace.copy(fontSize = (monospace.fontSize.value * scale).sp)
+    )
+}
+
+/**
+ * Rescales a typography set's font sizes by [scale], keeping each style's
+ * family, weights and colors (unlike [withFontFamily], which also sets the
+ * body weight). Used by the settings screen's live font-scale preview.
+ */
+fun FoamTypography.rescaled(scale: Float): FoamTypography {
+    if (scale == 1f) return this
+    fun TextStyle.scaled(): TextStyle = copy(fontSize = (fontSize.value * scale).sp)
+    return copy(
+        titleLarge = titleLarge.scaled(),
+        titleMedium = titleMedium.scaled(),
+        itemTitle = itemTitle.scaled(),
+        sectionTitle = sectionTitle.scaled(),
+        body = body.scaled(),
+        caption = caption.scaled(),
+        monospace = monospace.scaled()
+    )
+}
 
 val DefaultFoamTypography = foamTypography(
     titleColor = DarkFoamColors.textPrimary,
@@ -134,17 +196,21 @@ val LightFoamTypography = foamTypography(
     monoColor = LightFoamColors.bitPerfectActive
 )
 
-/** Corner rounding: the player roundings are 0f..1f percentages of the art's half-size. */
+/** Corner rounding: 0f..1f percentages — the player roundings of the art's
+ *  half-size, the navbar rounding of the bar's fully-round radius. */
 @Immutable
 data class FoamShapes(
     val miniPlayerRounding: Float,
     val fullPlayerRounding: Float,
+    /** Corner radius of the attached navbar as a fraction of its fully-round radius. */
+    val navBarRounding: Float = 1f,
     val cardRounding: Dp = 8.dp
 )
 
 val DefaultFoamShapes = FoamShapes(
     miniPlayerRounding = 0.25f,
-    fullPlayerRounding = 0.15f
+    fullPlayerRounding = 0.15f,
+    navBarRounding = 1f
 )
 
 // Static locals: values rarely change after launch, so readers skip tracking
@@ -152,6 +218,35 @@ val DefaultFoamShapes = FoamShapes(
 val LocalFoamTypography = staticCompositionLocalOf { DefaultFoamTypography }
 val LocalFoamShapes = staticCompositionLocalOf { DefaultFoamShapes }
 val LocalIsDarkTheme = staticCompositionLocalOf { true }
+
+/**
+ * The selected plugin font when it is scoped to the player or lyrics instead
+ * of the whole app. Those screens wrap their content with the matching
+ * provider to pick it up.
+ */
+val LocalPlayerFontFamily = staticCompositionLocalOf<FontFamily?> { null }
+val LocalLyricsFontFamily = staticCompositionLocalOf<FontFamily?> { null }
+
+/** Applies the player-scoped plugin font to [FoamTheme.typography]. */
+@Composable
+fun PlayerFontProvider(content: @Composable () -> Unit) {
+    ScopedTypographyProvider(LocalPlayerFontFamily.current, content)
+}
+
+/** Applies the lyrics-scoped plugin font to [FoamTheme.typography]. */
+@Composable
+fun LyricsFontProvider(content: @Composable () -> Unit) {
+    ScopedTypographyProvider(LocalLyricsFontFamily.current, content)
+}
+
+@Composable
+private fun ScopedTypographyProvider(family: FontFamily?, content: @Composable () -> Unit) {
+    val typography = LocalFoamTypography.current
+    val scoped = remember(typography, family) {
+        if (family == null) typography else typography.withFontFamily(family)
+    }
+    CompositionLocalProvider(LocalFoamTypography provides scoped, content = content)
+}
 
 // The palette is the untouched static base: the accent tint on container
 // backgrounds is applied at draw time (see the foam* container modifiers in
@@ -190,6 +285,56 @@ class MiniPlayerRoundingPreviewState {
 val LocalMiniPlayerRoundingPreview =
     staticCompositionLocalOf { MiniPlayerRoundingPreviewState() }
 
+/**
+ * Live-preview override for the attached navbar's corner radius — the stored
+ * 0..100 percent pushed by the navbar settings screen while its slider is
+ * dragged. Every [FoamTheme.shapes] reader applies it on top of the persisted
+ * shapes, so the attached bar follows the slider in real time while the
+ * setting itself keeps its commit-on-release cadence. `null` = no override.
+ *
+ * Owned and provided by [FoamTheme]; the settings screen clears it when it
+ * leaves composition so the rest of the app only ever sees the committed value.
+ */
+@Stable
+class NavBarRoundingPreviewState {
+    var navBarRounding by mutableStateOf<Int?>(null)
+
+    /** Drops the override; the persisted rounding drives the shapes again. */
+    fun clear() {
+        navBarRounding = null
+    }
+}
+
+val LocalNavBarRoundingPreview =
+    staticCompositionLocalOf { NavBarRoundingPreviewState() }
+
+/**
+ * Live-preview override for the global font scale — the 0.85..1.15 nudge
+ * pushed by the font settings screen while its slider is dragged. Every
+ * [FoamTheme.typography] reader applies it on top of the persisted typography
+ * relative to [committedScale], so text across the app follows the slider in
+ * real time while the setting itself keeps its commit-on-release cadence.
+ * `null` = no override.
+ *
+ * Owned and provided by [FoamTheme]; the settings screen clears it when it
+ * leaves composition so the rest of the app only ever sees the committed value.
+ */
+@Stable
+class FontScalePreviewState {
+    var fontScale by mutableStateOf<Float?>(null)
+
+    /** The committed scale, written by [FoamTheme] so the preview applies relatively. */
+    var committedScale by mutableStateOf(1f)
+
+    /** Drops the override; the persisted scale drives the typography again. */
+    fun clear() {
+        fontScale = null
+    }
+}
+
+val LocalFontScalePreview =
+    staticCompositionLocalOf { FontScalePreviewState() }
+
 // Whether the accent derives from album art; row highlights read it to pick
 // between their own extracted art color and the single app accent.
 val LocalAutomaticColorEnabled = compositionLocalOf { true }
@@ -207,27 +352,41 @@ object FoamTheme {
         @Composable @ReadOnlyComposable get() = LocalFoamColors.current
 
     val typography: FoamTypography
-        @Composable @ReadOnlyComposable get() = LocalFoamTypography.current
+        @Composable get() {
+            val committed = LocalFoamTypography.current
+            val previewState = LocalFontScalePreview.current
+            return remember(committed, previewState.fontScale, previewState.committedScale) {
+                val relative =
+                    previewState.fontScale?.let { it / previewState.committedScale } ?: 1f
+                if (relative == 1f) committed else committed.rescaled(relative)
+            }
+        }
 
     val icons: FoamIcons
         @Composable get() = LocalFoamIcons.current
 
     /**
-     * The theme's shapes, with the settings screen's live rounding preview (see
-     * [MiniPlayerRoundingPreviewState]) applied when one is pushed. The
-     * persisted shapes still come from a static local; only the preview field is
-     * tracked, so a slider drag recomposes the shape readers (bottom chrome)
-     * alone instead of the navigation tree.
+     * The theme's shapes, with the settings screens' live rounding previews (see
+     * [MiniPlayerRoundingPreviewState] and [NavBarRoundingPreviewState]) applied
+     * when one is pushed. The persisted shapes still come from a static local;
+     * only the preview fields are tracked, so a slider drag recomposes the shape
+     * readers (bottom chrome) alone instead of the navigation tree.
      */
     val shapes: FoamShapes
         @Composable get() {
             val themeShapes = LocalFoamShapes.current
             val previewPercent = LocalMiniPlayerRoundingPreview.current.miniPlayerRounding
-            return remember(themeShapes, previewPercent) {
+            val navbarPreviewPercent = LocalNavBarRoundingPreview.current.navBarRounding
+            return remember(themeShapes, previewPercent, navbarPreviewPercent) {
                 val rounding =
                     previewPercent?.let { it / 100f } ?: themeShapes.miniPlayerRounding
-                if (rounding == themeShapes.miniPlayerRounding) themeShapes
-                else themeShapes.copy(miniPlayerRounding = rounding)
+                val navbarRounding =
+                    navbarPreviewPercent?.let { it / 100f } ?: themeShapes.navBarRounding
+                val shapes = themeShapes.copy(
+                    miniPlayerRounding = rounding,
+                    navBarRounding = navbarRounding
+                )
+                if (shapes == themeShapes) themeShapes else shapes
             }
         }
 
@@ -305,12 +464,11 @@ internal fun rememberFoamIcons(pack: FoamIconPack, style: FoamIconStyle): FoamIc
     return remember(pack, style, context) {
         val resolved = FoamIconStyle.entries.associateWith { s ->
             FoamIconRole.entries.fold(DefaultFoamIcons.setFor(s)) { set, role ->
-                pack.resFor(s, role)?.let { res ->
-                    set.with(
-                        role,
+                val vector = pack.vectorFor(s, role)
+                    ?: pack.resFor(s, role)?.let { res ->
                         ImageVector.vectorResource(context.theme, context.resources, res)
-                    )
-                } ?: set
+                    }
+                if (vector != null) set.with(role, vector) else set
             }
         }
         FoamIcons(
@@ -333,7 +491,8 @@ internal fun rememberPackRoleIcon(
     pack: FoamIconPack,
     style: FoamIconStyle,
     role: FoamIconRole
-): ImageVector = pack.resFor(style, role)?.let { ImageVector.vectorResource(it) }
+): ImageVector = pack.vectorFor(style, role)
+    ?: pack.resFor(style, role)?.let { ImageVector.vectorResource(it) }
     ?: DefaultFoamIcons.setFor(style)[role]
 
 /** Provides the app's theme: colors, typography, icon pack + style, shapes and accent. */
@@ -344,8 +503,17 @@ fun FoamTheme(
     iconStyle: FoamIconStyle? = null,
     /** Id of the bundled icon pack overlaying the default icons (Settings > User interface > Icons). */
     iconPackId: String = FoamIconPackRegistry.DEFAULT_ID,
+    /** Installed icon plugins; they take precedence over the bundled registry by id. */
+    extraIconPacks: List<FoamIconPack> = emptyList(),
+    /** The selected plugin font, or null for the system font. The whole app follows it. */
+    appFontFamily: FontFamily? = null,
+    /** Global text-size nudge from the selected font plugin (0.85..1.15). */
+    fontScale: Float = 1f,
+    /** Body text weight from the selected font plugin. */
+    appFontWeight: AppFontWeight = AppFontWeight.REGULAR,
     miniPlayerRounding: Float = 0.4f,
     fullPlayerRounding: Float = 0.4f,
+    navBarRounding: Float = 1f,
     accentColor: Color? = null,
     /**
      * True while the accent is the text-primary fallback (the current track has
@@ -359,18 +527,27 @@ fun FoamTheme(
 ) {
     // Remembered per input so the static locals' consumers skip when only the
     // accent (per-frame) changes.
-    val pack = FoamIconPackRegistry.byId(iconPackId)
+    val pack = extraIconPacks.firstOrNull { it.id == iconPackId }
+        ?: FoamIconPackRegistry.byId(iconPackId)
     // The style is a per-pack preference: packs not drawing it render their
     // first variant instead (see FoamIconPack.effectiveVariant).
     val icons = rememberFoamIcons(pack, pack.effectiveVariant(iconStyle ?: FoamIconStyle.FLAT))
-    val shapes = remember(miniPlayerRounding, fullPlayerRounding) {
+    val shapes = remember(miniPlayerRounding, fullPlayerRounding, navBarRounding) {
         FoamShapes(
             miniPlayerRounding = miniPlayerRounding,
-            fullPlayerRounding = fullPlayerRounding
+            fullPlayerRounding = fullPlayerRounding,
+            navBarRounding = navBarRounding
         )
     }
     val baseColors = remember(darkTheme) { if (darkTheme) DarkFoamColors else LightFoamColors }
-    val typography = remember(darkTheme) { if (darkTheme) DefaultFoamTypography else LightFoamTypography }
+    val typography = remember(darkTheme, appFontFamily, fontScale, appFontWeight) {
+        val base = if (darkTheme) DefaultFoamTypography else LightFoamTypography
+        base.withFontFamily(
+            family = appFontFamily,
+            scale = fontScale,
+            weight = FontWeight(appFontWeight.weight)
+        )
+    }
 
     val targetAccentColor = remember(accentColor, darkTheme) {
         (accentColor ?: DefaultPrimaryAccent).adaptAccentForTheme(darkTheme)
@@ -394,6 +571,9 @@ fun FoamTheme(
     // Live overrides pushed by the settings screens (see
     // [MiniPlayerRoundingPreviewState]); the holder itself never changes.
     val roundingPreview = remember { MiniPlayerRoundingPreviewState() }
+    val navBarRoundingPreview = remember { NavBarRoundingPreviewState() }
+    val fontScalePreview = remember { FontScalePreviewState() }
+    fontScalePreview.committedScale = fontScale
 
     CompositionLocalProvider(
         LocalFoamColors provides baseColors,
@@ -401,7 +581,11 @@ fun FoamTheme(
         LocalIsDarkTheme provides darkTheme,
         LocalFoamIcons provides icons,
         LocalFoamShapes provides shapes,
+        LocalPlayerFontFamily provides appFontFamily,
+        LocalLyricsFontFamily provides appFontFamily,
         LocalMiniPlayerRoundingPreview provides roundingPreview,
+        LocalNavBarRoundingPreview provides navBarRoundingPreview,
+        LocalFontScalePreview provides fontScalePreview,
         LocalAccentTintState provides accentTint,
         content = content
     )

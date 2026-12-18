@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -36,8 +36,10 @@ import com.foamplayer.app.ui.theme.FoamTheme
 fun MiscSettingsScreen(
     onBack: () -> Unit,
     onNavigateToNotification: () -> Unit,
-    onNavigateToLastFm: () -> Unit,
     onNavigateToDiscord: () -> Unit,
+    onNavigateToLastFm: () -> Unit,
+    onNavigateToLibreFm: () -> Unit,
+    onNavigateToListenBrainz: () -> Unit,
     viewModel: MiscSettingsViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsState()
@@ -74,6 +76,9 @@ fun MiscSettingsScreen(
             )
         ) {
             item {
+                SettingsSectionTitle(text = stringResource(R.string.notification_section))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     FoamNavigationButton(
                         title = stringResource(R.string.notification_entry),
@@ -82,14 +87,11 @@ fun MiscSettingsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
             }
 
             item {
-                BasicText(
-                    text = stringResource(R.string.lock_screen_section),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.lock_screen_section))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
@@ -150,14 +152,17 @@ fun MiscSettingsScreen(
             }
 
             item {
-                BasicText(
-                    text = stringResource(R.string.integrations_section),
-                    style = FoamTheme.typography.titleMedium
-                )
+                SettingsSectionTitle(text = stringResource(R.string.integrations_section))
                 Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
                 FoamCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        FoamNavigationButton(
+                            title = stringResource(R.string.discord_entry),
+                            leadingIcon = painterResource(R.drawable.ic_discord),
+                            onClick = onNavigateToDiscord
+                        )
+                        SettingsSectionDivider()
                         FoamNavigationButton(
                             title = stringResource(R.string.lastfm_entry),
                             leadingIcon = painterResource(R.drawable.ic_lastfm),
@@ -165,9 +170,15 @@ fun MiscSettingsScreen(
                         )
                         SettingsSectionDivider()
                         FoamNavigationButton(
-                            title = stringResource(R.string.discord_entry),
-                            leadingIcon = painterResource(R.drawable.ic_discord),
-                            onClick = onNavigateToDiscord
+                            title = stringResource(R.string.librefm_entry),
+                            leadingIcon = painterResource(R.drawable.ic_librefm),
+                            onClick = onNavigateToLibreFm
+                        )
+                        SettingsSectionDivider()
+                        FoamNavigationButton(
+                            title = stringResource(R.string.listenbrainz_entry),
+                            leadingIcon = painterResource(R.drawable.ic_listenbrainz),
+                            onClick = onNavigateToListenBrainz
                         )
                     }
                 }

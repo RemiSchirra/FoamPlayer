@@ -29,7 +29,6 @@
     <string name="search">Search</string>
     <string name="playlists">Playlists</string>
     <string name="equalizer_dsp">Equalizer &amp; DSP</string>
-    <string name="equalizer_dsp_desc">Band layout, presets, tone and volume</string>
     <string name="home">Home</string>
     <string name="home_see_all">See all</string>
     <string name="home_row_start_playing">Start playing</string>
@@ -146,16 +145,16 @@
     <string name="navigation_bar">Navigation Bar</string>
     <string name="collections">Collections</string>
     <string name="navbar_mode">Navbar Mode</string>
-    <string name="navbar_mode_desc">Choose how the bottom navigation looks</string>
     <string name="navbar_mode_docked">Docked</string>
     <string name="navbar_mode_floating">Floating</string>
     <string name="navbar_mode_attached">Attached</string>
+    <string name="navbar_plugin">Navbar Style</string>
+    <string name="navbar_plugin_default">Default</string>
     <string name="transparent_when_player_open">Transparent when player open</string>
     <string name="bubble_mode">Bubble mode</string>
+    <string name="navbar_corner_radius">Corner radius</string>
     <string name="navbar_main_bar">Main Bar</string>
-    <string name="navbar_main_bar_desc">Drag to reorder and show or hide items</string>
     <string name="navbar_second_bar">Second Bar</string>
-    <string name="navbar_second_bar_desc">Shown above the main bar when you tap More</string>
     <string name="navbar_item_more">More</string>
     <string name="expand_navigation">Expand navigation</string>
     <string name="collapse_navigation">Collapse navigation</string>
@@ -206,33 +205,25 @@
     <string name="direct_volume_control">Direct Volume Control</string>
     <string name="direct_volume_control_desc">Apply volume in the 32-bit float DSP chain, keeping the output path full scale</string>
     <string name="output_devices">Output Devices</string>
-    <string name="audio_devices_desc">Per-device audio settings</string>
     <string name="no_output_devices">No output device detected</string>
     <string name="device_active">ACTIVE</string>
     <string name="device_bit_perfect_mode">Bit-Perfect Mode</string>
     <string name="device_sample_rate_override">Sample Rate Override</string>
     <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="audio_pipeline_desc">Visualize the live audio rendering path</string>
+    <string name="audio_playback_section">Playback</string>
 
     <!-- Audio settings: playback (fades + inter-track silence) -->
-    <string name="playback">Playback</string>
-    <string name="playback_desc">Crossfade, quick fade and silence between tracks</string>
+    <string name="effects">Effects</string>
     <string name="silence_between_tracks">Silence Between Tracks</string>
     <string name="silence_between_tracks_desc">Wait between the end of a track and the start of the next one. Disables the automatic crossfade</string>
 
     <!-- Audio settings: behavior (resume/pause on startup and device changes) -->
     <string name="audio_behavior">Behavior</string>
-    <string name="audio_behavior_desc">Automatic resume and pause on app start and device changes</string>
-    <string name="resume_on_startup">Resume on Startup</string>
-    <string name="resume_on_startup_desc">Automatically resume the last played audio when opening the app</string>
+    <string name="resume_on_startup">Resume on App Startup</string>
     <string name="resume_on_device_connected">Resume on Device Connected</string>
-    <string name="resume_on_device_connected_desc">Automatically resume playback when an audio device is connected</string>
     <string name="pause_on_device_disconnected">Pause on Device Disconnected</string>
-    <string name="pause_on_device_disconnected_desc">Automatically pause playback when the audio device in use is disconnected</string>
     <string name="pause_on_focus_loss">Pause on Focus Loss</string>
-    <string name="pause_on_focus_loss_desc">Pause when another app starts playing audio</string>
     <string name="resume_on_focus_regain">Resume on Focus Regain</string>
-    <string name="resume_on_focus_regain_desc">Resume when the other audio stops and focus is available again</string>
 
     <!-- Fades -->
     <string name="crossfade">Crossfade</string>
@@ -317,6 +308,8 @@
     <string name="queue_shuffle">Shuffle queue</string>
     <string name="queue_randomize">Randomize</string>
     <string name="queue_clear">Clear queue</string>
+    <string name="queue_position_count">(%1$d/%2$d)</string>
+    <string name="queue_mix_picker">Select mix</string>
 
     <!-- Play on (cast / remote devices) -->
     <string name="play_on">Play on</string>
@@ -368,7 +361,6 @@
     <string name="auto_open_player">Auto Open Player</string>
     <string name="auto_open_player_desc">Open player screen when a track starts</string>
     <string name="player_mode">Player Mode</string>
-    <string name="player_mode_desc">Look of the full player</string>
     <string name="player_mode_normal">Normal</string>
     <string name="player_mode_immersive">Immersive</string>
     <string name="player_mode_vinyl">Vinyl</string>
@@ -390,6 +382,7 @@
     <string name="full_player">Full Player</string>
     <string name="square">Square</string>
     <string name="circle">Circle</string>
+    <string name="round">Round</string>
 
     <string name="automatic_color">Automatic Color</string>
     <string name="automatic_color_desc">Extract accent color from album art</string>
@@ -438,19 +431,16 @@
     <!-- Last.fm -->
     <string name="lastfm_section">Last.fm</string>
     <string name="lastfm_entry">Last.fm</string>
-    <string name="lastfm_log_in">Log in with Last.fm</string>
-    <string name="lastfm_log_out">Disconnect</string>
+    <string name="lastfm_log_in">Sign in to Last.fm</string>
+    <string name="lastfm_login_desc">FoamPlayer opens last.fm in your browser to authorize your account, then connects automatically.</string>
+    <string name="lastfm_log_out">Sign out</string>
     <string name="lastfm_logged_in_as">Connected as %1$s</string>
-    <string name="lastfm_not_connected">Not connected to Last.fm</string>
+    <string name="lastfm_open_profile">Open your Last.fm profile</string>
     <string name="lastfm_waiting_authorization">Waiting for Last.fm authorization…</string>
     <string name="lastfm_connected">Connected to Last.fm</string>
     <string name="lastfm_authorization_failed">Last.fm authorization failed</string>
-    <string name="lastfm_not_configured">Last.fm is not configured. Choose an API key above or set LASTFM_API_KEY and LASTFM_API_SECRET in local.properties.</string>
     <string name="lastfm_scrobble">Scrobble with Last.fm</string>
-    <string name="lastfm_scrobble_desc">Send each track to Last.fm once it passes the listening threshold (%1$d%%)</string>
-    <string name="lastfm_scrobble_connect_first">Connect your Last.fm account above to start scrobbling.</string>
-    <string name="lastfm_scrobble_first_artist">Scrobble only the first artist</string>
-    <string name="lastfm_scrobble_first_artist_desc">Only the first credited name is submitted to Last.fm.</string>
+    <string name="lastfm_scrobble_threshold">Scrobble once %1$d%% of a track has played</string>
     <string name="lastfm_api_key">API key</string>
     <string name="lastfm_api_key_app">App-provided key</string>
     <string name="lastfm_api_key_app_desc">Use the Last.fm API key configured for this build.</string>
@@ -481,7 +471,45 @@
     <string name="lastfm_import_plays">×%1$d</string>
     <string name="lastfm_import_failed_title">Import failed</string>
     <string name="lastfm_import_failed_generic">Could not import your Last.fm history.</string>
-    <string name="lastfm_disclaimer">From 1 December 2026, FoamPlayer\'s native scrobbling will no longer be supported. To keep scrobbling, set up your own API key or use a third-party app such as the official Last.fm app.</string>
+
+    <!-- Libre.fm -->
+    <string name="librefm_section">Libre.fm</string>
+    <string name="librefm_entry">Libre.fm</string>
+    <string name="librefm_log_in">Sign in to Libre.fm</string>
+    <string name="librefm_login_desc">FoamPlayer opens libre.fm in your browser to authorize your account, then connects automatically.</string>
+    <string name="librefm_log_out">Sign out</string>
+    <string name="librefm_logged_in_as">Connected as %1$s</string>
+    <string name="librefm_open_profile">Open your Libre.fm profile</string>
+    <string name="librefm_waiting_authorization">Waiting for Libre.fm authorization…</string>
+    <string name="librefm_connected">Connected to Libre.fm</string>
+    <string name="librefm_authorization_failed">Libre.fm authorization failed</string>
+    <string name="librefm_scrobble">Scrobble with Libre.fm</string>
+
+    <!-- ListenBrainz -->
+    <string name="listenbrainz_section">ListenBrainz</string>
+    <string name="listenbrainz_entry">ListenBrainz</string>
+    <string name="listenbrainz_log_in">Sign in to ListenBrainz</string>
+    <string name="listenbrainz_log_out">Sign out</string>
+    <string name="listenbrainz_logged_in_as">Connected as %1$s</string>
+    <string name="listenbrainz_open_profile">Open your ListenBrainz profile</string>
+    <string name="listenbrainz_connected">Connected to ListenBrainz</string>
+    <string name="listenbrainz_authorization_failed">ListenBrainz connection failed</string>
+    <string name="listenbrainz_token_label">User token</string>
+    <string name="listenbrainz_token_hint">Paste your ListenBrainz user token</string>
+    <string name="listenbrainz_token_desc">Generate a user token on listenbrainz.org/settings, then paste it here.</string>
+    <string name="listenbrainz_settings_link">Open listenbrainz.org/settings</string>
+    <string name="listenbrainz_validating">Checking your token…</string>
+    <string name="listenbrainz_invalid_token">This user token is not valid.</string>
+    <string name="listenbrainz_token_required">Enter a user token first.</string>
+    <string name="listenbrainz_scrobble">Scrobble with ListenBrainz</string>
+
+    <!-- Shared scrobbling options -->
+    <string name="scrobble_section_account">Account</string>
+    <string name="scrobble_section_listening">Listening</string>
+    <string name="scrobble_section_history">History</string>
+    <string name="scrobble_sign_in">Sign in</string>
+    <string name="scrobble_now_playing">Now playing</string>
+    <string name="scrobble_first_artist">Scrobble only the first artist</string>
 
     <!-- Notification buttons -->
     <string name="notification_entry">Notification</string>
@@ -610,6 +638,10 @@
     <string name="kind_folder">Folder</string>
     <string name="kind_playlist">Playlist</string>
     <string name="kind_composer">Composer</string>
+    <string name="collection_layout_normal">Normal</string>
+    <string name="collection_layout_immersive">Immersive</string>
+    <string name="collection_layout_compact">Compact</string>
+    <string name="collection_layout_compact_immersive">Compact Immersive</string>
 
     <!-- Search -->
     <string name="filter_all">All</string>
@@ -665,9 +697,30 @@
     <string name="sorting">Sorting</string>
     <string name="organisation">Organisation</string>
     <string name="inverse">Inverse</string>
+    <string name="sort_custom">Custom order</string>
+    <string name="sort_name">By name</string>
+    <string name="sort_track_number">By track disc and track number</string>
+    <string name="sort_artist">By artist</string>
+    <string name="sort_album">By album</string>
+    <string name="sort_year">By year</string>
+    <string name="sort_score">By score</string>
+    <string name="sort_duration">By duration</string>
+    <string name="sort_listen_date">By listen date</string>
+    <string name="sort_listen_count">By listen count</string>
+    <string name="sort_random">By random</string>
+    <string name="sort_recommended">By recommendation</string>
+    <string name="density_row_small">Row Small</string>
+    <string name="density_row_normal">Row Normal</string>
+    <string name="density_row_big">Row Big</string>
+    <string name="density_grid_small">Grid Small</string>
+    <string name="density_grid_normal">Grid Normal</string>
+    <string name="density_grid_big">Grid Big</string>
 
     <!-- Lyrics settings additions -->
     <string name="lyrics_sources">Lyrics sources</string>
+    <string name="lyrics_source_online">Online provider</string>
+    <string name="lyrics_source_file">Lyrics file</string>
+    <string name="lyrics_source_embedded">Embedded lyrics</string>
     <string name="lyrics_providers_title">Lyrics Providers</string>
     <string name="lyrics_providers_desc">Enable and reorder providers</string>
     <string name="display">Display</string>
@@ -798,8 +851,153 @@
     <string name="test_slider_continuous">Continuous Slider</string>
     <string name="test_slider_snapped">Snapped Slider</string>
     <string name="test_slider_step">Step %1$d</string>
+    <string name="test_shader_circle">Shader circle</string>
 
     <!-- Misc UI -->
     <string name="playlist">Playlist</string>
     <string name="max_selection_limit_reached">Max selection limit reached</string>
+
+    <!-- Look plugins -->
+    <string name="plugins">Plugins</string>
+    <string name="add_plugin">Add a plugin</string>
+    <string name="add_plugin_via_link">Add via link</string>
+    <string name="add_plugin_from_file">Add from a file</string>
+    <string name="plugin_source_hint">Link or github repo</string>
+    <string name="plugin_verify_source">Verify</string>
+    <string name="choose_zip">Select a .zip</string>
+    <string name="plugin_preparing">Checking the package…</string>
+    <string name="plugin_update">Update</string>
+    <string name="plugin_update_available">Version %1$s is available</string>
+    <string name="plugin_update_install">Install update</string>
+    <string name="plugin_check_updates">Check for updates</string>
+    <string name="plugin_checking">Checking…</string>
+    <string name="plugin_up_to_date">This plugin is up to date</string>
+    <string name="plugin_built_in">Built in</string>
+    <string name="plugin_unknown_author">Unknown author</string>
+    <string name="plugin_in_use">In use</string>
+    <string name="plugin_files">%1$d files</string>
+    <string name="plugin_install">Install</string>
+    <string name="plugin_missing">This plugin is no longer installed.</string>
+    <string name="plugin_use_icons">Use this pack</string>
+    <string name="plugin_use_font">Use this font</string>
+    <string name="plugin_use_navbar">Use this navbar</string>
+    <string name="plugin_live_preview">Live preview</string>
+    <string name="plugin_parameters">Parameters</string>
+    <string name="plugin_info">Plugin info</string>
+    <string name="plugin_kind">Kind: %1$s</string>
+    <string name="plugin_version">Version: %1$s</string>
+    <string name="plugin_source">Source: %1$s</string>
+    <string name="plugin_installed_files">Assets: %1$d</string>
+    <string name="plugin_license">License: %1$s</string>
+    <string name="plugin_remove">Remove plugin</string>
+    <string name="plugin_remove_title">Remove %1$s?</string>
+    <string name="plugin_remove_desc">Its files and parameters are deleted. If it is in use, the app falls back to the default look.</string>
+    <string name="plugin_kind_icons">Icon packs</string>
+    <string name="plugin_kind_fonts">Fonts</string>
+    <string name="plugin_kind_font_bundles">Font bundles</string>
+    <string name="plugin_kind_navbar">Navigation bar</string>
+
+    <!-- Icons / fonts -->
+    <string name="font">Font</string>
+    <string name="plugin_fonts_in_bundle">Fonts in this bundle</string>
+    <string name="system_font">System</string>
+    <string name="system_font_desc">System font</string>
+    <string name="font_behavior">Font style</string>
+    <string name="font_family">Font family</string>
+    <string name="text_size">Text size</string>
+    <string name="font_weight">Weight</string>
+
+    <!-- Mixes -->
+    <string name="settings_mixes">Mixes</string>
+    <string name="settings_backup_feature_mixes">Mixes</string>
+    <string name="mixes_preset">Preset</string>
+    <string name="mixes_custom">Custom</string>
+    <string name="mixes_new">New mix</string>
+    <string name="mixes_untitled">Untitled mix</string>
+    <string name="mixes_name_hint">Mix name</string>
+    <string name="mixes_custom_suffix">%1$s (custom)</string>
+    <string name="mixes_delete_title">Delete %1$s?</string>
+    <string name="mixes_sources">Sources</string>
+    <string name="mixes_modifiers">Modifiers</string>
+    <string name="mixes_add_source">Add source</string>
+    <string name="mixes_add_modifier">Add modifier</string>
+    <string name="mixes_empty_sources">No source yet (pure random mix).</string>
+    <string name="mixes_empty_modifiers">No modifier.</string>
+    <string name="mix_preset_discovery">Discovery</string>
+    <string name="mix_preset_discovery_desc">Fresh additions, recent listens and genre favorites.</string>
+    <string name="mix_preset_classics">My Classics</string>
+    <string name="mix_preset_classics_desc">Your most played tracks, artists and albums.</string>
+    <string name="mix_preset_rediscovery">Rediscovery</string>
+    <string name="mix_preset_rediscovery_desc">Favorites and old tracks you have not heard in a while.</string>
+    <string name="mix_preset_balanced">Balanced</string>
+    <string name="mix_preset_balanced_desc">A bit of everything, tuned to your listening.</string>
+    <string name="mix_preset_surprise">Surprise me</string>
+    <string name="mix_preset_surprise_desc">Mostly random, with a nudge toward variety.</string>
+    <string name="mix_preset_radio">Radio</string>
+    <string name="mix_preset_radio_desc">Built around the current track: genre first, then artist, then album, plus a bit of random.</string>
+
+    <string name="mix_source_most_played">Most played</string>
+    <string name="mix_source_most_played_desc">Weights tracks by how often you play them.</string>
+    <string name="mix_source_least_played">Least played</string>
+    <string name="mix_source_least_played_desc">Gives unplayed and rarely played tracks the best odds.</string>
+    <string name="mix_source_recently_played">Recently played</string>
+    <string name="mix_source_recently_played_desc">Favors tracks you listened to recently.</string>
+    <string name="mix_source_not_recently_played">Not recently played</string>
+    <string name="mix_source_not_recently_played_desc">Only tracks you have not played for a while.</string>
+    <string name="mix_source_favorites">Favorites</string>
+    <string name="mix_source_favorites_desc">Only favorite tracks.</string>
+    <string name="mix_source_liked">Liked</string>
+    <string name="mix_source_liked_desc">Liked or favorite tracks.</string>
+    <string name="mix_source_forgotten_favorites">Forgotten favorites</string>
+    <string name="mix_source_forgotten_favorites_desc">Liked or favorite tracks you have not heard for a long time.</string>
+    <string name="mix_source_recently_added">Recently added</string>
+    <string name="mix_source_recently_added_desc">Fresh additions to your library, weighted by how new they are.</string>
+    <string name="mix_source_random">Pure random</string>
+    <string name="mix_source_random_desc">A uniform draw from the whole library.</string>
+    <string name="mix_source_top_artists">Top artists</string>
+    <string name="mix_source_top_artists_desc">Draws an artist by listening score, then a random track from it.</string>
+    <string name="mix_source_least_artists">Least played artists</string>
+    <string name="mix_source_least_artists_desc">Draws a rarely played artist, then a random track from it.</string>
+    <string name="mix_source_top_albums">Top albums</string>
+    <string name="mix_source_top_albums_desc">Draws an album by listening score, then a random track from it.</string>
+    <string name="mix_source_least_albums">Least played albums</string>
+    <string name="mix_source_least_albums_desc">Draws a rarely played album, then a random track from it.</string>
+    <string name="mix_source_top_genres">Top genres</string>
+    <string name="mix_source_top_genres_desc">Draws a genre by listening score, then a random track from it.</string>
+    <string name="mix_source_least_genres">Least played genres</string>
+    <string name="mix_source_least_genres_desc">Draws a rarely played genre, then a random track from it.</string>
+    <string name="mix_source_same_artist">More from this artist</string>
+    <string name="mix_source_same_artist_desc">More tracks by the current track\'s artist.</string>
+    <string name="mix_source_same_album">More from this album</string>
+    <string name="mix_source_same_album_desc">More tracks from the current track\'s album.</string>
+    <string name="mix_source_same_genre">More from this genre</string>
+    <string name="mix_source_same_genre_desc">More tracks sharing a genre with the current track.</string>
+
+    <string name="mix_modifier_exclude_disliked">Exclude disliked</string>
+    <string name="mix_modifier_exclude_disliked_desc">Never pick tracks rated -1 (dislike).</string>
+    <string name="mix_modifier_score_multiplier">Score multipliers</string>
+    <string name="mix_modifier_score_multiplier_desc">Makes liked and favorite tracks more likely, disliked ones less.</string>
+    <string name="mix_modifier_no_repeat">No repeats</string>
+    <string name="mix_modifier_no_repeat_desc">Avoids tracks played in the last N picks.</string>
+    <string name="mix_modifier_max_artist">Limit same artist</string>
+    <string name="mix_modifier_max_artist_desc">Limits how many tracks by one artist can play in a row.</string>
+    <string name="mix_modifier_max_genre">Limit same genre</string>
+    <string name="mix_modifier_max_genre_desc">Limits how many tracks sharing a genre can play in a row.</string>
+    <string name="mix_modifier_freshness">Freshness penalty</string>
+    <string name="mix_modifier_freshness_desc">Reduces the odds of tracks played recently.</string>
+
+    <string name="mix_param_days">Time window</string>
+    <string name="mix_param_days_desc">How far back to look.</string>
+    <string name="mix_param_tracks">Tracks</string>
+    <string name="mix_param_tracks_desc">How many recent picks to avoid.</string>
+    <string name="mix_param_max">Maximum in a row</string>
+    <string name="mix_param_max_desc">Consecutive tracks allowed before the rule kicks in.</string>
+    <string name="mix_param_strength">Strength</string>
+    <string name="mix_param_strength_desc">How strongly recent plays are damped.</string>
+    <string name="mix_param_like_multiplier">Like multiplier</string>
+    <string name="mix_param_favorite_multiplier">Favorite multiplier</string>
+    <string name="mix_param_dislike_multiplier">Dislike multiplier</string>
+    <string name="mix_param_include_unknown">Include unknown genre</string>
+    <string name="mix_unit_days">days</string>
+    <string name="mix_unit_tracks">tracks</string>
 </resources>

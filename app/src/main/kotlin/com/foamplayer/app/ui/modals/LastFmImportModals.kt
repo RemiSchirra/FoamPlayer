@@ -26,8 +26,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.foamplayer.app.R
-import com.foamplayer.app.lastfm.LastFmImportProgress
-import com.foamplayer.app.lastfm.LastFmUnmatchedTrack
+import com.foamplayer.app.scrobble.lastfm.LastFmImportProgress
+import com.foamplayer.app.scrobble.lastfm.LastFmUnmatchedTrack
 import com.foamplayer.app.ui.screens.settings.LastFmImportUiState
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion

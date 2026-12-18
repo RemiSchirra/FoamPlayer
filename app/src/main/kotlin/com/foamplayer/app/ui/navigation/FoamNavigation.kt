@@ -31,13 +31,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavBackStackEntry
@@ -72,11 +78,14 @@ import com.foamplayer.app.ui.screens.player.progress
 import com.foamplayer.app.ui.screens.playlists.PlaylistsViewModel
 import com.foamplayer.app.update.UpdateManager
 import com.foamplayer.app.ui.theme.FoamMotion
+import com.foamplayer.app.ui.theme.PlayerFontProvider
 import com.foamplayer.app.ui.theme.foamBackdropScale
+import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.theme.foamPlayerOpenScale
 import com.foamplayer.app.ui.utils.AlbumArtPaletteCache
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Process-wide latch for the launch gate: once the gate has opened, later
@@ -84,6 +93,17 @@ import kotlin.math.abs
  * UI for a frame. A fresh process still starts with the gate closed.
  */
 private var startupGateOpened = false
+
+/**
+ * Hoists the background-transition callback built by [AppBackdrop] out of the
+ * recorded backdrop world box's scope, so the bottom chrome's call in the
+ * enclosing scope can use it. A plain class: reading its field does not
+ * subscribe to snapshot invalidation.
+ */
+private class BackdropTransitionRef {
+    var onBackgroundTransition: (frontArtPath: String?, backArtPath: String?, fraction: Float) -> Unit =
+        { _, _, _ -> }
+}
 
 /**
  * Root navigation host: every screen of the app, the mini/full player
@@ -95,7 +115,8 @@ private var startupGateOpened = false
 fun FoamNavHost(
     modifier: Modifier = Modifier,
     startOnOnboarding: Boolean = false,
-    playerViewModel: PlayerViewModel = hiltViewModel()
+    playerViewModel: PlayerViewModel = hiltViewModel(),
+    onStartupReady: (Boolean) -> Unit = {},
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -216,6 +237,10 @@ fun FoamNavHost(
             startupReady = true
         }
     }
+    // Launch veil sync: the activity veil (splash icon on black, radial
+    // wipe-out) must dissolve only when the first finished frame is actually
+    // composed underneath, not when the flows settle.
+    SideEffect { onStartupReady(startupReady) }
 
     // Per-view list density / sort / inversion setters (organisation modal).
     val densityFor: (MediaListView) -> MediaDensity = { view -> playerSettings.mediaDensity(view) }
@@ -407,39 +432,74 @@ fun FoamNavHost(
     // Backdrop layers: full-bleed root-level siblings, composed OUTSIDE the
     // shared transition below, so the modal shrink never scales the background.
     var navZoneHeightPx by remember { mutableStateOf(0) }
-    val onBackgroundTransition = AppBackdrop(
-        currentRoute = currentRoute,
-        backgroundMode = backgroundMode,
-        settings = playerSettings,
-        preview = backgroundSettingsPreview,
-        playerViewModel = playerViewModel,
-        playerTargetOpen = playerTransitionState.targetState
-    )
+    val navbarWorlds = LocalNavBarBackdrop.current
 
     val listBackdropState = remember(scope) { DetailListBackdropState(scope) }
     LaunchedEffect(currentRoute) { listBackdropState.onRouteChanged(currentRoute) }
-    DetailListBackdrop(
-        state = listBackdropState,
-        currentRoute = currentRoute,
-        lastRoute = lastRoute,
-        backgroundMode = backgroundMode,
-        forceDynamic = forceDynamicBackgroundInCollections,
-        blur = backgroundBlurRadius(playerSettings.backgroundBlur),
-        intensity = playerSettings.appBackgroundIntensity / 100f
-    )
     val onListBackdropArt: (String?, Boolean) -> Unit = listBackdropState::onArt
 
     // Full player backdrop (root-hosted)
     val fullPlayerBackdropState = remember { FullPlayerBackdropState() }
-    PlayerBackdrop(
-        transitionState = playerTransitionState,
-        state = fullPlayerBackdropState,
-        backgroundMode = backgroundMode,
-        settings = playerSettings,
-        navigationBarMode = navigationBarMode,
-        navZoneHeightPx = navZoneHeightPx,
-        forceDynamic = forceDynamicBackgroundInPlayer
-    )
+
+    // AppBackdrop builds the background-transition callback inside the recorded
+    // backdrop world box below; a plain holder hoists it out of the box's scope
+    // so the bottom chrome's call further down this scope can use it.
+    val onBackgroundTransitionRef = remember { BackdropTransitionRef() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { navbarWorlds?.backdropOrigin = it.positionInRoot() }
+            .drawWithContent {
+                // Record the backdrop layers for the navbar shaders: this box
+                // is at the root origin, so the record holds them in root
+                // layout coordinates. Runs only while a shader plugin is on.
+                drawContentCaptured(navbarWorlds?.backdropLayer, navbarWorlds?.isEnabled == true)
+            }
+    ) {
+        if (navbarWorlds?.isEnabled == true) {
+            // Records the theme background for the navbar shaders without
+            // drawing it: the host already paints the same one.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        drawContentCaptured(navbarWorlds.baseLayer, true)
+                    }
+                    .foamBackground()
+            )
+        }
+
+        onBackgroundTransitionRef.onBackgroundTransition = AppBackdrop(
+            currentRoute = currentRoute,
+            backgroundMode = backgroundMode,
+            settings = playerSettings,
+            preview = backgroundSettingsPreview,
+            playerViewModel = playerViewModel,
+            playerTargetOpen = playerTransitionState.targetState
+        )
+
+        DetailListBackdrop(
+            state = listBackdropState,
+            currentRoute = currentRoute,
+            lastRoute = lastRoute,
+            backgroundMode = backgroundMode,
+            forceDynamic = forceDynamicBackgroundInCollections,
+            blur = backgroundBlurRadius(playerSettings.backgroundBlur),
+            intensity = playerSettings.appBackgroundIntensity / 100f
+        )
+
+        PlayerBackdrop(
+            transitionState = playerTransitionState,
+            state = fullPlayerBackdropState,
+            backgroundMode = backgroundMode,
+            settings = playerSettings,
+            navigationBarMode = navigationBarMode,
+            navZoneHeightPx = navZoneHeightPx,
+            forceDynamic = forceDynamicBackgroundInPlayer
+        )
+    }
+    val onBackgroundTransition = onBackgroundTransitionRef.onBackgroundTransition
 
     // The modal shrink scale is applied to the SharedTransitionLayout itself,
     // so the shared-element overlay scales with the world: the artwork flight
@@ -618,6 +678,14 @@ fun FoamNavHost(
                     modifier = Modifier
                         .fillMaxSize()
                         .foamZoomOriginTracker(zoomOrigins)
+                        .onGloballyPositioned { navbarWorlds?.screensOrigin = it.positionInRoot() }
+                        .drawWithContent {
+                            // Record the screen content for the navbar shaders:
+                            // this box is at the root origin in layout
+                            // coordinates, and the bottom chrome is not part of
+                            // it, so a shader never samples itself.
+                            drawContentCaptured(navbarWorlds?.screensLayer, navbarWorlds?.isEnabled == true)
+                        }
                 ) {
                     fun playTrackFromList(
                         tracks: List<TrackEntity>,
@@ -706,57 +774,70 @@ fun FoamNavHost(
                             modifier = Modifier.fillMaxSize().padding(bottom = playerBottomPadding)
                         ) {
                             BackHandler { playerTransition.animate(open = false) }
-                            FullPlayerScreen(
-                                viewModel = playerViewModel,
-                                onDismiss = { velocity ->
-                                    playerTransition.animate(
-                                        open = false,
-                                        gestureVelocityPxPerSec = velocity
-                                    )
-                                },
-                                onDismissGestureStart = { playerTransition.prepareDismissToRow(currentRoute, navBackStackEntry?.arguments, activeTrackId, activeCollectionId) },
-                                onDismissGestureActivate = { playerTransition.activateDismissToRow(currentRoute, navBackStackEntry?.arguments, activeTrackId, activeCollectionId) },
-                                onDismissGestureCancelled = { playerTransition.clearDismissToRowSession() },
-                                dismissSwipeDistancePx = dismissSwipeDistancePx,
-                                flightGeometry = flightGeometry,
-                                sharedTransitionScope = this@SharedTransitionLayout,
-                                animatedVisibilityScope = this@AnimatedVisibility,
-                                playerTransitionState = playerTransitionState,
-                                backdropState = fullPlayerBackdropState,
-                                navbarExpandHeight = {
-                                    with(density) {
-                                        NavBarDimens.extraRowVisibleRide(
-                                            mode = navigationBarMode,
-                                            expandFraction = navBarExpandFraction
-                                        ).toPx()
-                                    }
-                                },
-                                isAnimateSeekBarEnabled = isAnimateSeekBarEnabled,
-                                onOpenAlbum = { track ->
-                                    activeSharedCollectionTag.value = sharedCollectionTag("album", track.album)
-                                    navigateClosingPlayer(
-                                        Screen.AlbumDetail.createRoute(track.album, track.albumArtPath, track.artist),
-                                        Screen.AlbumDetail.route
-                                    )
-                                },
-                                onOpenArtist = { track ->
-                                    activeSharedCollectionTag.value = sharedCollectionTag("artist", track.artist)
-                                    navigateClosingPlayer(
-                                        Screen.ArtistDetail.createRoute(track.artist),
-                                        Screen.ArtistDetail.route
-                                    )
-                                },
-                                onOpenRadio = { track -> trackRadioViewModel.openRadioFor(track) }
-                            )
+                            PlayerFontProvider {
+                                FullPlayerScreen(
+                                    viewModel = playerViewModel,
+                                    onDismiss = { velocity ->
+                                        playerTransition.animate(
+                                            open = false,
+                                            gestureVelocityPxPerSec = velocity
+                                        )
+                                    },
+                                    onDismissGestureStart = { playerTransition.prepareDismissToRow(currentRoute, navBackStackEntry?.arguments, activeTrackId, activeCollectionId) },
+                                    onDismissGestureActivate = { playerTransition.activateDismissToRow(currentRoute, navBackStackEntry?.arguments, activeTrackId, activeCollectionId) },
+                                    onDismissGestureCancelled = { playerTransition.clearDismissToRowSession() },
+                                    dismissSwipeDistancePx = dismissSwipeDistancePx,
+                                    flightGeometry = flightGeometry,
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    animatedVisibilityScope = this@AnimatedVisibility,
+                                    playerTransitionState = playerTransitionState,
+                                    backdropState = fullPlayerBackdropState,
+                                    navbarExpandHeight = {
+                                        with(density) {
+                                            NavBarDimens.extraRowVisibleRide(
+                                                mode = navigationBarMode,
+                                                expandFraction = navBarExpandFraction
+                                            ).toPx()
+                                        }
+                                    },
+                                    isAnimateSeekBarEnabled = isAnimateSeekBarEnabled,
+                                    onOpenAlbum = { track ->
+                                        activeSharedCollectionTag.value = sharedCollectionTag("album", track.album)
+                                        navigateClosingPlayer(
+                                            Screen.AlbumDetail.createRoute(track.album, track.albumArtPath, track.artist),
+                                            Screen.AlbumDetail.route
+                                        )
+                                    },
+                                    onOpenArtist = { track ->
+                                        activeSharedCollectionTag.value = sharedCollectionTag("artist", track.artist)
+                                        navigateClosingPlayer(
+                                            Screen.ArtistDetail.createRoute(track.artist),
+                                            Screen.ArtistDetail.route
+                                        )
+                                    },
+                                    onOpenRadio = { track -> trackRadioViewModel.openRadioFor(track) }
+                                )
+                            }
                         }
                     }
                 }
 
                 if (startupReady) {
-                    FoamBottomScrim(
-                        currentRoute = currentRoute,
-                        bottomBarClearance = bottomBarClearance
-                    )
+                    // Recorded so the navbar shader sees the bottom fade too.
+                    val scrimLayer = rememberGraphicsLayer()
+                    navbarWorlds?.scrimLayer = scrimLayer
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithContent {
+                                drawContentCaptured(scrimLayer, navbarWorlds?.isEnabled == true)
+                            }
+                    ) {
+                        FoamBottomScrim(
+                            currentRoute = currentRoute,
+                            bottomBarClearance = bottomBarClearance
+                        )
+                    }
                 }
 
                 // Bottom chrome (mini player + nav bar + toasts) shrinks with

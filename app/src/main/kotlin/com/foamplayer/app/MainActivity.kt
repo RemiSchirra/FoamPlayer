@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +34,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.os.LocaleListCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
@@ -45,14 +48,26 @@ import com.foamplayer.app.data.settings.FoamIconStyle
 import com.foamplayer.app.data.settings.ThemeMode
 import com.foamplayer.app.ui.components.LocalDefaultCollectionHeroLayout
 import com.foamplayer.app.ui.navigation.FoamNavHost
+import com.foamplayer.app.ui.navigation.LocalNavBarBackdrop
+import com.foamplayer.app.ui.navigation.LocalNavBarShader
+import com.foamplayer.app.ui.navigation.NavBarBackdropWorlds
+import com.foamplayer.app.ui.navigation.rememberNavBarShaderState
 import com.foamplayer.app.ui.screens.player.PlayerViewModel
 import com.foamplayer.app.ui.screens.settings.SettingsViewModel
+import com.foamplayer.app.ui.iconpacks.rememberInstalledIconPacks
+import com.foamplayer.app.data.settings.AppFontWeight
+import com.foamplayer.app.data.settings.parseBundleFontValue
+import com.foamplayer.app.ui.theme.rememberBundleFontFamily
+import com.foamplayer.app.ui.theme.rememberPluginFontFamily
+import com.foamplayer.plugins.InstalledPlugin
+import com.foamplayer.plugins.PluginKind
 import com.foamplayer.app.ui.theme.DarkFoamColors
 import com.foamplayer.app.ui.theme.FoamBackdropHost
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LightFoamColors
 import com.foamplayer.app.ui.theme.LocalAutomaticColorEnabled
+import com.foamplayer.app.ui.theme.SplashRevealOverlay
 import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.utils.AlbumArtPaletteCache
 import dagger.hilt.android.AndroidEntryPoint
@@ -264,6 +279,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Handles the launch-splash handoff: swaps the launch theme
+        // (Theme.FoamPlayer.Splash) for Theme.FoamPlayer. Must run before
+        // super.onCreate.
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         // Edge-to-edge so the backdrop can cover the whole screen; Compose re-adds
         // insets where interactive elements need them.
@@ -475,7 +494,7 @@ class MainActivity : AppCompatActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val volumeKey = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP ||
-            event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+                event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
         if (volumeKey) {
             if (event.action == KeyEvent.ACTION_UP && volumeKeyHandled) {
                 volumeKeyHandled = false
@@ -601,6 +620,7 @@ private fun FoamApp(
 ) {
     val settings by settingsViewModel.settings.collectAsState()
     val onboardingCompleted by settingsViewModel.onboardingCompleted.collectAsState()
+    val plugins by settingsViewModel.plugins.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val settingsLoaded = onboardingCompleted != null
     val themeMode = if (settingsLoaded) settings.themeMode else seededThemeMode
@@ -610,33 +630,67 @@ private fun FoamApp(
         ThemeMode.LIGHT -> false
     }
 
+    // True once the nav host's launch gate opened (first finished frame
+    // composed underneath); drives the launch veil's radial wipe-out.
+    var navHostReady by remember { mutableStateOf(value = false) }
+
+    // Navbar shader look: the selected plugin's compiled shader plus the two
+    // backdrop worlds its `chrome` sampler reads. Both are null/inactive when
+    // no navbar plugin is selected (the default solid look renders instead).
+    val navbarPlugin = plugins.firstOrNull {
+        it.kind == PluginKind.NAVBAR && it.enabled && it.namespace == settings.navbarPlugin
+    }
+    val navbarShader = rememberNavBarShaderState(navbarPlugin)
+    val navbarBaseLayer = rememberGraphicsLayer()
+    val navbarBackdropLayer = rememberGraphicsLayer()
+    val navbarScreensLayer = rememberGraphicsLayer()
+    val navbarBackdropWorlds = remember(navbarBaseLayer, navbarBackdropLayer, navbarScreensLayer) {
+        NavBarBackdropWorlds(navbarBaseLayer, navbarBackdropLayer, navbarScreensLayer)
+    }
+    SideEffect { navbarBackdropWorlds.isEnabled = navbarShader != null }
+
     CompositionLocalProvider(
         LocalAutomaticColorEnabled provides settings.automaticColorEnabled,
-        LocalDefaultCollectionHeroLayout provides settings.collectionHeroLayout(CollectionHeroTarget.Default)
+        LocalDefaultCollectionHeroLayout provides settings.collectionHeroLayout(CollectionHeroTarget.Default),
+        LocalNavBarShader provides navbarShader,
+        LocalNavBarBackdrop provides navbarBackdropWorlds
     ) {
         AccentThemedApp(
             darkTheme = darkTheme,
             iconStyleForPack = settings::iconStyleFor,
             iconPackId = settings.iconPackId,
+            plugins = plugins,
+            appFontNamespace = settings.appFont,
+            fontScale = settings.fontScale,
+            appFontWeight = settings.fontWeight,
             miniPlayerRounding = settings.miniPlayerRounding / 100f,
+            navBarRounding = settings.navBarRounding / 100f,
             fullPlayerRounding = settings.fullPlayerRounding / 100f,
             accentTintEnabled = settings.accentTintEnabled,
             isAutomaticColor = settings.automaticColorEnabled,
             manualAccentColor = settings.accentColor,
             playerViewModel = playerViewModel
         ) {
-            FoamBackdropHost {
-                if (onboardingCompleted == null) {
-                    // Hold a blank frame while settings load, never flash onboarding over
-                    // an existing user's library.
-                    Box(modifier = Modifier.fillMaxSize().foamBackground())
-                } else {
-                    FoamNavHost(
-                        modifier = Modifier.fillMaxSize(),
-                        startOnOnboarding = onboardingCompleted == false,
-                        playerViewModel = playerViewModel
-                    )
+            Box(modifier = Modifier.fillMaxSize()) {
+                FoamBackdropHost {
+                    if (onboardingCompleted == null) {
+                        // Hold a blank frame while settings load, never flash onboarding over
+                        // an existing user's library.
+                        Box(modifier = Modifier.fillMaxSize().foamBackground())
+                    } else {
+                        FoamNavHost(
+                            modifier = Modifier.fillMaxSize(),
+                            startOnOnboarding = onboardingCompleted == false,
+                            playerViewModel = playerViewModel,
+                            onStartupReady = { ready -> navHostReady = ready },
+                        )
+                    }
                 }
+                // Launch veil: covers the app from the first frame with the
+                // splash icon, then radial-wipes away only once the nav
+                // host's launch gate has composed the first finished frame
+                // underneath.
+                SplashRevealOverlay(contentReady = navHostReady)
             }
         }
     }
@@ -655,8 +709,13 @@ private fun AccentThemedApp(
     darkTheme: Boolean,
     iconStyleForPack: (String) -> FoamIconStyle,
     iconPackId: String,
+    plugins: List<InstalledPlugin>,
+    appFontNamespace: String?,
+    fontScale: Float,
+    appFontWeight: AppFontWeight,
     miniPlayerRounding: Float,
     fullPlayerRounding: Float,
+    navBarRounding: Float,
     accentTintEnabled: Boolean,
     isAutomaticColor: Boolean,
     manualAccentColor: Int,
@@ -682,12 +741,30 @@ private fun AccentThemedApp(
         else -> albumArtPath == null || AlbumArtPaletteCache.colors[albumArtPath] == null
     }
 
+    // The font setting selects a whole font plugin, or one font of a font
+    // bundle through its "namespace#name" value.
+    val bundleValue = parseBundleFontValue(appFontNamespace)
+    val bundlePlugin = bundleValue?.first?.let { namespace ->
+        plugins.firstOrNull { it.namespace == namespace && it.enabled }
+    }
+
     FoamTheme(
         darkTheme = darkTheme,
         iconStyle = iconStyleForPack(iconPackId),
         iconPackId = iconPackId,
+        extraIconPacks = rememberInstalledIconPacks(plugins),
+        appFontFamily = if (bundlePlugin != null) {
+            rememberBundleFontFamily(bundlePlugin, bundleValue.second)
+        } else {
+            rememberPluginFontFamily(
+                plugins.firstOrNull { it.namespace == appFontNamespace && it.enabled }
+            )
+        },
+        fontScale = fontScale,
+        appFontWeight = appFontWeight,
         miniPlayerRounding = miniPlayerRounding,
         fullPlayerRounding = fullPlayerRounding,
+        navBarRounding = navBarRounding,
         accentColor = accentColor,
         accentIsFallback = accentIsFallback,
         accentTintEnabled = accentTintEnabled,

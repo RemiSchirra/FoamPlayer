@@ -9,7 +9,6 @@ import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.SeekableTransitionState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
@@ -63,7 +63,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,9 +74,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.lerp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import coil.imageLoader
 import com.foamplayer.app.R
@@ -84,6 +83,7 @@ import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.settings.MarqueeMode
 import com.foamplayer.app.data.settings.PlayerPagerEffect
 import com.foamplayer.app.data.settings.SeekBarStyle
+import androidx.compose.ui.util.lerp
 import com.foamplayer.app.ui.components.CrossfadingPlayPauseIcon
 import com.foamplayer.app.ui.components.NoAlbumArtPlaceholder
 import com.foamplayer.app.ui.components.PlayerFlightHighlightPadding
@@ -91,6 +91,8 @@ import com.foamplayer.app.ui.components.PreviousAction
 import com.foamplayer.app.ui.components.fullResAlbumArtRequest
 import com.foamplayer.app.ui.components.playerFlightHighlightSource
 import com.foamplayer.app.ui.components.SeekBarProgressState
+import com.foamplayer.app.ui.components.TrackScoreBurstOverlay
+import com.foamplayer.app.ui.components.TrackScoreBurstSpec
 import com.foamplayer.app.ui.components.TrackScoreHeart
 import com.foamplayer.app.ui.components.FoamSlider
 import com.foamplayer.app.ui.components.WaveformSeekBar
@@ -112,6 +114,19 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectTapGestures
+
+/**
+ * Double-tap score burst state for the full player: one live [TrackScoreBurstSpec]
+ * (null = idle) plus the resting score icon's center, reported by TrackScoreHeart.
+ * Owned by FullPlayerScreen so the overlay can render above the hero pager.
+ */
+internal class TrackScoreBurstState {
+    var spec by mutableStateOf<TrackScoreBurstSpec?>(null)
+
+    /** Root-space center of the resting score icon; reported by TrackScoreHeart. */
+    var scoreIconCenter by mutableStateOf(Offset.Zero)
+}
 
 /** Layer 1 content: handle, hi-res badge, the track hero pager, playback controls, subview shortcuts. */
 @Composable
@@ -136,6 +151,9 @@ internal fun SharedTransitionScope.MainPlayerContent(
     placeholderColor: () -> Color,
     immersive: Boolean,
     vinyl: Boolean,
+    // Whether the app's navbar mode is ATTACHED: gates the artwork's rounding
+    // shrink, forwarded to TrackHeroPager (see MiniPlayer's art layer).
+    isAttachedToNavBar: Boolean = false,
     pagerEffect: PlayerPagerEffect,
     pagerFlingTarget: MutableState<Int?>,
     outerVisibilityScope: AnimatedVisibilityScope,
@@ -160,11 +178,14 @@ internal fun SharedTransitionScope.MainPlayerContent(
     marqueeMode: MarqueeMode,
     scoreOverrides: Map<Long, Int>,
     onSetScore: (Long, Int) -> Unit,
+    onDoubleTapped: (TrackEntity) -> Unit,
     onOpenAlbum: (TrackEntity) -> Unit,
     onOpenArtist: (TrackEntity) -> Unit,
     flightGeometry: PlayerFlightGeometryState? = null,
     /** Reports a transport-button skip (true = previous) so a repeat-all wrap animates in the right direction. */
     onSkipIntent: (backward: Boolean) -> Unit = {},
+    /** Double-tap score burst state (null = idle) + its dispatcher, passed down from FullPlayerScreen. */
+    burstState: TrackScoreBurstState? = null,
     /** Root-space Y of the lyrics / play on / queue row's top, reported by PlayerBottomControls. */
     selectorTopRoot: MutableFloatState? = null
 ) {
@@ -172,7 +193,7 @@ internal fun SharedTransitionScope.MainPlayerContent(
         modifier = Modifier.fillMaxSize().padding(top = PlayerDimens.screenPadding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
         // Shared drag preview of the seek bar: mirrored by [PlaybackProgressSlider] while
         // the finger is down, read by [TonearmOverlay] so the arm follows a seek drag in
@@ -192,6 +213,7 @@ internal fun SharedTransitionScope.MainPlayerContent(
             placeholderColor = placeholderColor,
             immersive = immersive,
             vinyl = vinyl,
+            isAttachedToNavBar = isAttachedToNavBar,
             pagerEffect = pagerEffect,
             pagerFlingTarget = pagerFlingTarget,
             outerVisibilityScope = outerVisibilityScope,
@@ -206,7 +228,9 @@ internal fun SharedTransitionScope.MainPlayerContent(
             onOpenAlbum = onOpenAlbum,
             onOpenArtist = onOpenArtist,
             marqueeMode = marqueeMode,
-            flightGeometry = flightGeometry
+            flightGeometry = flightGeometry,
+            burstState = burstState,
+            onDoubleTapped = onDoubleTapped
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -266,6 +290,21 @@ internal fun SharedTransitionScope.MainPlayerContent(
     }
 }
 
+/**
+ * Double-tap on a pager page's cover. Lives on the PAGE (a descendant of the pager), never on
+ * the hero overlay above it, so the pager keeps receiving horizontal drags. Only the
+ * interactive page reacts: hidden neighbours must not take taps aimed at the settled page.
+ */
+private fun Modifier.coverDoubleTap(
+    enabled: Boolean,
+    key: Any?,
+    onDoubleTap: () -> Unit
+): Modifier = if (!enabled) {
+    this
+} else {
+    pointerInput(key) { detectTapGestures(onDoubleTap = { onDoubleTap() }) }
+}
+
 /** Title + artist/album marquee state of one queue entry. */
 private class EntryMarqueeStates {
     val title = MarqueeTextState()
@@ -293,6 +332,10 @@ internal fun SharedTransitionScope.TrackHeroPager(
     placeholderColor: () -> Color,
     immersive: Boolean,
     vinyl: Boolean,
+    // Whether the app's navbar mode is ATTACHED: gates the artwork's rounding
+    // shrink (the mini art's rest look), which the hero departs from on open
+    // and settles back into on close (see MiniPlayer's art layer).
+    isAttachedToNavBar: Boolean = false,
     pagerEffect: PlayerPagerEffect,
     pagerFlingTarget: MutableState<Int?>,
     outerVisibilityScope: AnimatedVisibilityScope,
@@ -310,9 +353,15 @@ internal fun SharedTransitionScope.TrackHeroPager(
     onOpenAlbum: (TrackEntity) -> Unit,
     onOpenArtist: (TrackEntity) -> Unit,
     marqueeMode: MarqueeMode,
-    flightGeometry: PlayerFlightGeometryState? = null
+    flightGeometry: PlayerFlightGeometryState? = null,
+    burstState: TrackScoreBurstState? = null,
+    onDoubleTapped: (TrackEntity) -> Unit = {}
 ) {
     val anchorPage = queueIndex.coerceAtLeast(0)
+    // Live-read: pointerInput holds its handler across recompositions, so the
+    // dispatcher must be read through a state or a post-score-change double-tap
+    // would fire a stale closure and fly the wrong icon.
+    val latestOnDoubleTapped by rememberUpdatedState(onDoubleTapped)
 
 
     // Marquee scroll state per queue ENTRY, shared by the pager page and the hero overlay
@@ -330,6 +379,13 @@ internal fun SharedTransitionScope.TrackHeroPager(
     // be running or they may be mid-scroll. After this, an incoming title only starts
     // scrolling if the swipe is held long enough for its own pause to elapse.
     val currentEntryKey by rememberUpdatedState(entryKey)
+
+    // Live burst spec, read in composition: a new burst only recomposes the hero
+    // Column and the score-heart leaf below.
+    val liveBurstSpec = burstState?.spec
+    // Root-space center of the hero art box, reported by its onGloballyPositioned
+    // below and read in composition by the burst overlay.
+    val burstArtCenter = remember { mutableStateOf(Offset.Zero) }
 
     // Entry-aware: a pure renumbering (repeat mode toggled, a row removed before the playing one)
     // changes anchorPage in composition one frame before the pager's own position follows at measure.
@@ -367,7 +423,6 @@ internal fun SharedTransitionScope.TrackHeroPager(
             }
     }
 
-    val miniImageSize = 44.dp
     val fullImageSize = screenWidthDp - (PlayerDimens.horizontalPagePadding * 2)
 
     // Pages (and the hero overlay) span the same width as the seek bar / controls
@@ -379,8 +434,13 @@ internal fun SharedTransitionScope.TrackHeroPager(
     val pausedArtScale by rememberPausedArtScale(isPlaybackActive)
 
     val miniPlayerRounding = FoamTheme.shapes.miniPlayerRounding
-    val miniRadius = (miniImageSize / 2) * miniPlayerRounding
-    val fullRadius = (fullImageSize / 2) * FoamTheme.shapes.fullPlayerRounding
+    val fullPlayerRounding = FoamTheme.shapes.fullPlayerRounding
+
+    // Attached navbar's artwork shrink (see MiniPlayer's AttachedNavArtMinScale):
+    // the mini art's rest look while the bar's rounding is over 50%. The hero
+    // departs from this exact look when the player opens (the open flight's
+    // overlay renders THIS hero's layer) and settles back into it on close.
+    val fullRadius = (fullImageSize / 2) * fullPlayerRounding
     // The graphicsLayer scope's own `density` Float is shadowed by the Density
     // parameter above, so resolve the scalar once for camera distance.
     val densityScale = density.density
@@ -440,14 +500,18 @@ internal fun SharedTransitionScope.TrackHeroPager(
 
     val prefetchContext = LocalContext.current
     LaunchedEffect(pagerState, queue) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
-            for (p in (page - 2)..(page + 2)) {
-                val path = queue.getOrNull(p)?.albumArtPath ?: continue
-                prefetchContext.imageLoader.enqueue(
-                    fullResAlbumArtRequest(prefetchContext, path)
-                )
+        // At rest only: currentPage flips mid-fling, and enqueueing up to five full-res
+        // album-art decodes at that instant competes with the settle animation.
+        snapshotFlow { if (pagerState.isScrollInProgress) -1 else pagerState.currentPage }
+            .filter { it >= 0 }
+            .collect { page ->
+                for (p in (page - 2)..(page + 2)) {
+                    val path = queue.getOrNull(p)?.albumArtPath ?: continue
+                    prefetchContext.imageLoader.enqueue(
+                        fullResAlbumArtRequest(prefetchContext, path)
+                    )
+                }
             }
-        }
     }
 
     val anchorPageNow by rememberUpdatedState(anchorPage)
@@ -474,7 +538,16 @@ internal fun SharedTransitionScope.TrackHeroPager(
         }
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    // Root-space origin of this Box, reported on every position pass and consumed
+    // by the burst overlay below: it converts the spec's root-space centers into
+    // this Box's local coordinates, so per-frame flight updates draw only.
+    val pagerBoxOrigin = remember { mutableStateOf(Offset.Zero) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { pagerBoxOrigin.value = it.positionInRoot() }
+    ) {
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -565,14 +638,25 @@ internal fun SharedTransitionScope.TrackHeroPager(
                     .then(pageEffectModifier)
             ) {
                 if (immersive) {
-                    Spacer(modifier = Modifier.padding(horizontal = artInset).fillMaxWidth().aspectRatio(1f))
+                    Spacer(
+                        modifier = Modifier
+                            .padding(horizontal = artInset)
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .coverDoubleTap(pageInteractive, pageTrack.id) {
+                                latestOnDoubleTapped(pageTrack)
+                            }
+                    )
                 } else if (vinyl) {
                     Box(
                         modifier = Modifier
                             .padding(horizontal = artInset)
                             .fillMaxWidth()
                             .aspectRatio(1f)
-                            .graphicsLayer { alpha = vinylFlightFade() },
+                            .graphicsLayer { alpha = vinylFlightFade() }
+                            .coverDoubleTap(pageInteractive, pageTrack.id) {
+                                latestOnDoubleTapped(pageTrack)
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         VinylDisc(
@@ -607,7 +691,17 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                     fadeShadow(PlayerPagerEffectMath.layer(pagerEffect, offset).alpha)
                                 }
                             }
-                            .drawBehind { drawRect(placeholderColor()) },
+                            .drawBehind { drawRect(placeholderColor()) }
+                            // Double-tap the cover to like / star: reported to the
+                            // caller-provided dispatcher, which owns the burst spec
+                            // and the score write. Gated to the interactive page --
+                            // hidden pager neighbours must not react to taps aimed
+                            // at the settled page underneath.
+                            .pointerInput(pageInteractive) {
+                                detectTapGestures(
+                                    onDoubleTap = { latestOnDoubleTapped(pageTrack) }
+                                )
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         if (pageTrack.albumArtPath != null) {
@@ -626,7 +720,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = anchorPageAlpha() }
@@ -643,7 +737,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 onClick = { onOpenAlbum(pageTrack) },
                                 onLongClick = { onOpenArtist(pageTrack) }
                             )
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .padding(horizontal = FoamDimens.paddingSmall, vertical = FoamDimens.paddingSmall)
                     ) {
                         MarqueeText(
                             text = pageTrack.title,
@@ -712,6 +806,9 @@ internal fun SharedTransitionScope.TrackHeroPager(
                             // endpoint of the dismiss swipe's 1:1 distance mapping.
                             flightGeometry?.heroArtCenterY =
                                 coordinates.positionInRoot().y + coordinates.size.height / 2f
+                            // Burst anchor: this box's root-space center.
+                            burstArtCenter.value = coordinates.positionInRoot() +
+                                    Offset(coordinates.size.width / 2f, coordinates.size.height / 2f)
                         }
                         .sharedElement(
                             heroArtState,
@@ -735,32 +832,34 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 EaseInCubic.transform(rawHeader)
                             }
 
-                            val restRadius = with(density) {
-                                (size.minDimension / 2f * miniPlayerRounding).toDp()
-                            }
+                            val flightFraction = outerFraction * (1f - headerFraction)
                             shape = RoundedCornerShape(
-                                with(density) {
-                                    min(
-                                        if (outerFraction < 1f) {
-                                            lerp(
-                                                start = restRadius,
-                                                stop = fullRadius,
-                                                fraction = outerFraction
-                                            )
-                                        } else {
-                                            fullRadius
-                                        },
-                                        lerp(
-                                            start = fullRadius,
-                                            stop = miniRadius,
-                                            fraction = headerFraction
-                                        )
-                                    ).toPx()
-                                }
+                                (size.minDimension / 2f) *
+                                        lerp(miniPlayerRounding, fullPlayerRounding, flightFraction)
                             )
                             clip = true
-                            scaleX = pausedArtScale + (1f - pausedArtScale) * (1f - heroRestFraction())
-                            scaleY = pausedArtScale + (1f - pausedArtScale) * (1f - heroRestFraction())
+                            // The mini art's rest look (the attached navbar's rounding
+                            // shrink, right-anchored) departs on open and settles back
+                            // in on close, along the SAME direction-aware eased fraction
+                            // the shared bounds ride (outerFraction) — mirrored with the
+                            // paused-scale blend above, so both are continuous at every
+                            // frame (open: endpoint's mini look → hero's paused rest;
+                            // close: hero rest → mini look; subview up: untouched).
+                            // The open flight's overlay renders THIS hero's layer, so
+                            // this is where the mini's look must depart from.
+                            // The attached-navbar shrink lives in the mini's LAYOUT now
+                            // (its shared bounds ARE the shrunk rect), so the hero only
+                            // blends the paused scale: no extra scale/translation to fight
+                            // the bounds animation, and the path is a straight line.
+                            val artScale =
+                                pausedArtScale + (1f - pausedArtScale) * (1f - heroRestFraction())
+                            scaleX = artScale
+                            scaleY = artScale
+                            // The right-edge anchor against the center pivot, in this
+                            // layer's own space: the shared bounds scale the whole layer
+                            // uniformly, so the pin rides the bounds proportionally and
+                            // the flight's first frame matches the mini's anchored rest
+                            // look exactly.
                             shadowElevation = if (!immersive && !vinyl) {
                                 with(density) {
                                     PlayerDimens.fullPlayerArtElevation.toPx()
@@ -787,6 +886,10 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 1f
                             }
                         }
+                        // No pointer handler on the hero art: it is a SIBLING drawn above the
+                        // pager, so any pointerInput here wins hit-testing and the pager
+                        // underneath never receives the horizontal drag. Double-tap is handled
+                        // by the pager pages instead (see coverDoubleTap), in every mode.
                         .drawBehind { drawRect(placeholderColor()) },
                     contentAlignment = Alignment.Center
                 ) {
@@ -805,7 +908,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                         NoAlbumArtPlaceholder()
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -817,7 +920,7 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                 onClick = { onOpenAlbum(track) },
                                 onLongClick = { onOpenArtist(track) }
                             )
-                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                            .padding(horizontal = FoamDimens.paddingSmall, vertical = FoamDimens.paddingSmall)
                     ) {
                         MarqueeText(
                             text = track.title,
@@ -836,7 +939,8 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                     rememberSharedContentState(key = "track_title_header"),
                                     animatedVisibilityScope = headerVisibilityScope,
                                     enter = fadeIn(FoamMotion.Spec.sharedElementFlight),
-                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight)
+                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight),
+                                    zIndexInOverlay = 1f
                                 )
                         )
                         MarqueeText(
@@ -856,14 +960,21 @@ internal fun SharedTransitionScope.TrackHeroPager(
                                     rememberSharedContentState(key = "track_artist_header"),
                                     animatedVisibilityScope = headerVisibilityScope,
                                     enter = fadeIn(FoamMotion.Spec.sharedElementFlight),
-                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight)
+                                    exit = fadeOut(FoamMotion.Spec.sharedElementFlight),
+                                    zIndexInOverlay = 1f
                                 )
                         )
                     }
                     key(track.id) {
                         TrackScoreHeart(
                             score = scoreOverrides[track.id] ?: track.score,
-                            onSetScore = { value -> onSetScore(track.id, value) }
+                            onSetScore = { value -> onSetScore(track.id, value) },
+                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                                burstState?.scoreIconCenter = Offset(
+                                    coordinates.positionInRoot().x + coordinates.size.width / 2f,
+                                    coordinates.positionInRoot().y + coordinates.size.height / 2f
+                                )
+                            }
                         )
                     }
                     TrackMoreButton(track = track, refresh = viewModel::freshTrack)
@@ -907,6 +1018,27 @@ internal fun SharedTransitionScope.TrackHeroPager(
                     .fillMaxWidth()
                     .aspectRatio(1f)
                     .graphicsLayer { alpha = vinylFlightFade() }
+            )
+        }
+
+        // The double-tap score burst, a top-level sibling of the pager so it is
+        // never clipped by the art's rounded corners nor faded by the pages'
+        // effect layers. The spec's root-space centers are converted into this
+        // Box's local space once in composition; per-frame updates draw only.
+        if (liveBurstSpec != null && burstState != null) {
+            val burst = burstState
+            TrackScoreBurstOverlay(
+                spec = liveBurstSpec,
+                artCenter = burstArtCenter.value - pagerBoxOrigin.value,
+                buttonCenter = burst.scoreIconCenter - pagerBoxOrigin.value,
+                onFinished = {
+                    if (burst.spec == liveBurstSpec) {
+                        burst.spec = null
+                    }
+                },
+                modifier = Modifier
+                    .zIndex(2f)
+                    .matchParentSize()
             )
         }
     }
@@ -1242,11 +1374,11 @@ internal fun PlaybackProgressSlider(
                 if (audioInfoText != null) {
                     BasicText(
                         text = audioInfoText,
-                        style = labelStyle.copy(color = FoamTheme.typography.body.color),
+                        style = labelStyle.copy(color = FoamTheme.colors.textSecondary),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .padding(horizontal = 8.dp)
+                            .padding(horizontal = FoamDimens.paddingSmall)
                             .pressShrink(infoInteractions)
                             .clickable(
                                 interactionSource = infoInteractions,

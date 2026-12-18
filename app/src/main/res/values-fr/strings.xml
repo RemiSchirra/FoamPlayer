@@ -28,7 +28,6 @@
     <string name="search">Rechercher</string>
     <string name="playlists">Playlists</string>
     <string name="equalizer_dsp">Égaliseur &amp; DSP</string>
-    <string name="equalizer_dsp_desc">Bandes, préréglages, tonalité et volume</string>
     <string name="home">Accueil</string>
     <string name="home_see_all">Voir tout</string>
     <string name="home_row_start_playing">Commencer à écouter</string>
@@ -145,16 +144,16 @@
     <string name="navigation_bar">Barre de navigation</string>
     <string name="collections">Collections</string>
     <string name="navbar_mode">Mode de la barre</string>
-    <string name="navbar_mode_desc">Choisissez l\'apparence de la navigation basse</string>
     <string name="navbar_mode_docked">Ancrée</string>
     <string name="navbar_mode_floating">Flottante</string>
     <string name="navbar_mode_attached">Attachée</string>
+    <string name="navbar_plugin">Style de la barre</string>
+    <string name="navbar_plugin_default">Par défaut</string>
     <string name="transparent_when_player_open">Transparent quand le lecteur est ouvert</string>
     <string name="bubble_mode">Mode bulle</string>
+    <string name="navbar_corner_radius">Arrondi des coins</string>
     <string name="navbar_main_bar">Barre principale</string>
-    <string name="navbar_main_bar_desc">Glisser pour réordonner et afficher ou masquer les éléments</string>
     <string name="navbar_second_bar">Barre secondaire</string>
-    <string name="navbar_second_bar_desc">Affichée au-dessus de la barre principale quand vous touchez Plus</string>
     <string name="navbar_item_more">Plus</string>
     <string name="expand_navigation">Déployer la navigation</string>
     <string name="collapse_navigation">Réduire la navigation</string>
@@ -205,33 +204,25 @@
     <string name="direct_volume_control">Contrôle direct du volume</string>
     <string name="direct_volume_control_desc">Appliquer le volume dans la chaîne DSP en flottant 32 bits, en gardant le chemin de sortie à pleine échelle</string>
     <string name="output_devices">Appareils de sortie</string>
-    <string name="audio_devices_desc">Paramètres audio par appareil</string>
     <string name="no_output_devices">Aucun appareil de sortie détecté</string>
     <string name="device_active">ACTIF</string>
     <string name="device_bit_perfect_mode">Mode Bit-Perfect</string>
     <string name="device_sample_rate_override">Fréquence d\'échantillonnage imposée</string>
     <string name="audio_pipeline">Piepline audio</string>
-    <string name="audio_pipeline_desc">Visualiser le chemin de rendu audio en direct</string>
+    <string name="audio_playback_section">Lecture</string>
 
     <!-- Audio : lecture (fondus + silence inter-pistes) -->
-    <string name="playback">Lecture</string>
-    <string name="playback_desc">Enchaînement fondu, fondu rapide et silence entre les pistes</string>
+    <string name="effects">Effets</string>
     <string name="silence_between_tracks">Silence entre les pistes</string>
     <string name="silence_between_tracks_desc">Attendre entre la fin d\'une piste et le début de la suivante. Désactive l\'enchaînement fondu automatique</string>
 
     <!-- Audio : comportement (reprise/pause au démarrage et lors des changements d\'appareil) -->
     <string name="audio_behavior">Comportement</string>
-    <string name="audio_behavior_desc">Reprise et pause automatiques au démarrage et lors des changements d\'appareil</string>
-    <string name="resume_on_startup">Reprendre au démarrage</string>
-    <string name="resume_on_startup_desc">Reprendre automatiquement le dernier audio lu à l\'ouverture de l\'application</string>
+    <string name="resume_on_startup">Reprendre au démarrage de l\'app</string>
     <string name="resume_on_device_connected">Reprendre à la connexion d\'un appareil</string>
-    <string name="resume_on_device_connected_desc">Reprendre automatiquement la lecture lorsqu\'un appareil audio est connecté</string>
     <string name="pause_on_device_disconnected">Mettre en pause à la déconnexion d\'un appareil</string>
-    <string name="pause_on_device_disconnected_desc">Mettre automatiquement la lecture en pause lorsque l\'appareil audio utilisé est déconnecté</string>
     <string name="pause_on_focus_loss">Mettre en pause à la perte du focus</string>
-    <string name="pause_on_focus_loss_desc">Mettre automatiquement la lecture en pause lorsqu\'une autre application prend le focus audio</string>
     <string name="resume_on_focus_regain">Reprendre à la récupération du focus</string>
-    <string name="resume_on_focus_regain_desc">Reprendre automatiquement la lecture lorsque l\'audio interrompu s\'arrête et que le focus est de nouveau disponible</string>
 
     <!-- Fondus -->
     <string name="crossfade">Enchaînement fondu</string>
@@ -316,6 +307,8 @@
     <string name="queue_shuffle">Mélanger la file d\'attente</string>
     <string name="queue_randomize">Randomiser</string>
     <string name="queue_clear">Vider la file d\'attente</string>
+    <string name="queue_position_count">(%1$d/%2$d)</string>
+    <string name="queue_mix_picker">Sélectionner un mix</string>
 
     <!-- Play on (cast / appareils distants) -->
     <string name="play_on">Lire sur</string>
@@ -365,7 +358,6 @@
     <string name="auto_open_player">Ouvrir auto. le lecteur</string>
     <string name="auto_open_player_desc">Ouvrir le lecteur au lancement d\'une piste</string>
     <string name="player_mode">Mode du lecteur</string>
-    <string name="player_mode_desc">Apparence du lecteur complet</string>
     <string name="player_mode_normal">Normal</string>
     <string name="player_mode_immersive">Immersif</string>
     <string name="player_mode_vinyl">Vinyle</string>
@@ -387,6 +379,7 @@
     <string name="full_player">Lecteur complet</string>
     <string name="square">Carré</string>
     <string name="circle">Cercle</string>
+    <string name="round">Rond</string>
 
     <string name="automatic_color">Couleur automatique</string>
     <string name="automatic_color_desc">Extraire la couleur d\'accentuation de la pochette</string>
@@ -435,19 +428,16 @@
     <!-- Last.fm -->
     <string name="lastfm_section">Last.fm</string>
     <string name="lastfm_entry">Last.fm</string>
-    <string name="lastfm_log_in">Se connecter avec Last.fm</string>
+    <string name="lastfm_log_in">Se connecter à Last.fm</string>
+    <string name="lastfm_login_desc">FoamPlayer ouvre last.fm dans votre navigateur pour autoriser votre compte, puis se connecte automatiquement.</string>
     <string name="lastfm_log_out">Se déconnecter</string>
     <string name="lastfm_logged_in_as">Connecté en tant que %1$s</string>
-    <string name="lastfm_not_connected">Non connecté à Last.fm</string>
+    <string name="lastfm_open_profile">Ouvrir votre profil Last.fm</string>
     <string name="lastfm_waiting_authorization">En attente de l\'autorisation Last.fm…</string>
     <string name="lastfm_connected">Connecté à Last.fm</string>
     <string name="lastfm_authorization_failed">Échec de l\'autorisation Last.fm</string>
-    <string name="lastfm_not_configured">Last.fm n\'est pas configuré. Choisissez une clé API ci-dessus ou définissez LASTFM_API_KEY et LASTFM_API_SECRET dans local.properties.</string>
     <string name="lastfm_scrobble">Scrobbler avec Last.fm</string>
-    <string name="lastfm_scrobble_desc">Envoie chaque titre à Last.fm lorsqu\'il atteint le seuil d\'écoute (%1$d%%)</string>
-    <string name="lastfm_scrobble_connect_first">Connectez votre compte Last.fm ci-dessus pour commencer à scrobbler.</string>
-    <string name="lastfm_scrobble_first_artist">Scrobber uniquement le premier artiste</string>
-    <string name="lastfm_scrobble_first_artist_desc">Seul le premier nom crédité est envoyé à Last.fm.</string>
+    <string name="lastfm_scrobble_threshold">Scrobble une fois que %1$d %% d\'une piste a été lu</string>
     <string name="lastfm_api_key">Clé API</string>
     <string name="lastfm_api_key_app">Clé fournie par l\'application</string>
     <string name="lastfm_api_key_app_desc">Utilise la clé API Last.fm configurée pour cette version.</string>
@@ -478,7 +468,45 @@
     <string name="lastfm_import_plays">×%1$d</string>
     <string name="lastfm_import_failed_title">Échec de l\'importation</string>
     <string name="lastfm_import_failed_generic">Impossible d\'importer votre historique Last.fm.</string>
-    <string name="lastfm_disclaimer">À partir du 1er décembre 2026, le scrobbling natif de FoamPlayer ne sera plus pris en charge. Pour continuer à scrobler, configurez votre propre clé API ou utilisez une application tierce comme l\'application Last.fm officielle.</string>
+
+    <!-- Libre.fm -->
+    <string name="librefm_section">Libre.fm</string>
+    <string name="librefm_entry">Libre.fm</string>
+    <string name="librefm_log_in">Se connecter à Libre.fm</string>
+    <string name="librefm_login_desc">FoamPlayer ouvre libre.fm dans votre navigateur pour autoriser votre compte, puis se connecte automatiquement.</string>
+    <string name="librefm_log_out">Se déconnecter</string>
+    <string name="librefm_logged_in_as">Connecté en tant que %1$s</string>
+    <string name="librefm_open_profile">Ouvrir votre profil Libre.fm</string>
+    <string name="librefm_waiting_authorization">En attente de l\'autorisation Libre.fm…</string>
+    <string name="librefm_connected">Connecté à Libre.fm</string>
+    <string name="librefm_authorization_failed">Échec de l\'autorisation Libre.fm</string>
+    <string name="librefm_scrobble">Scrobbler avec Libre.fm</string>
+
+    <!-- ListenBrainz -->
+    <string name="listenbrainz_section">ListenBrainz</string>
+    <string name="listenbrainz_entry">ListenBrainz</string>
+    <string name="listenbrainz_log_in">Se connecter à ListenBrainz</string>
+    <string name="listenbrainz_log_out">Se déconnecter</string>
+    <string name="listenbrainz_logged_in_as">Connecté en tant que %1$s</string>
+    <string name="listenbrainz_open_profile">Ouvrir votre profil ListenBrainz</string>
+    <string name="listenbrainz_connected">Connecté à ListenBrainz</string>
+    <string name="listenbrainz_authorization_failed">Échec de la connexion ListenBrainz</string>
+    <string name="listenbrainz_token_label">Jeton utilisateur</string>
+    <string name="listenbrainz_token_hint">Collez votre jeton utilisateur ListenBrainz</string>
+    <string name="listenbrainz_token_desc">Générez un jeton utilisateur sur listenbrainz.org/settings, puis collez-le ici.</string>
+    <string name="listenbrainz_settings_link">Ouvrir listenbrainz.org/settings</string>
+    <string name="listenbrainz_validating">Vérification du jeton…</string>
+    <string name="listenbrainz_invalid_token">Ce jeton utilisateur n\'est pas valide.</string>
+    <string name="listenbrainz_token_required">Saisissez d\'abord un jeton utilisateur.</string>
+    <string name="listenbrainz_scrobble">Scrobbler avec ListenBrainz</string>
+
+    <!-- Options de scrobbling communes -->
+    <string name="scrobble_section_account">Compte</string>
+    <string name="scrobble_section_listening">Écoute</string>
+    <string name="scrobble_section_history">Historique</string>
+    <string name="scrobble_sign_in">Se connecter</string>
+    <string name="scrobble_now_playing">En cours d\'écoute</string>
+    <string name="scrobble_first_artist">Scrobbler uniquement le premier artiste</string>
 
     <!-- Boutons de notification -->
     <string name="notification_entry">Notification</string>
@@ -610,6 +638,10 @@
     <string name="kind_folder">Dossier</string>
     <string name="kind_playlist">Playlist</string>
     <string name="kind_composer">Compositeur</string>
+    <string name="collection_layout_normal">Normale</string>
+    <string name="collection_layout_immersive">Immersive</string>
+    <string name="collection_layout_compact">Compacte</string>
+    <string name="collection_layout_compact_immersive">Compacte immersive</string>
 
     <!-- Recherche -->
     <string name="filter_all">Tout</string>
@@ -665,9 +697,30 @@
     <string name="sorting">Tri</string>
     <string name="organisation">Organisation</string>
     <string name="inverse">Inverser</string>
+    <string name="sort_custom">Ordre personnalisé</string>
+    <string name="sort_name">Par nom</string>
+    <string name="sort_track_number">Par disque et numéro de piste</string>
+    <string name="sort_artist">Par artiste</string>
+    <string name="sort_album">Par album</string>
+    <string name="sort_year">Par année</string>
+    <string name="sort_score">Par score</string>
+    <string name="sort_duration">Par durée</string>
+    <string name="sort_listen_date">Par date d\'écoute</string>
+    <string name="sort_listen_count">Par nombre d\'écoutes</string>
+    <string name="sort_random">Aléatoire</string>
+    <string name="sort_recommended">Par recommandation</string>
+    <string name="density_row_small">Petites lignes</string>
+    <string name="density_row_normal">Lignes normales</string>
+    <string name="density_row_big">Grandes lignes</string>
+    <string name="density_grid_small">Petite grille</string>
+    <string name="density_grid_normal">Grille normale</string>
+    <string name="density_grid_big">Grande grille</string>
 
     <!-- Paramètres des paroles : ajouts -->
     <string name="lyrics_sources">Sources de paroles</string>
+    <string name="lyrics_source_online">Fournisseur en ligne</string>
+    <string name="lyrics_source_file">Fichier de paroles</string>
+    <string name="lyrics_source_embedded">Paroles intégrées</string>
     <string name="lyrics_providers_title">Fournisseurs de paroles</string>
     <string name="lyrics_providers_desc">Activer et réordonner les fournisseurs</string>
     <string name="display">Affichage</string>
@@ -796,8 +849,153 @@
     <string name="test_slider_continuous">Curseur continu</string>
     <string name="test_slider_snapped">Curseur à crans</string>
     <string name="test_slider_step">Palier %1$d</string>
+    <string name="test_shader_circle">Cercle shader</string>
 
     <!-- Divers -->
     <string name="playlist">Playlist</string>
     <string name="max_selection_limit_reached">Limite de sélection atteinte</string>
+
+    <!-- Plugins d'apparence -->
+    <string name="plugins">Plugins</string>
+    <string name="add_plugin">Ajouter un plugin</string>
+    <string name="add_plugin_via_link">Ajouter via un lien</string>
+    <string name="add_plugin_from_file">Ajouter depuis un fichier</string>
+    <string name="plugin_source_hint">Lien ou dépôt GitHub</string>
+    <string name="plugin_verify_source">Vérifier</string>
+    <string name="choose_zip">Choisir un .zip</string>
+    <string name="plugin_preparing">Vérification du paquet…</string>
+    <string name="plugin_update">Mise à jour</string>
+    <string name="plugin_update_available">La version %1$s est disponible</string>
+    <string name="plugin_update_install">Installer la mise à jour</string>
+    <string name="plugin_check_updates">Rechercher des mises à jour</string>
+    <string name="plugin_checking">Recherche…</string>
+    <string name="plugin_up_to_date">Ce plugin est à jour</string>
+    <string name="plugin_built_in">Intégré</string>
+    <string name="plugin_unknown_author">Auteur inconnu</string>
+    <string name="plugin_in_use">Utilisé</string>
+    <string name="plugin_files">%1$d fichiers</string>
+    <string name="plugin_install">Installer</string>
+    <string name="plugin_missing">Ce plugin n\'est plus installé.</string>
+    <string name="plugin_use_icons">Utiliser ce pack</string>
+    <string name="plugin_use_font">Utiliser cette police</string>
+    <string name="plugin_use_navbar">Utiliser cette barre</string>
+    <string name="plugin_live_preview">Aperçu en direct</string>
+    <string name="plugin_parameters">Paramètres</string>
+    <string name="plugin_info">Infos du plugin</string>
+    <string name="plugin_kind">Type : %1$s</string>
+    <string name="plugin_version">Version : %1$s</string>
+    <string name="plugin_source">Source : %1$s</string>
+    <string name="plugin_installed_files">Assets : %1$d</string>
+    <string name="plugin_license">Licence : %1$s</string>
+    <string name="plugin_remove">Supprimer le plugin</string>
+    <string name="plugin_remove_title">Supprimer %1$s ?</string>
+    <string name="plugin_remove_desc">Ses fichiers et ses paramètres sont supprimés. S\'il est utilisé, l\'application revient à l\'apparence par défaut.</string>
+    <string name="plugin_kind_icons">Packs d\'icônes</string>
+    <string name="plugin_kind_fonts">Polices</string>
+    <string name="plugin_kind_font_bundles">Packs de polices</string>
+    <string name="plugin_kind_navbar">Barre de navigation</string>
+
+    <!-- Icônes / polices -->
+    <string name="font">Police</string>
+    <string name="plugin_fonts_in_bundle">Polices du pack</string>
+    <string name="system_font">Système</string>
+    <string name="system_font_desc">Police système</string>
+    <string name="font_behavior">Style de police</string>
+    <string name="font_family">Famille de police</string>
+    <string name="text_size">Taille du texte</string>
+    <string name="font_weight">Épaisseur</string>
+
+    <!-- Mixes -->
+    <string name="settings_mixes">Mixes</string>
+    <string name="settings_backup_feature_mixes">Mixes</string>
+    <string name="mixes_preset">Préréglage</string>
+    <string name="mixes_custom">Personnalisé</string>
+    <string name="mixes_new">Nouveau mix</string>
+    <string name="mixes_untitled">Mix sans nom</string>
+    <string name="mixes_name_hint">Nom du mix</string>
+    <string name="mixes_custom_suffix">%1$s (personnalisé)</string>
+    <string name="mixes_delete_title">Supprimer %1$s ?</string>
+    <string name="mixes_sources">Sources</string>
+    <string name="mixes_modifiers">Modificateurs</string>
+    <string name="mixes_add_source">Ajouter une source</string>
+    <string name="mixes_add_modifier">Ajouter un modificateur</string>
+    <string name="mixes_empty_sources">Aucune source (mix purement aléatoire).</string>
+    <string name="mixes_empty_modifiers">Aucun modificateur.</string>
+    <string name="mix_preset_discovery">Découverte</string>
+    <string name="mix_preset_discovery_desc">Nouveautés, écoutes récentes et genres favoris.</string>
+    <string name="mix_preset_classics">Mes classiques</string>
+    <string name="mix_preset_classics_desc">Vos titres, artistes et albums les plus écoutés.</string>
+    <string name="mix_preset_rediscovery">Redécouverte</string>
+    <string name="mix_preset_rediscovery_desc">Favoris et anciens titres que vous n\'avez pas écoutés depuis longtemps.</string>
+    <string name="mix_preset_balanced">Équilibré</string>
+    <string name="mix_preset_balanced_desc">Un peu de tout, ajusté à vos écoutes.</string>
+    <string name="mix_preset_surprise">Surprends-moi</string>
+    <string name="mix_preset_surprise_desc">Surtout aléatoire, avec un penchant pour la variété.</string>
+    <string name="mix_preset_radio">Radio</string>
+    <string name="mix_preset_radio_desc">Construit autour du morceau en cours : le genre d\'abord, puis l\'artiste, puis l\'album, avec un peu d\'aléatoire.</string>
+
+    <string name="mix_source_most_played">Les plus écoutés</string>
+    <string name="mix_source_most_played_desc">Pondère les titres selon leur nombre d\'écoutes.</string>
+    <string name="mix_source_least_played">Les moins écoutés</string>
+    <string name="mix_source_least_played_desc">Donne plus de chances aux titres jamais ou rarement écoutés.</string>
+    <string name="mix_source_recently_played">Écoutés récemment</string>
+    <string name="mix_source_recently_played_desc">Favorise les titres écoutés récemment.</string>
+    <string name="mix_source_not_recently_played">Pas écoutés récemment</string>
+    <string name="mix_source_not_recently_played_desc">Uniquement les titres que vous n\'avez pas écoutés depuis un moment.</string>
+    <string name="mix_source_favorites">Favoris</string>
+    <string name="mix_source_favorites_desc">Uniquement les titres favoris.</string>
+    <string name="mix_source_liked">Aimés</string>
+    <string name="mix_source_liked_desc">Titres aimés ou favoris.</string>
+    <string name="mix_source_forgotten_favorites">Favoris oubliés</string>
+    <string name="mix_source_forgotten_favorites_desc">Titres aimés ou favoris que vous n\'avez pas écoutés depuis longtemps.</string>
+    <string name="mix_source_recently_added">Ajoutés récemment</string>
+    <string name="mix_source_recently_added_desc">Nouveaux titres de la bibliothèque, pondérés par leur fraîcheur.</string>
+    <string name="mix_source_random">Aléatoire pur</string>
+    <string name="mix_source_random_desc">Tirage uniforme dans toute la bibliothèque.</string>
+    <string name="mix_source_top_artists">Artistes favoris</string>
+    <string name="mix_source_top_artists_desc">Tire un artiste selon son score d\'écoute, puis un titre au hasard.</string>
+    <string name="mix_source_least_artists">Artistes les moins écoutés</string>
+    <string name="mix_source_least_artists_desc">Tire un artiste rarement écouté, puis un titre au hasard.</string>
+    <string name="mix_source_top_albums">Albums favoris</string>
+    <string name="mix_source_top_albums_desc">Tire un album selon son score d\'écoute, puis un titre au hasard.</string>
+    <string name="mix_source_least_albums">Albums les moins écoutés</string>
+    <string name="mix_source_least_albums_desc">Tire un album rarement écouté, puis un titre au hasard.</string>
+    <string name="mix_source_top_genres">Genres favoris</string>
+    <string name="mix_source_top_genres_desc">Tire un genre selon son score d\'écoute, puis un titre au hasard.</string>
+    <string name="mix_source_least_genres">Genres les moins écoutés</string>
+    <string name="mix_source_least_genres_desc">Tire un genre rarement écouté, puis un titre au hasard.</string>
+    <string name="mix_source_same_artist">Plus de cet artiste</string>
+    <string name="mix_source_same_artist_desc">D\'autres titres du même artiste que le titre en cours.</string>
+    <string name="mix_source_same_album">Plus de cet album</string>
+    <string name="mix_source_same_album_desc">D\'autres titres du même album que le titre en cours.</string>
+    <string name="mix_source_same_genre">Plus de ce genre</string>
+    <string name="mix_source_same_genre_desc">D\'autres titres partageant un genre avec le titre en cours.</string>
+
+    <string name="mix_modifier_exclude_disliked">Exclure les non aimés</string>
+    <string name="mix_modifier_exclude_disliked_desc">Ne jamais choisir les titres notés -1 (non aimé).</string>
+    <string name="mix_modifier_score_multiplier">Multiplicateurs de note</string>
+    <string name="mix_modifier_score_multiplier_desc">Rend les titres aimés et favoris plus probables, les non aimés moins.</string>
+    <string name="mix_modifier_no_repeat">Sans répétition</string>
+    <string name="mix_modifier_no_repeat_desc">Évite les titres choisis lors des N derniers tirages.</string>
+    <string name="mix_modifier_max_artist">Limiter le même artiste</string>
+    <string name="mix_modifier_max_artist_desc">Limite le nombre de titres d\'un même artiste à la suite.</string>
+    <string name="mix_modifier_max_genre">Limiter le même genre</string>
+    <string name="mix_modifier_max_genre_desc">Limite le nombre de titres partageant un genre à la suite.</string>
+    <string name="mix_modifier_freshness">Pénalité de fraîcheur</string>
+    <string name="mix_modifier_freshness_desc">Réduit les chances des titres écoutés récemment.</string>
+
+    <string name="mix_param_days">Fenêtre</string>
+    <string name="mix_param_days_desc">Jusqu\'où remonter dans le temps.</string>
+    <string name="mix_param_tracks">Titres</string>
+    <string name="mix_param_tracks_desc">Nombre de tirages récents à éviter.</string>
+    <string name="mix_param_max">Maximum d\'affilée</string>
+    <string name="mix_param_max_desc">Titres consécutifs autorisés avant que la règle s\'applique.</string>
+    <string name="mix_param_strength">Intensité</string>
+    <string name="mix_param_strength_desc">Force avec laquelle les écoutes récentes sont atténuées.</string>
+    <string name="mix_param_like_multiplier">Multiplicateur aimé</string>
+    <string name="mix_param_favorite_multiplier">Multiplicateur favori</string>
+    <string name="mix_param_dislike_multiplier">Multiplicateur non aimé</string>
+    <string name="mix_param_include_unknown">Inclure le genre inconnu</string>
+    <string name="mix_unit_days">jours</string>
+    <string name="mix_unit_tracks">titres</string>
 </resources>

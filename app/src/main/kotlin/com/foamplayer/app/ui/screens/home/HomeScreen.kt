@@ -112,8 +112,12 @@ private fun collectionKey(rowTag: String, kind: String, id: String) = "$rowTag|$
 
 private val ImageMimeTypes = arrayOf("image/*")
 
-/** Gap between the "Home" title and the first section. */
-private val HomeHeaderGap = 16.dp
+/**
+ * Gap between the "Home" title and the first section. Sections keep [HomeRowSpacing]
+ * between each other: each section carries the difference as bottom padding
+ * (see [homeSectionItem]).
+ */
+private val HomeHeaderGap = FoamDimens.spacingLarge
 
 /** Size of the spinner shown beside the "Home" title while the library scans. */
 private val HomeScanSpinnerSize = 24.dp
@@ -262,7 +266,7 @@ fun HomeScreen(
 
     // No row loaded or empty library
     if (libraryLoaded && !anyRowVisible) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().padding(top = FoamDimens.paddingMedium)) {
             HomeHeader(scanStatus = scanStatus)
             Box(
                 modifier = Modifier
@@ -290,8 +294,8 @@ fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(HomeRowSpacing),
-        contentPadding = PaddingValues(top = 16.dp, bottom = LocalBottomBarClearance.current)
+        verticalArrangement = Arrangement.spacedBy(HomeHeaderGap),
+        contentPadding = PaddingValues(top = FoamDimens.paddingMedium, bottom = LocalBottomBarClearance.current)
     ) {
         item(key = "home_header") { HomeHeader(scanStatus = scanStatus) }
 
@@ -866,28 +870,36 @@ private fun LazyListScope.homeSectionItem(
     visible: Boolean,
     content: @Composable LazyItemScope.() -> Unit
 ) {
-    if (visible) item(key = key, content = content)
+    if (visible) item(key = key) {
+        // The LazyColumn's arrangement spaces items by HomeHeaderGap; each
+        // section carries the difference to HomeRowSpacing as bottom padding,
+        // so sections keep their full 40dp gap between each other while the
+        // header sits closer to the first section.
+        Box(modifier = Modifier.padding(bottom = HomeRowSpacing - HomeHeaderGap)) {
+            content()
+        }
+    }
 }
 
 /** The Home page's title row; shows the scan spinner while a scan is running. */
 @Composable
 private fun HomeHeader(scanStatus: ScanStatus) {
-    Column(verticalArrangement = Arrangement.spacedBy(HomeHeaderGap)) {
-        Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-            ScreenTitle(
-                icon = FoamTheme.icons.current.home,
-                title = stringResource(R.string.home),
-                actions = {
-                    if (scanStatus is ScanStatus.Scanning) {
-                        CircularProgressIndicator(
-                            color = FoamTheme.accentColor,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(HomeScanSpinnerSize)
-                        )
-                    }
+    // ScreenTitle adds its own spacingSmall leading spacer; compensate for it
+    // so the icon lands on the sections' shared paddingMedium edge.
+    Box(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium - FoamDimens.spacingSmall)) {
+        ScreenTitle(
+            icon = FoamTheme.icons.current.home,
+            title = stringResource(R.string.home),
+            actions = {
+                if (scanStatus is ScanStatus.Scanning) {
+                    CircularProgressIndicator(
+                        color = FoamTheme.accentColor,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(HomeScanSpinnerSize)
+                    )
                 }
-            )
-        }
+            }
+        )
     }
 }
 

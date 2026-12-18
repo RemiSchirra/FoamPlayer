@@ -259,7 +259,7 @@ fun EqualizerScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 16.dp, start = 8.dp, end = 8.dp)
+            .padding(top = FoamDimens.paddingMedium, start = FoamDimens.paddingSmall, end = FoamDimens.paddingSmall)
             .padding(bottom = LocalBottomBarClearance.current)
     ) {
         ScreenTitle(
@@ -273,7 +273,7 @@ fun EqualizerScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
         EqMiniMap(
             combinedCurve = miniMapCurve,
@@ -291,7 +291,7 @@ fun EqualizerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
-                    val bleed = 8.dp.roundToPx()
+                    val bleed = FoamDimens.spacingSmall.roundToPx()
                     val fullWidth = constraints.maxWidth + bleed * 2
                     val placeable = measurable.measure(
                         constraints.copy(minWidth = fullWidth, maxWidth = fullWidth)
@@ -303,14 +303,14 @@ fun EqualizerScreen(
                 .height(72.dp)
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(FoamDimens.itemRounding))
                 .foamSurface()
-                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
+                .padding(start = FoamDimens.spacingMedium, end = FoamDimens.spacingMedium, top = FoamDimens.spacingTiny, bottom = FoamDimens.spacingMedium)
         ) {
             Column {
                 Row(
@@ -328,7 +328,7 @@ fun EqualizerScreen(
                         }
                     )
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
 
                     Box(modifier = Modifier.weight(1f)) {
                         PresetChip(
@@ -351,7 +351,7 @@ fun EqualizerScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
 
                 Row(modifier = Modifier.fillMaxWidth()) {
                     VerticalSlider(
@@ -370,7 +370,7 @@ fun EqualizerScreen(
                             .width(56.dp)
                             .height(230.dp)
                     )
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
                     when (selectedSection) {
                         DspMath.Section.GRAPHIC -> GraphicEqStrip(
@@ -442,7 +442,7 @@ fun EqualizerScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .layout { measurable, constraints ->
-                    val bleed = 8.dp.roundToPx()
+                    val bleed = FoamDimens.spacingSmall.roundToPx()
                     val fullWidth = constraints.maxWidth + bleed * 2
                     val placeable = measurable.measure(
                         constraints.copy(minWidth = fullWidth, maxWidth = fullWidth)
@@ -457,7 +457,7 @@ fun EqualizerScreen(
 
         VolumeSection()
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
     }
 
     val autoEqState by viewModel.autoEqState.collectAsState()
@@ -676,7 +676,7 @@ private fun PresetsModal(
 
         Column(modifier = Modifier.fillMaxWidth()) {
             PresetsTabs(selected = tab, onSelect = { tab = it })
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
             AnimatedContent(
                 targetState = tab,
@@ -722,12 +722,12 @@ private fun PresetsTab(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         BasicText(text = stringResource(R.string.eq_presets), style = FoamTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
         BasicText(
             text = stringResource(R.string.eq_presets_desc),
             style = FoamTheme.typography.caption
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
         presets.forEach { preset ->
             PresetRow(
@@ -739,19 +739,19 @@ private fun PresetsTab(
             Spacer(modifier = Modifier.height(6.dp))
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(FoamDimens.buttonRounding))
                 .foamSurfaceVariant()
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(color = FoamTheme.colors.textPrimary),
                     onClick = onSaveAsNew
                 )
-                .padding(vertical = 12.dp),
+                .padding(vertical = FoamDimens.spacingMedium),
             contentAlignment = Alignment.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -772,7 +772,7 @@ private fun PresetsTab(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
     }
 }
 
@@ -826,7 +826,7 @@ private fun PresetsTabs(
                             indication = ripple(color = FoamTheme.colors.textPrimary),
                             onClick = { onSelect(tabKey) }
                         )
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = FoamDimens.paddingSmall),
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(
@@ -890,7 +890,7 @@ private fun PresetRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
             .background(if (selected) FoamTheme.accentColor.copy(alpha = 0.16f) else FoamTheme.tintedSurfaceVariant)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -910,7 +910,7 @@ private fun PresetRow(
                 .height(36.dp)
         )
 
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
         Column(modifier = Modifier.weight(1f)) {
             BasicText(
@@ -957,7 +957,7 @@ private fun PresetRow(
 }
 
 /** Mirrors [FoamGlassCard]'s content padding. */
-private val GlassCardPadding = 16.dp
+private val GlassCardPadding = FoamDimens.paddingMedium
 
 /**
  * Knob card with an on/off switch. When [applied] is false the engine gets the
@@ -1042,7 +1042,7 @@ private fun ControlsRow(
 ) {
     BoxWithConstraints(modifier = modifier) {
         val spacing = 10.dp
-        val edgePadding = 8.dp
+        val edgePadding = FoamDimens.paddingSmall
         val cardWidth = ((maxWidth - edgePadding * 2 - spacing * 2) / 3f) * 1.12f
         val knobSize = cardWidth - GlassCardPadding * 2
         val scope = rememberCoroutineScope()
@@ -1230,7 +1230,7 @@ private fun ParametricNodeList(
             .height(NODE_CARD_HEIGHT)
             .alpha(if (enabled) 1f else 0.5f)
             .horizontalScroll(scrollState),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
     ) {
         nodes.forEach { node ->
             key(node.id) {
@@ -1295,10 +1295,10 @@ private fun ParametricNodeCard(
     Row(
         modifier = modifier
             .width(NODE_CARD_WIDTH)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
             .foamSurfaceVariant()
-            .padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(FoamDimens.paddingSmall),
+        horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
     ) {
         if (node.type.gainAdjustable) {
             Column(
@@ -1351,7 +1351,7 @@ private fun ParametricNodeCard(
                     .clip(RoundedCornerShape(9.dp))
                     .background(FoamTheme.accentColor)
                     .clickable(onClick = onFilterClick)
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = FoamDimens.paddingSmall),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1364,7 +1364,7 @@ private fun ParametricNodeCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
 
             Column(
                 modifier = Modifier
@@ -1485,11 +1485,11 @@ private fun AddNodeButton(
     Column(
         modifier = modifier
             .width(72.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
             .foamSurfaceVariant()
             .alpha(if (canAdd) 1f else 0.4f)
             .clickable(enabled = canAdd, onClick = onAdd)
-            .padding(8.dp),
+            .padding(FoamDimens.paddingSmall),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -1499,7 +1499,7 @@ private fun AddNodeButton(
             tint = FoamTheme.accentColor,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
         BasicText(
             text = stringResource(if (canAdd) R.string.eq_node else R.string.eq_node_limit),
             style = FoamTheme.typography.caption.copy(

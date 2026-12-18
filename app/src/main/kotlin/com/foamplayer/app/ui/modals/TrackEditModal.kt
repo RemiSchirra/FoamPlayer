@@ -613,7 +613,7 @@ private fun AddGenreDialog(
 
             if (fieldBounds.width > 0f) {
                 val maxListHeight = with(density) {
-                    (rootHeightPx - fieldBounds.bottom - 12.dp.toPx()).toDp()
+                    (rootHeightPx - fieldBounds.bottom - FoamDimens.spacingMedium.toPx()).toDp()
                         .coerceIn(GenreDropdownMinHeight, GenreDropdownMaxHeight)
                 }
                 GenreDropdown(

@@ -74,7 +74,7 @@ fun AudioDevicesSettingsScreen(
                 .fillMaxSize()
                 .padding(horizontal = FoamDimens.paddingMedium),
             contentPadding = PaddingValues(
-                top = SettingsHeaderZoneHeight + FoamDimens.spacingMedium,
+                top = SettingsHeaderZoneHeight,
                 bottom = LocalBottomBarClearance.current
             )
         ) {
@@ -135,9 +135,7 @@ private fun DeviceConfigCard(
     ).filterNotNull().joinToString(" · ")
 
     FoamCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = { expanded = !expanded },
-        indication = null
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column {
             Box(
@@ -165,7 +163,7 @@ private fun DeviceConfigCard(
                     Column(modifier = Modifier.weight(1f)) {
                         BasicText(
                             text = device.name,
-                            style = FoamTheme.typography.titleMedium.copy(
+                            style = FoamTheme.typography.itemTitle.copy(
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
                             )
                         )

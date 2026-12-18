@@ -80,6 +80,7 @@ import com.foamplayer.app.audio.dsp.FilterType
 import com.foamplayer.app.audio.dsp.NodeColorPalette
 import com.foamplayer.app.audio.dsp.ParametricNode
 import com.foamplayer.app.ui.components.FoamGlassCard
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
@@ -125,12 +126,12 @@ private fun AutoEqOverview(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         BasicText(text = stringResource(R.string.eq_tab_autoeq), style = FoamTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
         BasicText(
             text = stringResource(R.string.eq_autoeq_desc),
             style = FoamTheme.typography.caption
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
         AutoEqSelectionBar(
             label = stringResource(R.string.eq_autoeq_database),
@@ -202,10 +203,10 @@ private fun AutoEqOverview(
                 }
             }.orEmpty(),
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
         AutoEqModeRow(mode = state.outputMode, onSet = actions.setOutputMode)
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
 
         val error = state.databaseError ?: state.generateError
         if (error != null) {
@@ -213,7 +214,7 @@ private fun AutoEqOverview(
                 text = error,
                 style = FoamTheme.typography.caption.copy(color = FoamTheme.accentColor)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
         }
 
         AutoEqGenerateButton(
@@ -238,7 +239,7 @@ private fun AutoEqOverview(
                 AutoEqResultCard(generation = generation, mode = state.outputMode, onApply = actions.apply)
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
     }
 }
 
@@ -351,7 +352,7 @@ private fun AutoEqSelectionBar(
                         .clip(RoundedCornerShape(AutoEqBarCorner))
                         .foamSurfaceVariant()
                         .onSizeChanged { barHeight = it.height }
-                        .padding(start = 12.dp, end = 4.dp)
+                        .padding(start = FoamDimens.spacingMedium, end = FoamDimens.spacingTiny)
                         .height(36.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
@@ -374,7 +375,7 @@ private fun AutoEqSelectionBar(
                         }),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(end = 32.dp)
+                            .padding(end = FoamDimens.paddingExtraLarge)
                     )
                     if (text.isEmpty()) {
                         BasicText(
@@ -382,7 +383,7 @@ private fun AutoEqSelectionBar(
                             style = FoamTheme.typography.body.copy(color = FoamTheme.colors.textSecondary),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(end = 32.dp)
+                            modifier = Modifier.padding(end = FoamDimens.paddingExtraLarge)
                         )
                     }
                     // When the text is filled down to at most one possible
@@ -493,7 +494,7 @@ private fun AutoEqDropdown(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 12.dp, top = 8.dp, end = 12.dp, bottom = 2.dp)
+                                    .padding(start = FoamDimens.spacingMedium, top = FoamDimens.spacingSmall, end = FoamDimens.spacingMedium, bottom = 2.dp)
                             )
                         }
                         Row(
@@ -504,7 +505,7 @@ private fun AutoEqDropdown(
                                     indication = ripple(color = FoamTheme.colors.textPrimary),
                                     onClick = { onSelect(option) }
                                 )
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = FoamDimens.spacingMedium, vertical = FoamDimens.spacingSmall),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -662,10 +663,10 @@ private fun AutoEqGenerateButton(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(FoamDimens.buttonRounding))
             .foamSurfaceVariant()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 12.dp)
+            .padding(vertical = FoamDimens.spacingMedium)
             .alpha(if (enabled) 1f else 0.5f),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
@@ -676,7 +677,7 @@ private fun AutoEqGenerateButton(
                 strokeWidth = 2.dp,
                 color = FoamTheme.accentColor
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
         }
         BasicText(
             text = stringResource(if (generating) R.string.eq_autoeq_generating else R.string.eq_autoeq_generate),
@@ -742,7 +743,7 @@ private fun AutoEqResultCard(
                     .fillMaxWidth()
                     .height(56.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
 
             BasicText(
                 text = stringResource(
@@ -758,14 +759,14 @@ private fun AutoEqResultCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(FoamDimens.buttonRounding))
                     .background(FoamTheme.accentColor)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(color = FoamTheme.colors.textPrimary),
                         onClick = onApply
                     )
-                    .padding(vertical = 12.dp),
+                    .padding(vertical = FoamDimens.spacingMedium),
                 contentAlignment = Alignment.Center
             ) {
                 BasicText(
@@ -804,7 +805,7 @@ private fun AutoEqLoading() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp),
+            .padding(vertical = FoamDimens.paddingMedium),
         horizontalArrangement = Arrangement.Center
     ) {
         CircularProgressIndicator(

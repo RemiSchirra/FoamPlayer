@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -66,6 +65,7 @@ import com.foamplayer.app.constants.MediaDensity
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.ui.modals.LocalTrackFoamModalState
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
@@ -77,15 +77,6 @@ import kotlinx.coroutines.launch
 
 /** Opacity applied to auxiliary queue tracks. */
 private const val AuxiliaryAlpha = 0.55f
-
-/**
- * Corner radius of the full player's hero artwork: half the square art's side
- * times the full-player rounding percentage. Flight-start anchor for
- * [playerFlightArtwork]; must stay in sync with TrackHeroPager.
- */
-@Composable
-internal fun fullPlayerArtRadius(): Dp =
-    (LocalConfiguration.current.screenWidthDp.dp - 48.dp) / 2 * FoamTheme.shapes.fullPlayerRounding
 
 /** Fraction of the row width a swipe must cover before the item is dismissed. */
 private const val SwipeDismissThresholdFraction = 0.2f
@@ -255,7 +246,6 @@ fun TrackListItem(
             sharedArtworkBase
                 .playerFlightArtwork(
                     animatedVisibilityScope = animatedVisibilityScope,
-                    fullArtRadius = fullPlayerArtRadius(),
                     pausedArtScale = flightPausedArtScale,
                     immersive = immersiveArt,
                     restArtElevation = MediaItemArtElevation
@@ -534,7 +524,6 @@ fun TrackListItem(
             sharedArtworkBase
                 .playerFlightArtwork(
                     animatedVisibilityScope = animatedVisibilityScope,
-                    fullArtRadius = fullPlayerArtRadius(),
                     pausedArtScale = flightPausedArtScale,
                     immersive = immersiveArt,
                     restArtElevation = MediaItemArtElevation
@@ -642,7 +631,7 @@ fun TrackListItem(
             trailingContent = {
                 // Score indicator: informational only, so taps stay on the row.
                 if (track.score != 0) {
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
                     val (scoreIcon, _) = trackScoreVisual(track.score)
                     Icon(
@@ -660,7 +649,7 @@ fun TrackListItem(
                     exit = fadeOut(animationSpec = tween(FoamMotion.Duration.SWIFT)) +
                             shrinkHorizontally(animationSpec = tween(FoamMotion.Duration.SWIFT))
                 ) {
-                    Spacer(modifier = Modifier.width(12.dp))
+                    Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
                     val dragHandleInteractionSource = remember { MutableInteractionSource() }
                     Column(
@@ -669,8 +658,8 @@ fun TrackListItem(
                                 interactionSource = dragHandleInteractionSource,
                                 indication = null
                             ) {/* Consume the click */}
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(FoamDimens.paddingSmall),
+                        verticalArrangement = Arrangement.spacedBy(FoamDimens.spacingTiny),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         repeat(2) {

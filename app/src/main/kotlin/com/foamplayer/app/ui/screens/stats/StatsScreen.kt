@@ -6,6 +6,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -135,7 +136,7 @@ fun StatsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(top = 16.dp, start = 8.dp, end = 8.dp)
+            .padding(top = FoamDimens.paddingMedium, start = FoamDimens.paddingSmall, end = FoamDimens.paddingSmall)
             .padding(bottom = LocalBottomBarClearance.current)
     ) {
         ScreenTitle(
@@ -154,14 +155,14 @@ fun StatsScreen(
             }
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
         // period chips
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingSmall)
         ) {
             StatsPeriod.entries.forEach { entry ->
                 PeriodChip(
@@ -172,7 +173,7 @@ fun StatsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
         // Only the very first load shows the loading card. Switching period
         // keeps every card and its content in place; the view model emits the
@@ -196,12 +197,12 @@ fun StatsScreen(
                         tint = FoamTheme.colors.textSecondary,
                         modifier = Modifier.size(32.dp)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
                     BasicText(
                         text = stringResource(R.string.stats_empty_title),
                         style = FoamTheme.typography.titleMedium
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
                     BasicText(
                         text = stringResource(R.string.stats_empty_body),
                         style = FoamTheme.typography.caption.copy(textAlign = TextAlign.Center)
@@ -211,7 +212,7 @@ fun StatsScreen(
 
             else -> {
                 // ------------------------------------------------ overview 2x2
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingMedium)) {
                     StatCard(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Rounded.Schedule,
@@ -230,8 +231,8 @@ fun StatsScreen(
                         caption = stringResource(R.string.stats_active_days, state.activeDays)
                     )
                 }
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                Row(horizontalArrangement = Arrangement.spacedBy(FoamDimens.spacingMedium)) {
                     StatCard(
                         modifier = Modifier.weight(1f),
                         icon = Icons.Rounded.MusicNote,
@@ -246,24 +247,24 @@ fun StatsScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
                 // -------------------------------------------- activity chart
                 FoamGlassCard(modifier = Modifier.fillMaxWidth()) {
                     Column {
                         ChartTitle(stringResource(R.string.stats_activity))
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                         StatsActivityChart(buckets = state.timeBuckets)
                     }
                 }
 
                 // ------------------------------------------------ donut chart
                 if (state.topArtists.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
                     FoamGlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             ChartTitle(stringResource(R.string.stats_artists_share))
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val othersLabel = stringResource(R.string.stats_others)
                                 Box(contentAlignment = Alignment.Center) {
@@ -289,7 +290,7 @@ fun StatsScreen(
                                                     .clip(CircleShape)
                                                     .background(slice.color)
                                             )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
                                             BasicText(
                                                 text = slice.label,
                                                 style = FoamTheme.typography.body,
@@ -311,7 +312,7 @@ fun StatsScreen(
 
                 // -------------------------------------------- listening clock
                 if (state.hourHistogram.any { it > 0 }) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
                     FoamGlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             ChartTitle(stringResource(R.string.stats_listening_clock))
@@ -325,7 +326,7 @@ fun StatsScreen(
                                     style = FoamTheme.typography.caption
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                             StatsHourChart(hours = state.hourHistogram)
                         }
                     }
@@ -416,11 +417,11 @@ fun StatsScreen(
 
                 // -------------------------------------------------- top genres
                 if (state.topGenres.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
                     FoamGlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column {
                             ChartTitle(stringResource(R.string.stats_top_genres))
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                             val maxPlays = state.topGenres.maxOf { it.playCount }
                             state.topGenres.forEach { genre ->
                                 GenreBar(genre = genre, maxPlays = maxPlays)
@@ -432,7 +433,7 @@ fun StatsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
     }
 }
 
@@ -449,7 +450,7 @@ private fun PeriodChip(label: String, selected: Boolean, onClick: () -> Unit) {
                 indication = ripple(bounded = true, color = FoamTheme.colors.textPrimary),
                 onClick = onClick
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = FoamDimens.spacingMedium, vertical = FoamDimens.paddingSmall)
     ) {
         BasicText(
             text = label,
@@ -477,7 +478,7 @@ private fun StatCard(
                 tint = FoamTheme.accentColor,
                 modifier = Modifier.size(22.dp)
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
             Column {
                 BasicText(
                     text = value,
@@ -522,7 +523,7 @@ private fun <T> TopSection(
 ) {
     if (items.isEmpty()) return
 
-    Spacer(modifier = Modifier.height(16.dp))
+    Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
     FoamGlassCard(modifier = Modifier.fillMaxWidth()) {
         Column {
             Row(
@@ -532,7 +533,7 @@ private fun <T> TopSection(
                 ChartTitle(title, modifier = Modifier.weight(1f))
                 SeeAllButton(onClick = onSeeAllClick)
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(FoamDimens.spacingSmall))
             items.take(CollapsedListSize).forEachIndexed { index, item ->
                 key(itemKey(item)) {
                     AnimatedRankedRow {
@@ -824,7 +825,7 @@ private fun RankedPlayBadge(count: Int) {
             color = FoamTheme.accentColor,
             fontWeight = FontWeight.Bold
         ),
-        modifier = Modifier.padding(start = 8.dp)
+        modifier = Modifier.padding(start = FoamDimens.paddingSmall)
     )
 }
 
@@ -847,7 +848,7 @@ private fun GenreBar(genre: GenreStat, maxPlays: Int) {
             )
             BasicText(text = "×${genre.playCount}", style = FoamTheme.typography.caption)
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingTiny))
         Box(
             modifier = Modifier
                 .fillMaxWidth()

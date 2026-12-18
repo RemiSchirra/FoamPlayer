@@ -60,15 +60,16 @@ class PlayerPagerEffectMathTest {
     fun `effect specs match the product spec`() {
         assertSpec(PlayerPagerEffect.SLIDE, travel = 1f)
         assertSpec(PlayerPagerEffect.CROSSFADE, travel = 0.5f, opacity = 0f)
-        assertSpec(PlayerPagerEffect.DEPTH, travel = 0.5f, scale = 0.88f, opacity = 0f)
-        assertSpec(PlayerPagerEffect.FLIP, travel = 0.6f, opacity = 0f, rotationY = 90f)
-        assertSpec(PlayerPagerEffect.CUBE, travel = 0.6f, opacity = 0f, rotationY = -90f)
+        assertSpec(PlayerPagerEffect.DEPTH, travel = 0.6f, scale = 0.7f, opacity = 0f)
+        assertSpec(PlayerPagerEffect.FLIP, travel = 0.6f, opacity = 0f, rotationY = -90f)
+        assertSpec(PlayerPagerEffect.CUBE, travel = 0.6f, scale = 0.7f, opacity = 0f, rotationY = 90f)
         assertSpec(
             PlayerPagerEffect.TILT,
-            travel = 0.8f,
+            travel = 0.87f,
+            scale = 0.88f,
             opacity = 0f,
-            rotationY = 20f,
-            rotationX = 10f
+            rotationY = -30f,
+            rotationX = 15f
         )
     }
 
@@ -137,9 +138,9 @@ class PlayerPagerEffectMathTest {
             ).value,
             1e-3f
         )
-        // 80% -> 320dp slot.
+        // 87% -> 348dp slot.
         assertEquals(
-            -80f,
+            -52f,
             PlayerPagerEffectMath.pageSpacing(
                 pageWidth,
                 slideSpacing,
@@ -265,27 +266,43 @@ class PlayerPagerEffectMathTest {
         assertEquals(min, PlayerPagerEffectMath.layer(PlayerPagerEffect.DEPTH, 1f).scale, 1e-6f)
         assertEquals(1f, PlayerPagerEffectMath.layer(PlayerPagerEffect.DEPTH, 0f).scale, 1e-6f)
         assertEquals(
-            0.94f,
+            0.85f,
             PlayerPagerEffectMath.layer(PlayerPagerEffect.DEPTH, 0.5f).scale,
             1e-6f
         )
     }
 
     @Test
-    fun `only depth scales`() {
-        for (effect in PlayerPagerEffect.entries.filter { it != PlayerPagerEffect.DEPTH }) {
+    fun `depth cube and tilt scale to their targets and the rest keep 1f`() {
+        for (effect in listOf(
+            PlayerPagerEffect.SLIDE,
+            PlayerPagerEffect.CROSSFADE,
+            PlayerPagerEffect.FLIP
+        )) {
             assertEquals(1f, PlayerPagerEffectMath.layer(effect, 0f).scale, 1e-6f)
             assertEquals(1f, PlayerPagerEffectMath.layer(effect, 1f).scale, 1e-6f)
+        }
+        for (effect in listOf(
+            PlayerPagerEffect.DEPTH,
+            PlayerPagerEffect.CUBE,
+            PlayerPagerEffect.TILT
+        )) {
+            assertEquals(
+                "$effect target scale at full separation",
+                effect.spec.targetScale,
+                PlayerPagerEffectMath.layer(effect, 1f).scale,
+                1e-6f
+            )
         }
     }
 
     // -------------------------------------------------------------------- 3D effects
 
     @Test
-    fun `flip reaches 90 degrees toward the centre and mirrors per side`() {
-        assertEquals(90f, PlayerPagerEffectMath.layer(PlayerPagerEffect.FLIP, 1f).rotationY, 1e-6f)
-        assertEquals(-90f, PlayerPagerEffectMath.layer(PlayerPagerEffect.FLIP, -1f).rotationY, 1e-6f)
-        assertEquals(45f, PlayerPagerEffectMath.layer(PlayerPagerEffect.FLIP, 0.5f).rotationY, 1e-6f)
+    fun `flip turns away from the centre and mirrors per side`() {
+        assertEquals(-90f, PlayerPagerEffectMath.layer(PlayerPagerEffect.FLIP, 1f).rotationY, 1e-6f)
+        assertEquals(90f, PlayerPagerEffectMath.layer(PlayerPagerEffect.FLIP, -1f).rotationY, 1e-6f)
+        assertEquals(-45f, PlayerPagerEffectMath.layer(PlayerPagerEffect.FLIP, 0.5f).rotationY, 1e-6f)
         assertEquals(0f, PlayerPagerEffectMath.layer(PlayerPagerEffect.FLIP, 0f).rotationY, 1e-6f)
     }
 
@@ -302,10 +319,10 @@ class PlayerPagerEffectMathTest {
     }
 
     @Test
-    fun `tilt yaw is 20 degrees and pitch is 10 degrees at full separation`() {
-        assertEquals(20f, PlayerPagerEffectMath.layer(PlayerPagerEffect.TILT, 1f).rotationY, 1e-6f)
-        assertEquals(-20f, PlayerPagerEffectMath.layer(PlayerPagerEffect.TILT, -1f).rotationY, 1e-6f)
-        assertEquals(10f, PlayerPagerEffectMath.layer(PlayerPagerEffect.TILT, 1f).rotationX, 1e-6f)
+    fun `tilt yaws 30 degrees and pitches 15 degrees at full separation`() {
+        assertEquals(-30f, PlayerPagerEffectMath.layer(PlayerPagerEffect.TILT, 1f).rotationY, 1e-6f)
+        assertEquals(30f, PlayerPagerEffectMath.layer(PlayerPagerEffect.TILT, -1f).rotationY, 1e-6f)
+        assertEquals(15f, PlayerPagerEffectMath.layer(PlayerPagerEffect.TILT, 1f).rotationX, 1e-6f)
         assertEquals(0f, PlayerPagerEffectMath.layer(PlayerPagerEffect.TILT, 0f).rotationX, 1e-6f)
     }
 

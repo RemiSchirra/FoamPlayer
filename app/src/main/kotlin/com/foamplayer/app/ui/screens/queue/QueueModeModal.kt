@@ -250,7 +250,7 @@ internal fun QueueModeModalOverlay(
 
 /**
  * The dialog card, styled after the parametric EQ's node dialogs: flat surface,
- * item rounding, one icon+label row per mode, the active one ringed with an
+ * modal rounding (FoamBottomModal's cornerRadiusLarge), one icon+label row per
  * accent check (the icon and label stay text-primary). Each row's ripple is
  * clipped to a rounded rectangle inset from the card's edges, so it reads as a
  * button instead of bleeding across the whole card. Tapping a row applies it
@@ -265,7 +265,7 @@ private fun QueueModeModalCard(
     Column(
         modifier = Modifier
             .width(QueueModeModalWidth)
-            .clip(RoundedCornerShape(FoamDimens.itemRounding))
+            .clip(RoundedCornerShape(FoamDimens.cornerRadiusMedium))
             .foamSurface()
             .padding(vertical = FoamDimens.spacingSmall)
     ) {

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -86,7 +85,7 @@ fun PlayerSettingsScreen(
                 Column(
                     modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
                 ) {
-                    BasicText(text = stringResource(R.string.behaviour), style = FoamTheme.typography.titleMedium)
+                    SettingsSectionTitle(text = stringResource(R.string.behaviour))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
                         FoamSwitchItem(
@@ -105,8 +104,7 @@ fun PlayerSettingsScreen(
                     Column(
                         modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
                     ) {
-                        BasicText(text = stringResource(R.string.visuals), style = FoamTheme.typography.titleMedium)
-                        BasicText(text = stringResource(R.string.player_mode_desc), style = FoamTheme.typography.body)
+                        SettingsSectionTitle(text = stringResource(R.string.visuals))
                     }
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     PlayerModePicker(
@@ -117,93 +115,102 @@ fun PlayerSettingsScreen(
                         }
                     )
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                    Column(
-                        modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
+                    FoamCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = FoamDimens.paddingMedium)
                     ) {
-                        FoamCard(modifier = Modifier.fillMaxWidth()) {
-                            Column {
-                                FoamSwitchItem(
-                                    title = stringResource(R.string.animate_seek_bar),
-                                    description = stringResource(R.string.animate_seek_bar_desc),
-                                    checked = isAnimateSeekBarEnabled,
-                                    onCheckedChange = { viewModel.setAnimateSeekBarEnabled(it) }
-                                )
-                                AnimatedVisibility(
-                                    visible = playerMode == PlayerMode.IMMERSIVE,
-                                    enter = enterTransition,
-                                    exit = exitTransition
-                                ) {
-                                    Column {
-                                        SettingsSectionDivider()
-                                        FoamSwitchItem(
-                                            title = stringResource(R.string.animated_cover),
-                                            description = stringResource(R.string.animated_cover_desc),
-                                            checked = isAnimatedCoverEnabled,
-                                            onCheckedChange = {
-                                                animateChanges = true
-                                                viewModel.setAnimatedCoverEnabled(it)
-                                            }
-                                        )
-                                        AnimatedVisibility(
-                                            visible = isAnimatedCoverEnabled,
-                                            enter = enterTransition,
-                                            exit = exitTransition
-                                        ) {
-                                            Column {
-                                                SettingsSectionDivider()
-                                                FoamSwitchItem(
-                                                    title = stringResource(R.string.animated_cover_mobile_data),
-                                                    description = stringResource(R.string.animated_cover_mobile_data_desc),
-                                                    checked = isAnimatedCoverAllowMobileData,
-                                                    onCheckedChange = { viewModel.setAnimatedCoverAllowMobileData(it) }
-                                                )
-                                            }
+                        Column {
+                            FoamSwitchItem(
+                                title = stringResource(R.string.animate_seek_bar),
+                                description = stringResource(R.string.animate_seek_bar_desc),
+                                checked = isAnimateSeekBarEnabled,
+                                onCheckedChange = { viewModel.setAnimateSeekBarEnabled(it) }
+                            )
+                            AnimatedVisibility(
+                                visible = playerMode == PlayerMode.IMMERSIVE,
+                                enter = enterTransition,
+                                exit = exitTransition
+                            ) {
+                                Column {
+                                    SettingsSectionDivider()
+                                    FoamSwitchItem(
+                                        title = stringResource(R.string.animated_cover),
+                                        description = stringResource(R.string.animated_cover_desc),
+                                        checked = isAnimatedCoverEnabled,
+                                        onCheckedChange = {
+                                            animateChanges = true
+                                            viewModel.setAnimatedCoverEnabled(it)
+                                        }
+                                    )
+                                    AnimatedVisibility(
+                                        visible = isAnimatedCoverEnabled,
+                                        enter = enterTransition,
+                                        exit = exitTransition
+                                    ) {
+                                        Column {
+                                            SettingsSectionDivider()
+                                            FoamSwitchItem(
+                                                title = stringResource(R.string.animated_cover_mobile_data),
+                                                description = stringResource(R.string.animated_cover_mobile_data_desc),
+                                                checked = isAnimatedCoverAllowMobileData,
+                                                onCheckedChange = { viewModel.setAnimatedCoverAllowMobileData(it) }
+                                            )
                                         }
                                     }
                                 }
                             }
+                            SettingsSectionDivider()
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                            FoamEnumItem(
+                                title = stringResource(R.string.seek_bar_style),
+                                description = stringResource(R.string.seek_bar_style_desc),
+                                options = SeekBarStyle.entries.toTypedArray(),
+                                selectedOption = seekBarStyle,
+                                onOptionSelected = { viewModel.setSeekBarStyle(it) },
+                                getLabel = { style ->
+                                    when (style) {
+                                        SeekBarStyle.NORMAL -> stringResource(R.string.seek_bar_style_normal)
+                                        SeekBarStyle.WAVEFORM -> stringResource(R.string.seek_bar_style_waveform)
+                                    }
+                                },
+                                inactiveChipColor = FoamTheme.tintedSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                            SettingsSectionDivider()
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                            FoamEnumItem(
+                                title = stringResource(R.string.pager_effect),
+                                description = stringResource(R.string.pager_effect_desc),
+                                options = PlayerPagerEffect.entries.toTypedArray(),
+                                selectedOption = playerPagerEffect,
+                                onOptionSelected = { viewModel.setPlayerPagerEffect(it) },
+                                getLabel = { effect ->
+                                    when (effect) {
+                                        PlayerPagerEffect.SLIDE -> stringResource(R.string.pager_effect_slide)
+                                        PlayerPagerEffect.CROSSFADE -> stringResource(R.string.pager_effect_crossfade)
+                                        PlayerPagerEffect.DEPTH -> stringResource(R.string.pager_effect_depth)
+                                        PlayerPagerEffect.FLIP -> stringResource(R.string.pager_effect_flip)
+                                        PlayerPagerEffect.CUBE -> stringResource(R.string.pager_effect_cube)
+                                        PlayerPagerEffect.TILT -> stringResource(R.string.pager_effect_tilt)
+                                    }
+                                },
+                                inactiveChipColor = FoamTheme.tintedSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                            SettingsSectionDivider()
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
+                            FoamEnumItem(
+                                title = stringResource(R.string.marquee_title),
+                                description = stringResource(R.string.marquee_desc),
+                                options = MarqueeMode.entries.toTypedArray(),
+                                selectedOption = marqueeMode,
+                                onOptionSelected = { viewModel.setMarqueeMode(it) },
+                                getLabel = { it.label },
+                                inactiveChipColor = FoamTheme.tintedSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                         }
-                        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                        FoamEnumItem(
-                            title = stringResource(R.string.seek_bar_style),
-                            description = stringResource(R.string.seek_bar_style_desc),
-                            options = SeekBarStyle.entries.toTypedArray(),
-                            selectedOption = seekBarStyle,
-                            onOptionSelected = { viewModel.setSeekBarStyle(it) },
-                            getLabel = { style ->
-                                when (style) {
-                                    SeekBarStyle.NORMAL -> stringResource(R.string.seek_bar_style_normal)
-                                    SeekBarStyle.WAVEFORM -> stringResource(R.string.seek_bar_style_waveform)
-                                }
-                            }
-                        )
-                        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                        FoamEnumItem(
-                            title = stringResource(R.string.pager_effect),
-                            description = stringResource(R.string.pager_effect_desc),
-                            options = PlayerPagerEffect.entries.toTypedArray(),
-                            selectedOption = playerPagerEffect,
-                            onOptionSelected = { viewModel.setPlayerPagerEffect(it) },
-                            getLabel = { effect ->
-                                when (effect) {
-                                    PlayerPagerEffect.SLIDE -> stringResource(R.string.pager_effect_slide)
-                                    PlayerPagerEffect.CROSSFADE -> stringResource(R.string.pager_effect_crossfade)
-                                    PlayerPagerEffect.DEPTH -> stringResource(R.string.pager_effect_depth)
-                                    PlayerPagerEffect.FLIP -> stringResource(R.string.pager_effect_flip)
-                                    PlayerPagerEffect.CUBE -> stringResource(R.string.pager_effect_cube)
-                                    PlayerPagerEffect.TILT -> stringResource(R.string.pager_effect_tilt)
-                                }
-                            }
-                        )
-                        Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
-                        FoamEnumItem(
-                            title = stringResource(R.string.marquee_title),
-                            description = stringResource(R.string.marquee_desc),
-                            options = MarqueeMode.entries.toTypedArray(),
-                            selectedOption = marqueeMode,
-                            onOptionSelected = { viewModel.setMarqueeMode(it) },
-                            getLabel = { it.label }
-                        )
                     }
                     Spacer(modifier = Modifier.height(FoamDimens.spacingLarge))
                 }
@@ -213,7 +220,7 @@ fun PlayerSettingsScreen(
                 Column(
                     modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)
                 ) {
-                    BasicText(text = stringResource(R.string.interface_rounding), style = FoamTheme.typography.titleMedium)
+                    SettingsSectionTitle(text = stringResource(R.string.interface_rounding))
                     Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                     FoamCard(modifier = Modifier.fillMaxWidth()) {
                         Column {

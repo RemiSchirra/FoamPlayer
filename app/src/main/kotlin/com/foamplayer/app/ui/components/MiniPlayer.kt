@@ -3,16 +3,9 @@ package com.foamplayer.app.ui.components
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.EaseOut
-import androidx.compose.animation.core.EaseOutCubic
-import androidx.compose.animation.core.EaseOutExpo
-import androidx.compose.animation.core.EaseOutQuad
-import androidx.compose.animation.core.EaseOutQuart
 import androidx.compose.animation.core.EaseOutQuint
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -40,26 +33,23 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
@@ -68,15 +58,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.round
-import androidx.compose.ui.util.lerp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.foamplayer.app.R
@@ -84,12 +67,19 @@ import com.foamplayer.app.audio.engine.PlaybackState
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.data.settings.MarqueeMode
+import com.foamplayer.app.ui.navigation.LocalNavBarBackdrop
+import com.foamplayer.app.ui.navigation.LocalNavBarShader
 import com.foamplayer.app.ui.navigation.NavBarDimens
+import com.foamplayer.app.ui.navigation.drawShaderSurface
 import com.foamplayer.app.ui.screens.player.PlayerDimens
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
+import com.foamplayer.app.ui.theme.LocalAccentTintState
+import com.foamplayer.app.ui.theme.LocalMiniPlayerRoundingPreview
+import com.foamplayer.app.ui.theme.LocalNavBarRoundingPreview
+import com.foamplayer.app.ui.theme.SurfaceVariantAccentTint
 import com.foamplayer.app.ui.theme.foamSurface
-import com.foamplayer.app.ui.theme.foamSurfaceVariant
 import com.foamplayer.app.ui.utils.AlbumArtPaletteCache
 import com.foamplayer.app.ui.utils.pressShrink
 import com.foamplayer.app.ui.utils.rememberPausedArtScale
@@ -102,6 +92,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+
+// Attached navbar art shrink: the mini player's artwork follows the bar's
+// rounding so it clears the fully-round end of the bar — full size through
+// AttachedNavArtShrinkStart rounding, then linearly down to
+// AttachedNavArtMinScale at 100%, anchored at the image's right edge (via the
+// center-pivot translation in the art's layer). Internal: the full player's
+// hero art (the mini pair's other endpoint) departs from this exact rest look
+// when the player opens, and relaxes back into it when it closes (see
+// TrackHeroPager).
+internal const val AttachedNavArtShrinkStart = 0.5f
+internal const val AttachedNavArtMinScale = 0.85f
+
+/**
+ * The attached-navbar art shrink for a given navbar [rounding] (0..1). The ONE
+ * definition shared by the mini player's art layer and the full player's hero
+ * art (the flight's other endpoint): the two must agree at every rounding, or
+ * the art pops on the open/close flight's first/last frame.
+ */
+internal fun attachedNavArtShrinkScale(rounding: Float): Float =
+    1f - (1f - AttachedNavArtMinScale) *
+            ((rounding - AttachedNavArtShrinkStart) / (1f - AttachedNavArtShrinkStart))
+                .coerceIn(0f, 1f)
 
 /**
  * A distant jump in progress: while the pager slides one page to [viaPage],
@@ -262,16 +274,12 @@ private fun MiniPlayerProgressSlider(
     FoamSlider(
         value = { dragValue ?: seekBarProgress.progress },
         onValueChange = { new ->
-            // A fresh manual drag always wins over any settle tween in flight.
             seekBarProgress.onDragging()
             dragValue = new
         },
         trackHeight = 4.dp,
         activeColor = activeColor,
-        // Tint-aware one-shot read: the track must match the tinted card it
-        // sits on. The slider scope already reads the accent (activeColor
-        // above), so this adds no recomposition beyond what already happens.
-        inactiveColor = FoamTheme.tintedSurface,
+        inactiveColor = activeColor.copy(alpha = 0.4f),
         growFactor = 1f,
         modifier = modifier.onSeekBarReleased {
             val released = dragValue
@@ -287,83 +295,80 @@ private fun MiniPlayerProgressSlider(
     )
 }
 
-/** Gap between the expanded container and the top of the flying artwork. */
-private val ExpandedTopInset = 32.dp
 
 /**
- * Card background of the mini player. At [expansion] 0 it is the card; at 1 it
- * spans the window sideways and down to the bottom edge. Its top follows the
- * flying artwork ([artTop], root pixels, NaN when unknown) with a gap that grows
- * from [topInset] to [ExpandedTopInset].
+ * Card background of the mini player: a rounded surface matching the card's
+ * bounds, carrying its elevation shadow.
  *
- * The layer is window-sized and shaped by a clip outline computed in the draw
- * phase, so it tracks the artwork in the same frame and never recomposes. It
- * applies [opacity] itself: a fade on an ancestor would clip it to the card.
+ * It applies [opacity] itself so the player-open fade covers the surface too
+ * (a fade on an ancestor would leave the surface opaque behind the card).
+ *
+ * With a navbar shader plugin selected, the surface renders through the
+ * plugin's shader too — the same backdrop composite the navbar surface
+ * samples, cropped to the card rect — replacing the solid color. The solid
+ * look stays as the fallback.
  */
 @Composable
 private fun MiniPlayerContainer(
-    radius: Dp,
-    topInset: Dp,
-    expansion: () -> Float,
+    liveRadius: () -> Dp,
     opacity: () -> Float,
-    artTop: () -> Float,
     modifier: Modifier = Modifier
 ) {
-    var card by remember { mutableStateOf(IntRect.Zero) }
-    var rootSize by remember { mutableStateOf(IntSize.Zero) }
-    val density = LocalDensity.current
-    val radiusPx = with(density) { radius.toPx() }
-    val insetPx = with(density) { topInset.toPx() }
-    val expandedInsetPx = with(density) { ExpandedTopInset.toPx() }
-    val elevationPx = with(density) { 8.dp.toPx() }
+    var cardPosition by remember { mutableStateOf(Offset.Zero) }
+    val elevationPx = with(LocalDensity.current) { 8.dp.toPx() }
+
+    // Navbar shader look: when a navbar plugin is selected, the card's
+    // container renders through the plugin's shader as well. Chrome-less
+    // shaders are skipped (the element would come out empty), so the solid
+    // look stays.
+    val shaderState = LocalNavBarShader.current
+    val shaderWorlds = LocalNavBarBackdrop.current
+    val shaderActive = shaderState != null && shaderWorlds != null &&
+            shaderState.canRenderSurfaceShader
+    // The shader contract's surface color: the app's surfaceVariant, not
+    // tinted (read in composition; drawBehind is not composable).
+    val shaderSurfaceColor = FoamTheme.colors.surfaceVariant
+    // The recorded chrome composite's base: the plain theme background.
+    val compositeBase = FoamTheme.colors.background
+    val accentTint = LocalAccentTintState.current
+    val shaderSurfaceLayer = rememberGraphicsLayer()
 
     Box(
         modifier = modifier
-            .onGloballyPositioned {
-                card = IntRect(it.positionInRoot().round(), it.size)
-                rootSize = it.findRootCoordinates().size
-            }
-            .layout { measurable, constraints ->
-                val size = if (rootSize == IntSize.Zero) {
-                    IntSize(constraints.maxWidth, constraints.maxHeight)
-                } else rootSize
-                val placeable = measurable.measure(Constraints.fixed(size.width, size.height))
-                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
-            }
+            .onGloballyPositioned { cardPosition = it.positionInRoot() }
             .graphicsLayer {
-                val t = expansion()
-                val ready = rootSize != IntSize.Zero
-                val left = card.left.toFloat()
-                val top = card.top.toFloat()
-                val art = artTop()
-                val flyingTop = when {
-                    t == 0f -> top
-                    art.isNaN() -> lerp(top, 0f, t)
-                    else -> minOf(top, art - lerp(insetPx, expandedInsetPx, t))
-                }
-                val rect = RoundRect(
-                    left = lerp(left, 0f, t),
-                    top = flyingTop,
-                    right = lerp(card.right.toFloat(), rootSize.width.toFloat(), t),
-                    bottom = lerp(card.bottom.toFloat(), rootSize.height.toFloat(), t),
-                    cornerRadius = CornerRadius(lerp(radiusPx, 0f, t))
-                )
-                translationX = if (ready) -left else 0f
-                translationY = if (ready) -top else 0f
-                alpha = opacity()
-                shadowElevation = elevationPx * (1f - t)
+                shape = RoundedCornerShape(liveRadius())
                 clip = true
-                shape = object : Shape {
-                    override fun createOutline(
-                        size: Size,
-                        layoutDirection: LayoutDirection,
-                        density: Density
-                    ): Outline = Outline.Rounded(
-                        if (ready) rect else RoundRect(0f, 0f, size.width, size.height, rect.topLeftCornerRadius)
+                alpha = opacity()
+                shadowElevation = if (shaderActive) 0f else elevationPx
+            }
+            .drawBehind {
+                if (shaderState != null && shaderWorlds != null && shaderActive &&
+                    opacity() > 0.001f
+                ) {
+                    drawShaderSurface(
+                        worlds = shaderWorlds,
+                        shaderState = shaderState,
+                        surfaceLayer = shaderSurfaceLayer,
+                        localLeft = 0f,
+                        localTop = 0f,
+                        width = size.width,
+                        height = size.height,
+                        radiusPx = liveRadius().toPx(),
+                        blurPx = shaderState.pipelineBlurPx(shaderState.surfaceShader),
+                        alpha = 1f,
+                        rootCropOffset = cardPosition,
+                        accentColor = accentTint.color,
+                        surfaceColor = shaderSurfaceColor,
+                        compositeBaseColor = compositeBase
+                    )
+                } else {
+                    // Default solid look; also the shader look's fallback.
+                    drawRect(
+                        color = accentTint.resolve(shaderSurfaceColor, SurfaceVariantAccentTint)
                     )
                 }
             }
-            .foamSurfaceVariant()
     )
 }
 
@@ -386,8 +391,10 @@ fun MiniPlayer(
     marqueeMode: MarqueeMode = MarqueeMode.PING_PONG,
     skipTrackChangeAnimation: Boolean = false,
     showContainer: Boolean = true,
-    /** Expand the card to the window and fade while the player is open; the host then must not fade this composable itself. */
-    expandContainer: Boolean = false,
+    /** Whether the card is attached to the nav bar (ATTACHED mode): the artwork
+     *  then follows the navbar rounding's shrink so it clears the bar's
+     *  fully-round end (see AttachedNavArtShrinkStart). */
+    isAttachedToNavBar: Boolean = false,
     fallbackPlaybackState: PlaybackState? = null,
     /** Whether the app accent derives from album art; see the pager color effect below. */
     isAutomaticColorEnabled: Boolean = true,
@@ -578,14 +585,6 @@ fun MiniPlayer(
         }
     }
 
-    // Keep the app-wide backdrop in lockstep with the pager, including while
-    // the finger is still dragging between two tracks. The page -> art mapping
-    // mirrors the pager content (jump override, then the departing track still
-    // pinned on its page, then the real queue): when a list pick replaces the
-    // queue, the page we are on keeps showing the OLD track's art until the
-    // slide runs, instead of cutting to whatever the new queue has at that page.
-    // Discrete cuts that still slip through are crossfaded by the backdrop
-    // itself (see BackdropCrossfadeDriver in FoamNavBackdrops.kt).
     LaunchedEffect(pagerState) {
         snapshotFlow {
             val jump = pendingJump
@@ -625,13 +624,6 @@ fun MiniPlayer(
         // Taking the token first turns a superseded run's `finally` into a no-op.
         val myToken = ++pagerSyncState.activeToken
 
-        // The user's finger (or the fling it just launched) owns the pager right now.
-        // The engine reports the track of a previous swipe with some delay; if that report
-        // lands while a second swipe is under way, syncing here would animate the pager back
-        // to the first swipe's page and cancel the second swipe. So wait until the pager has
-        // really stopped. The swipe's own settle (see the settledPage effect) then asks the
-        // engine for wherever the user actually ended up, which makes this sync pointless;
-        // it only still runs when the gesture ended on the page it started from.
         if (isDragged || pagerSyncState.userScrolling) {
             pendingJump = null
             pageShadow.inFlight = null
@@ -743,12 +735,6 @@ fun MiniPlayer(
         }
     }
 
-    // Commit the track change only once the finger actually releases — well
-    // before the pager's fling-to-settle visually finishes. Gating on
-    // `isDragged` going false (rather than on `targetPage` directly) matters:
-    // PagerState.targetPage already reflects its predicted destination while
-    // the finger is still down, so collecting it directly fired the commit
-    // mid-drag instead of on release.
     LaunchedEffect(pagerState) {
         snapshotFlow { isDragged to pagerState.isScrollInProgress }
             .collect { (dragged, scrolling) ->
@@ -756,16 +742,27 @@ fun MiniPlayer(
                 else if (!scrolling) pagerSyncState.userScrolling = false
             }
     }
+    var swipeCommitted by remember { mutableStateOf(false) }
     LaunchedEffect(pagerState) {
-        snapshotFlow { isDragged }
-            .collect { dragging ->
-                if (!dragging &&
-                    pendingJump == null &&
-                    pagerState.targetPage != latestCurrentIndex &&
-                    pagerState.targetPage in latestQueue.indices
-                ) {
-                    seekBarProgress.onTrackChangeCommitted(animated = latestIsAnimateSeekBarEnabled)
+        snapshotFlow { isDragged to pagerState.targetPage }
+            .collect { (dragging, targetPage) ->
+                if (dragging) {
+                    // A new gesture re-arms the commit for its own release.
+                    swipeCommitted = false
+                    return@collect
                 }
+                if (swipeCommitted ||
+                    pendingJump != null ||
+                    pagerSyncState.isSyncing ||
+                    targetPage !in latestQueue.indices ||
+                    targetPage == latestCurrentIndex ||
+                    (latestLoopModel.isGhostPage(targetPage) &&
+                            latestLoopModel.ghostTwinPage(targetPage) == latestCurrentIndex)
+                ) {
+                    return@collect
+                }
+                swipeCommitted = true
+                seekBarProgress.onTrackChangeCommitted(animated = latestIsAnimateSeekBarEnabled)
             }
     }
 
@@ -798,9 +795,9 @@ fun MiniPlayer(
 
         if (settled != latestCurrentIndex) {
             seekBarProgress.onTrackChangeApplied()
-            // Keep the swipe direction: a swipe back must walk further back
-            // past tracks that failed to load.
             onSkipToTrack(real, settled > latestCurrentIndex)
+        } else {
+            seekBarProgress.onTrackChangeApplied()
         }
     }
 
@@ -829,25 +826,21 @@ fun MiniPlayer(
     val fullRoundingPercent = FoamTheme.shapes.fullPlayerRounding
 
     val miniImageRadius = (miniImageSize / 2) * miniRoundingPercent
-    val fullImageRadius = (fullImageSize / 2) * fullRoundingPercent
 
-    val animatedCornerRadius by animatedVisibilityScope.transition.animateDp(label = "miniCornerRadius") { enterExitState ->
-        if (enterExitState == EnterExitState.Visible) {
-            miniImageRadius
-        } else {
-            fullImageRadius
-        }
-    }
+    // Attached navbar: the artwork shrinks with the bar's rounding to clear the
+    // bar's fully-round end — full size through AttachedNavArtShrinkStart, then
+    // linearly down to AttachedNavArtMinScale at 100%. The committed rounding is
+    // captured here; the settings screen's live preview (see
+    // NavBarRoundingPreviewState) is read inside the art's layer block below, so
+    // a rounding drag rescales the artwork in realtime, draw-only — the same
+    // deferred-read mechanism as the bar's press shrink (see NavBarShrinkState).
+    val navRoundingPreview = LocalNavBarRoundingPreview.current
+    val committedNavRounding = FoamTheme.shapes.navBarRounding
 
     val animatedArtElevationFraction by animatedVisibilityScope.transition.animateFloat(label = "miniArtElevation") { enterExitState ->
         if (enterExitState == EnterExitState.Visible) 0f else 1f
     }
 
-    val hiddenByPlayer = { state: EnterExitState -> expandContainer && state != EnterExitState.Visible }
-    val containerExpansion = animatedVisibilityScope.transition.animateFloat(
-        transitionSpec = { FoamMotion.Spec.sharedElementFlight },
-        label = "miniContainerExpansion"
-    ) { state -> if (hiddenByPlayer(state)) 1f else 0f }
     val visibilityAlphaState = animatedVisibilityScope.transition.animateFloat(
         transitionSpec = {
             if (targetState == EnterExitState.Visible) {
@@ -860,29 +853,60 @@ fun MiniPlayer(
             }
         },
         label = "miniVisibilityAlpha"
-    ) { state -> if (hiddenByPlayer(state)) 0f else 1f }
+    ) { state -> if (state == EnterExitState.Visible) 1f else 0f }
     val visibilityAlpha = { visibilityAlphaState.value }
-    var flyingArtTop by remember { mutableFloatStateOf(Float.NaN) }
 
     val heroPausedArtScale by rememberPausedArtScale(
         playbackState.isPlaying || playbackState.isPlaybackRequested
     )
 
+    // Attached navbar shrink of the art's LAYOUT size (1f when not attached). Read
+    // from layout/draw lambdas only, so a settings rounding drag stays recomposition-free.
+    // The mode and committed rounding go through State, read INSIDE the measure/draw
+    // lambdas: a plain captured value left the pager page's layout stale when the
+    // navbar mode changed in settings (it only corrected on the next open/close).
+    val attachedState = rememberUpdatedState(isAttachedToNavBar)
+    val committedRoundingState = rememberUpdatedState(committedNavRounding)
+    val navShrink: () -> Float = {
+        if (attachedState.value) {
+            attachedNavArtShrinkScale(
+                navRoundingPreview.navBarRounding?.let { it / 100f }
+                    ?: committedRoundingState.value
+            )
+        } else 1f
+    }
+
     val containerPadding = NavBarDimens.MiniPlayerContainerPadding
     val containerRadius = miniImageRadius + containerPadding
+
+    // The image's corner radius, read as State INSIDE the art's layer block
+    // below: the settings screen's live preview (see
+    // MiniPlayerRoundingPreviewState) and the committed rounding are deferred
+    // reads there, so a rounding drag updates the corners in realtime,
+    // draw-only — the same mechanism as navShrink above. A plain captured Dp
+    // re-captured the new value on recomposition, but nothing invalidated the
+    // art's draw, so the corners stayed stale until the next open/close flight
+    // forced a redraw.
+    val miniRoundingPreview = LocalMiniPlayerRoundingPreview.current
+    val committedMiniRoundingState = rememberUpdatedState(miniRoundingPercent)
+    val committedFullRoundingState = rememberUpdatedState(fullRoundingPercent)
+    val liveMiniRounding: () -> Float = {
+        miniRoundingPreview.miniPlayerRounding?.let { it / 100f }
+            ?: committedMiniRoundingState.value
+    }
+    val liveContainerRadius: () -> Dp = {
+        (miniImageSize / 2) * liveMiniRounding() + containerPadding
+    }
 
     with(sharedTransitionScope) {
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = NavBarDimens.MiniPlayerCardVerticalPadding)
+                .padding(horizontal = FoamDimens.spacingMedium, vertical = NavBarDimens.MiniPlayerCardVerticalPadding)
         ) {
             if (showContainer) {
                 MiniPlayerContainer(
-                    radius = containerRadius,
-                    topInset = containerPadding,
-                    artTop = { flyingArtTop },
-                    expansion = { containerExpansion.value },
+                    liveRadius = liveContainerRadius,
                     opacity = visibilityAlpha,
                     modifier = Modifier.matchParentSize()
                 )
@@ -951,77 +975,100 @@ fun MiniPlayer(
                                 // the art box on the tag state forces a fresh composition identity,
                                 // so the entry always (re-)registers.
                                 key(artSharedState) {
+                                    // Fixed slot: the title column never shifts. The art sits
+                                    // inside it pinned to the right edge, its layout size shrunk
+                                    // by the navbar rounding (live preview read at measure time).
                                     Box(
-                                        modifier = Modifier
-                                            .size(miniImageSize)
-                                            .then(
-                                                if (artSharedState != null) {
-                                                    Modifier
-                                                        .sharedElement(
-                                                            artSharedState,
-                                                            animatedVisibilityScope = animatedVisibilityScope
-                                                        )
-                                                        .graphicsLayer { alpha = sharedArtFlightAlpha() }
-                                                } else Modifier
-                                            )
-                                            .then(
-                                                if (artSharedState != null) {
-                                                    Modifier.onGloballyPositioned {
-                                                        flyingArtTop = it.positionInRoot().y
-                                                    }
-                                                } else Modifier
-                                            )
-                                            .graphicsLayer {
-                                                val artTransition = animatedVisibilityScope.transition
-                                                shape = RoundedCornerShape(
-                                                    if (artTransition.currentState == artTransition.targetState) {
-                                                        miniImageRadius
-                                                    } else {
-                                                        animatedCornerRadius
-                                                    }
-                                                )
-                                                clip = true
-                                                val scale =
-                                                    1f + (heroPausedArtScale - 1f) * animatedArtElevationFraction
-                                                scaleX = scale
-                                                scaleY = scale
-                                                shadowElevation = if (!isImmersiveEnabled && useSharedElements && isSettledCurrentTrackPage) {
-                                                    PlayerDimens.fullPlayerArtElevation.toPx() * animatedArtElevationFraction
-                                                } else {
-                                                    0f
-                                                }
-                                            }
-                                            .foamSurface(),
-                                        contentAlignment = Alignment.Center
+                                        modifier = Modifier.size(miniImageSize),
+                                        contentAlignment = Alignment.CenterEnd
                                     ) {
-                                        if (pageTrack.albumArtPath != null) {
-                                            val albumArtRequest = remember(pageTrack.albumArtPath) {
-                                                ImageRequest.Builder(context)
-                                                    .data(EmbeddedAlbumArt(pageTrack.albumArtPath.toUri()))
-                                                    .size(AlbumArtRequestSize)
-                                                    .placeholderMemoryCacheKey(
-                                                        albumArtMemoryCacheKey(pageTrack.albumArtPath)
+                                        Box(
+                                            modifier = Modifier
+                                                .layout { measurable, constraints ->
+                                                    val shrink = navShrink()
+                                                    val side = (miniImageSize.roundToPx() * shrink).roundToInt()
+                                                    val p = measurable.measure(Constraints.fixed(side, side))
+                                                    layout(p.width, p.height) { p.place(0, 0) }
+                                                }
+                                                .then(
+                                                    if (artSharedState != null) {
+                                                        Modifier
+                                                            .sharedElement(
+                                                                artSharedState,
+                                                                animatedVisibilityScope = animatedVisibilityScope
+                                                            )
+                                                            .graphicsLayer { alpha = sharedArtFlightAlpha() }
+                                                    } else Modifier
+                                                )
+
+                                                .graphicsLayer {
+                                                    // `size` is the SHRUNK slot here (the shrink is real
+                                                    // layout, see the wrapper above), so the radius is
+                                                    // derived against the shrunk mini size. The roundings
+                                                    // are live State reads (see liveMiniRounding above):
+                                                    // a rounding drag invalidates this draw alone, so the
+                                                    // corners follow the slider in realtime.
+                                                    val shrink = navShrink()
+                                                    shape = RoundedCornerShape(
+                                                        flightArtRadiusPx(
+                                                            renderedSizePx = size.minDimension,
+                                                            smallSizePx = miniImageSize.toPx() * shrink,
+                                                            smallRadiusPx = (miniImageSize / 2).toPx() *
+                                                                    liveMiniRounding() * shrink,
+                                                            fullSizePx = fullImageSize.toPx(),
+                                                            fullRadiusPx = (fullImageSize / 2).toPx() *
+                                                                    committedFullRoundingState.value
+                                                        )
                                                     )
-                                                    .memoryCacheKey(
-                                                        albumArtMemoryCacheKey(pageTrack.albumArtPath)
-                                                    )
-                                                    .build()
+                                                    clip = true
+                                                    // Only the hero's paused scale blends here. The
+                                                    // attached-navbar shrink is NOT a layer transform
+                                                    // any more: a scale + eased translation on top of
+                                                    // the shared bounds made the art travel a curved
+                                                    // path. As layout, the bounds interpolate straight
+                                                    // from the shrunk rect to the hero's.
+                                                    val scale =
+                                                        1f + (heroPausedArtScale - 1f) * animatedArtElevationFraction
+                                                    scaleX = scale
+                                                    scaleY = scale
+                                                    shadowElevation = if (!isImmersiveEnabled && useSharedElements && isSettledCurrentTrackPage) {
+                                                        PlayerDimens.fullPlayerArtElevation.toPx() * animatedArtElevationFraction
+                                                    } else {
+                                                        0f
+                                                    }
+                                                }
+                                                .foamSurface(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (pageTrack.albumArtPath != null) {
+                                                val albumArtRequest = remember(pageTrack.albumArtPath) {
+                                                    ImageRequest.Builder(context)
+                                                        .data(EmbeddedAlbumArt(pageTrack.albumArtPath.toUri()))
+                                                        .size(AlbumArtRequestSize)
+                                                        .placeholderMemoryCacheKey(
+                                                            albumArtMemoryCacheKey(pageTrack.albumArtPath)
+                                                        )
+                                                        .memoryCacheKey(
+                                                            albumArtMemoryCacheKey(pageTrack.albumArtPath)
+                                                        )
+                                                        .build()
+                                                }
+                                                AsyncImage(
+                                                    model = albumArtRequest,
+                                                    contentDescription = stringResource(R.string.album_art),
+                                                    modifier = Modifier.fillMaxSize(),
+                                                    contentScale = ContentScale.Crop
+                                                )
+                                            } else {
+                                                // Fills this slot like real artwork would and
+                                                // scales with the shared-element flight.
+                                                NoAlbumArtPlaceholder()
                                             }
-                                            AsyncImage(
-                                                model = albumArtRequest,
-                                                contentDescription = stringResource(R.string.album_art),
-                                                modifier = Modifier.fillMaxSize(),
-                                                contentScale = ContentScale.Crop
-                                            )
-                                        } else {
-                                            // Fills this slot like real artwork would and
-                                            // scales with the shared-element flight.
-                                            NoAlbumArtPlaceholder()
                                         }
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(FoamDimens.spacingMedium))
 
                                 key(titleSharedState, artistSharedState) {
                                     Column(modifier = Modifier.weight(1f)) {
@@ -1058,7 +1105,7 @@ fun MiniPlayer(
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
 
                         with(sharedTransitionScope) {
                             MiniPlayerPlayPauseButton(
@@ -1067,7 +1114,7 @@ fun MiniPlayer(
                                 animatedVisibilityScope = animatedVisibilityScope,
                                 useSharedElements = useSharedElements,
                                 onPlayPauseClick = onPlayPauseClick,
-                                modifier = Modifier.padding(end = 4.dp)
+                                modifier = Modifier.padding(end = FoamDimens.spacingTiny)
                             )
                         }
                     }

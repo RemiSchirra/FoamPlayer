@@ -144,7 +144,6 @@ fun ArtistImagesSettingsScreen(
                                             onStop = viewModel::stopArtistImageScan
                                         )
                                         if (artistImageScan.running && artistImageScan.total > 0) {
-                                            Spacer(modifier = Modifier.height(FoamDimens.spacingMedium))
                                             ScanProgressBar(
                                                 found = artistImageScan.found,
                                                 total = artistImageScan.total
@@ -190,7 +189,7 @@ private fun ScanControlsRow(
             } else {
                 stringResource(R.string.artist_images_found, scan.found, scan.total)
             },
-            style = FoamTheme.typography.caption,
+            style = FoamTheme.typography.body,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))
@@ -246,7 +245,11 @@ private fun ScanProgressBar(found: Int, total: Int) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = FoamDimens.spacingStandard)
+            .padding(
+                start = FoamDimens.spacingStandard,
+                end = FoamDimens.spacingStandard,
+                bottom = FoamDimens.spacingStandard
+            )
             .height(FoamDimens.spacingTiny)
             .clip(RoundedCornerShape(FoamDimens.spacingTiny / 2))
             .foamSurfaceVariant()
@@ -274,7 +277,7 @@ private fun CacheManagementRow(
     ) {
         BasicText(
             text = stringResource(R.string.artist_images_cache_count, cachedCount),
-            style = FoamTheme.typography.caption,
+            style = FoamTheme.typography.body,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(FoamDimens.spacingSmall))

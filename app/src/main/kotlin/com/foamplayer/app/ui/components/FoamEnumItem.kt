@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -48,11 +49,42 @@ fun <T : Enum<T>> FoamEnumItem(
     onOptionSelected: (T) -> Unit,
     getLabel: @Composable (T) -> String,
     getIcon: ((T) -> ImageVector)? = null,
+    getFontWeight: ((T) -> FontWeight)? = null,
+    inactiveChipColor: Color? = null,
+    modifier: Modifier = Modifier
+) = FoamEnumItem(
+    title = title,
+    description = description,
+    options = options.toList(),
+    selectedOption = selectedOption,
+    onOptionSelected = onOptionSelected,
+    getLabel = getLabel,
+    getIcon = getIcon,
+    getFontWeight = getFontWeight,
+    inactiveChipColor = inactiveChipColor,
+    modifier = modifier
+)
+
+/**
+ * Same row for non-enum options — e.g. the installed look plugins of one kind,
+ * which are dynamic. Selection compares by equality.
+ */
+@Composable
+fun <T> FoamEnumItem(
+    title: String,
+    description: String? = null,
+    options: List<T>,
+    selectedOption: T,
+    onOptionSelected: (T) -> Unit,
+    getLabel: @Composable (T) -> String,
+    getIcon: ((T) -> ImageVector)? = null,
+    getFontWeight: ((T) -> FontWeight)? = null,
+    inactiveChipColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = FoamDimens.paddingMedium)) {
-            BasicText(text = title, style = FoamTheme.typography.titleMedium)
+            BasicText(text = title, style = FoamTheme.typography.itemTitle)
             if (description != null) {
                 BasicText(text = description, style = FoamTheme.typography.body)
             }
@@ -74,8 +106,11 @@ fun <T : Enum<T>> FoamEnumItem(
                         .weight(1f, fill = false)
                         .clip(RoundedCornerShape(FoamDimens.cornerRadiusSmall))
                         .background(
-                            if (isSelected) FoamTheme.accentColor
-                            else FoamTheme.tintedSurface
+                            when {
+                                isSelected -> FoamTheme.accentColor
+                                inactiveChipColor != null -> inactiveChipColor
+                                else -> FoamTheme.tintedSurface
+                            }
                         )
                         .clickable(
                             interactionSource = interactionSource,
@@ -104,7 +139,11 @@ fun <T : Enum<T>> FoamEnumItem(
                             maxLines = 1,
                             style = FoamTheme.typography.body.copy(
                                 color = if (isSelected) FoamTheme.colors.background else FoamTheme.colors.textPrimary,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                // Per-option weight when provided (e.g. the font
+                                // weight chips preview their own weight); otherwise
+                                // bold for the selected chip, normal for the rest.
+                                fontWeight = getFontWeight?.invoke(option)
+                                    ?: if (isSelected) FontWeight.Bold else FontWeight.Normal
                             )
                         )
                     }

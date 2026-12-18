@@ -45,6 +45,8 @@ import com.foamplayer.app.ui.components.NoAlbumArtPlaceholder
 import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
 import com.foamplayer.app.ui.components.AlbumArtRequestSize
 import com.foamplayer.app.ui.components.buildGradientImage
+import com.foamplayer.app.ui.components.fullResAlbumArtRequest
+import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamBackground
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
@@ -194,7 +196,7 @@ internal fun DynamicAlbumArtBackground(
         .data(if (isEmbedded) EmbeddedAlbumArt(path.toUri()) else path)
         .size(AlbumArtRequestSize)
         .memoryCacheKey(albumArtMemoryCacheKey(path))
-        .crossfade(if (hasShownArtwork) 300 else 0)
+        .crossfade(if (hasShownArtwork) FoamMotion.Duration.SMOOTH else 0)
         .build()
 
     Box(modifier = modifier) {
@@ -262,7 +264,7 @@ internal fun CustomImageBackground(
             val request = remember(imageUri) {
                 ImageRequest.Builder(context)
                     .data(imageUri.toUri())
-                    .crossfade(if (hasShownImage) 300 else 0)
+                    .crossfade(if (hasShownImage) FoamMotion.Duration.SMOOTH else 0)
                     .build()
             }
             AsyncImage(
@@ -626,6 +628,13 @@ private fun AlbumArtImagePair(
  * no-art placeholder instead -- in immersive this sharp region IS the visible art
  * (the hero's own layer is alpha-faded to 0 at rest-open), so without it an artless
  * track would show nothing at all in the art area.
+ *
+ * This is the backdrop's only FULL-RESOLUTION layer: the requests decode the
+ * artwork at its original size (see [fullResAlbumArtRequest]) with the shared
+ * 480px slot as the placeholder, so a swipe still paints instantly from the
+ * palette/prefetch-warmed downscale and upgrades to full-res once decoded. The
+ * blurred layer below (see [AlbumArtImagePair]) keeps the 480px downscale on
+ * purpose: its 100dp blur hides every detail beyond it.
  */
 @Composable
 private fun CanvasAwareArtPair(
@@ -638,12 +647,11 @@ private fun CanvasAwareArtPair(
     modifier: Modifier
 ) {
     val context = LocalContext.current
-    fun request(path: String) = ImageRequest.Builder(context)
-        .data(EmbeddedAlbumArt(path.toUri()))
-        .size(AlbumArtRequestSize)
-        .memoryCacheKey(albumArtMemoryCacheKey(path))
-        .crossfade(false)
-        .build()
+    // The sharp region decodes the artwork at its ORIGINAL size (the visible
+    // image in immersive); the shared 480px slot stays the placeholder so a
+    // swipe still paints instantly from the warmed downscale and upgrades
+    // once the full-res decode completes.
+    fun request(path: String) = fullResAlbumArtRequest(context, path)
 
     val canvasIsBack = canvasUrl != null && canvasAnchor == CanvasAnchor.BACK
     val bottomPath = if (canvasIsBack) backArtPath else frontArtPath

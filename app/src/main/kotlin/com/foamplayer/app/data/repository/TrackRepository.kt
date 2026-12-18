@@ -19,6 +19,7 @@ import com.foamplayer.app.data.db.dao.TopTrackStat
 import com.foamplayer.app.data.db.dao.TrackDao
 import com.foamplayer.app.data.db.dao.ArtistPlayRow
 import com.foamplayer.app.data.db.dao.TrackPlayStatsRow
+import com.foamplayer.app.data.db.dao.TrackSignatureRow
 import com.foamplayer.app.data.db.entities.ListenHistoryEntity
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.db.entities.toDeletionLogEntry
@@ -80,6 +81,37 @@ data class TrackMetadataEdit(
 ) {
     /** The genre string as stored in the genre column (empty list → empty string). */
     val genre: String get() = genres.joinToString(MULTI_VALUE_SEPARATOR)
+}
+
+/**
+ * The write plan a scan produced: rows whose stored fingerprint differs from the scan
+ * result (to upsert) plus stored paths the scan no longer contains (to delete).
+ */
+internal data class ScanDelta(
+    val changedTracks: List<TrackEntity>,
+    val stalePaths: List<String>
+)
+
+/**
+ * Scan-diff between a fresh scan and the stored tracks table. For files whose size is
+ * unchanged the scanner returns the cached row (only backfilling a still-0 dateAdded), so
+ * a row whose stored (path, size, dateAdded) fingerprint matches the scan result would be
+ * written back byte-identical by INSERT OR REPLACE — only differing rows and removed paths
+ * need a write. Pure so the fingerprint rule is unit-testable.
+ */
+internal fun scanDelta(
+    scannedTracks: List<TrackEntity>,
+    storedSignatures: Map<String, TrackSignatureRow>
+): ScanDelta {
+    val scannedPaths = scannedTracks.mapTo(HashSet()) { it.path }
+    val changedTracks = ArrayList<TrackEntity>(scannedTracks.size)
+    for (scanned in scannedTracks) {
+        val stored = storedSignatures[scanned.path]
+        if (stored == null || stored.size != scanned.size || stored.dateAdded != scanned.dateAdded) {
+            changedTracks.add(scanned)
+        }
+    }
+    return ScanDelta(changedTracks, storedSignatures.keys.filterNot { it in scannedPaths })
 }
 
 /**
@@ -488,34 +520,53 @@ class TrackRepository @Inject constructor(
 
         val scannedTracks = localTracks + remoteTracks
 
+        // Delta write: rows whose stored (path, size, dateAdded) fingerprint matches the scan
+        // result would be written back byte-identical by INSERT OR REPLACE (see [scanDelta]).
+        // Skipping those — and the whole transaction when nothing changed — keeps an unchanged
+        // library from paying a full-table rewrite on every open, and every tracks observer
+        // stays quiet exactly when the first frame is drawn.
+        val storedSignatures = trackDao.getAllTrackSignatures().associateBy { it.path }
+        val delta = scanDelta(scannedTracks, storedSignatures)
+        val changedTracks = delta.changedTracks
+        val stalePaths = delta.stalePaths
+
+        if (changedTracks.isEmpty() && stalePaths.isEmpty()) {
+            _scanStatus.value = ScanStatus.Finished(scannedTracks.size, automatic)
+            return
+        }
+
         // insertTracks() replaces rows on conflict, which would wipe the listen
         // stats and score: re-attach the existing ones (with their row id, so
         // the row is updated in place rather than re-assigned) to the fresh
-        // entities.
-        val existingStats = trackDao.getPlayStats().associateBy { it.path }
-        val mergedTracks = scannedTracks.map { scanned ->
+        // entities — for the changed rows only.
+        val existingStats = changedTracks.map { it.path }.chunked(SQL_VARIABLE_CHUNK)
+            .flatMap { chunk -> trackDao.getPlayStatsByPaths(chunk) }
+            .associateBy { it.path }
+        val mergedTracks = changedTracks.map { scanned ->
             mergeStats(scanned, existingStats[scanned.path])
         }
 
         db.withTransaction {
-            trackDao.insertTracks(mergedTracks)
-            // Chunked orphan cleanup: a single NOT IN (...) crashes past SQLite's
-            // 999 host-variable limit on API 29.
-            val scannedPathSet = mergedTracks.mapTo(HashSet()) { it.path }
-            val stalePaths = trackDao.getAllTrackPaths().filterNot { it in scannedPathSet }
-            val deletedAt = System.currentTimeMillis()
-            stalePaths.chunked(SQL_VARIABLE_CHUNK).forEach { chunk ->
-                val doomed = trackDao.getTracksByPaths(chunk)
-                if (doomed.isNotEmpty()) {
-                    trackDao.insertDeletionLogEntries(doomed.map { it.toDeletionLogEntry(deletedAt) })
-                }
-                trackDao.deleteTracksByPaths(chunk)
-            }
+            if (mergedTracks.isNotEmpty()) trackDao.insertTracks(mergedTracks)
 
-            val liveTrackIds = trackDao.getAllTrackIds().toHashSet()
-            val orphanedCachedIds = cachedLyricsDao.getCachedTrackIds().filterNot { it in liveTrackIds }
-            orphanedCachedIds.chunked(SQL_VARIABLE_CHUNK).forEach { chunk ->
-                cachedLyricsDao.deleteByTrackIds(chunk)
+            // Chunked orphan cleanup: a single NOT IN (...) crashes past SQLite's
+            // 999 host-variable limit on API 29. Only needed when rows were removed:
+            // surviving rows keep their id, so their cached lyrics can't be orphaned.
+            if (stalePaths.isNotEmpty()) {
+                val deletedAt = System.currentTimeMillis()
+                stalePaths.chunked(SQL_VARIABLE_CHUNK).forEach { chunk ->
+                    val doomed = trackDao.getTracksByPaths(chunk)
+                    if (doomed.isNotEmpty()) {
+                        trackDao.insertDeletionLogEntries(doomed.map { it.toDeletionLogEntry(deletedAt) })
+                    }
+                    trackDao.deleteTracksByPaths(chunk)
+                }
+
+                val liveTrackIds = trackDao.getAllTrackIds().toHashSet()
+                val orphanedCachedIds = cachedLyricsDao.getCachedTrackIds().filterNot { it in liveTrackIds }
+                orphanedCachedIds.chunked(SQL_VARIABLE_CHUNK).forEach { chunk ->
+                    cachedLyricsDao.deleteByTrackIds(chunk)
+                }
             }
         }
 

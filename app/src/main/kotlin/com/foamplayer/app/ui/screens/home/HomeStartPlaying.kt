@@ -1,5 +1,6 @@
 package com.foamplayer.app.ui.screens.home
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -39,21 +40,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
+import coil.request.ImageRequest
 import androidx.core.net.toUri
 import com.foamplayer.app.R
 import com.foamplayer.app.data.db.dao.AlbumSearchResult
 import com.foamplayer.app.data.db.entities.TrackEntity
 import com.foamplayer.app.data.media.EmbeddedAlbumArt
 import com.foamplayer.app.data.scanner.ArtistCover
+import com.foamplayer.app.ui.components.AlbumArtRequestSize
 import com.foamplayer.app.ui.components.MediaArtKind
+import com.foamplayer.app.ui.components.MediaGridCellPadding
 import com.foamplayer.app.ui.components.NoAlbumArtLetter
+import com.foamplayer.app.ui.components.albumArtMemoryCacheKey
 import com.foamplayer.app.ui.components.mediaArtPlaceholderIcon
+import com.foamplayer.app.ui.components.overflowingTouchTarget
+import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.foamSurfaceVariant
@@ -61,9 +69,26 @@ import kotlinx.coroutines.launch
 
 private val StartPlayingGridSpacing = 8.dp
 private val StartPlayingGridPadding = 8.dp
-private val StartPlayingRowEdgePadding = 24.dp
+
+/** Left edge of the random sections: titles share the Home rows' paddingMedium edge. */
+private val StartPlayingRowEdgePadding = FoamDimens.paddingMedium
+
+/** Edge gap of the random grids: the cards' art bleeds to the cell edge, so
+ *  the list padding alone sets the screen-edge-to-artwork distance — sized to
+ *  [StartPlayingGridSpacing] so it matches the gap between two cards. */
+private val StartPlayingGridEdgePadding = StartPlayingGridSpacing
 private val StartPlayingHeaderButtonGap = 16.dp
 private val StartPlayingHeaderSpacing = 4.dp
+
+/** Breathing room above and below the title row; the shuffle button's 40dp
+ *  touch target overflows into it without affecting the row's layout. */
+private val StartPlayingHeaderPadding = FoamDimens.spacingTiny
+
+/** Gap between the title row and the cards. The random cards' art bleeds to
+ *  the cell edge, while the Home rows' card art sits a [MediaGridCellPadding]
+ *  inset inside its cell, so the inset is added here to keep the
+ *  title-to-artwork gap aligned with the other rows. */
+private val StartPlayingHeaderCardGap = StartPlayingHeaderSpacing + MediaGridCellPadding
 private val StartPlayingArtSize = 40.dp
 
 /** Square side of one grid card: art + padding. */
@@ -112,7 +137,7 @@ internal fun StartPlayingSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(StartPlayingCardSize * 3 + StartPlayingGridSpacing * 2),
-            contentPadding = PaddingValues(horizontal = StartPlayingRowEdgePadding - StartPlayingGridPadding),
+            contentPadding = PaddingValues(horizontal = StartPlayingGridEdgePadding),
             verticalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             horizontalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             userScrollEnabled = false
@@ -152,7 +177,7 @@ internal fun RandomAlbumsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(StartPlayingCardSize * 3 + StartPlayingGridSpacing * 2),
-            contentPadding = PaddingValues(horizontal = StartPlayingRowEdgePadding - StartPlayingGridPadding),
+            contentPadding = PaddingValues(horizontal = StartPlayingGridEdgePadding),
             verticalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             horizontalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             userScrollEnabled = false
@@ -195,7 +220,7 @@ internal fun RandomArtistsSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(StartPlayingCardSize * 3 + StartPlayingGridSpacing * 2),
-            contentPadding = PaddingValues(horizontal = StartPlayingRowEdgePadding - StartPlayingGridPadding),
+            contentPadding = PaddingValues(horizontal = StartPlayingGridEdgePadding),
             verticalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             horizontalArrangement = Arrangement.spacedBy(StartPlayingGridSpacing),
             userScrollEnabled = false
@@ -224,7 +249,10 @@ private fun RandomSectionScaffold(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = StartPlayingRowEdgePadding),
+                .padding(
+                    horizontal = StartPlayingRowEdgePadding,
+                    vertical = StartPlayingHeaderPadding,
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BasicText(
@@ -237,6 +265,7 @@ private fun RandomSectionScaffold(
 
             Box(
                 modifier = Modifier
+                    .overflowingTouchTarget()
                     .padding(start = StartPlayingHeaderButtonGap)
                     .size(40.dp)
                     .clip(CircleShape)
@@ -256,7 +285,7 @@ private fun RandomSectionScaffold(
             }
         }
 
-        Spacer(modifier = Modifier.height(StartPlayingHeaderSpacing))
+        Spacer(modifier = Modifier.height(StartPlayingHeaderCardGap))
 
         content()
     }
@@ -528,11 +557,31 @@ private fun ShuffledArtwork(
     }
 }
 
+/**
+ * Coil request for one random card's artwork: [model] is an [EmbeddedAlbumArt]
+ * or a plain image-URL string, decoded at the app's shared [AlbumArtRequestSize]
+ * under the shared [albumArtMemoryCacheKey] slot, so a card reuses the same
+ * cached 480px bitmap as every other surface of its artwork.
+ */
+private fun shuffledArtImageRequest(context: Context, model: Any): ImageRequest {
+    val builder = ImageRequest.Builder(context)
+        .data(model)
+        .size(AlbumArtRequestSize)
+    val path = when (model) {
+        is EmbeddedAlbumArt -> model.trackUri.toString()
+        is String -> model
+        else -> return builder.build()
+    }
+    return builder.memoryCacheKey(albumArtMemoryCacheKey(path)).build()
+}
+
 /** A fully-loaded image layer, painted with no fade machinery. */
 @Composable
 private fun StaticImage(model: Any, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(model) { shuffledArtImageRequest(context, model) }
     AsyncImage(
-        model = model,
+        model = request,
         contentDescription = null,
         modifier = modifier,
         contentScale = ContentScale.Crop
@@ -561,6 +610,9 @@ private fun IncomingImage(
     val alphaState = remember(model) { mutableFloatStateOf(0f) }
     var settled by remember(model) { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    val request = remember(model) { shuffledArtImageRequest(context, model) }
+
     Box(modifier = modifier) {
         if (showPlaceholder && !settled) {
             Icon(
@@ -573,7 +625,7 @@ private fun IncomingImage(
             )
         }
         AsyncImage(
-            model = model,
+            model = request,
             contentDescription = contentDescription,
             modifier = Modifier
                 .fillMaxSize()

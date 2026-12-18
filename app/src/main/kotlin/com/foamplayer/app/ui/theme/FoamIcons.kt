@@ -47,11 +47,17 @@ enum class FoamIconRole(val label: String) {
     DELETE("Delete"),
     ARROW_FORWARD("Forward"),
     CHEVRON_RIGHT("Chevron right"),
+    CHEVRON_DOWN("Chevron down"),
     SHUFFLE("Shuffle"),
     MISC("Misc"),
+    PLUGIN("Plugins"),
     UI("UI"),
     INFO("Info"),
-    REPAIR("Repair")
+    REPAIR("Repair"),
+    HEART("Heart"),
+    HEART_EMPTY("Heart empty"),
+    HEART_BROKEN("Heart broken"),
+    STAR("Star")
 }
 
 /**
@@ -86,11 +92,17 @@ data class FoamIconSet(private val icons: Map<FoamIconRole, ImageVector>) {
     val delete: ImageVector get() = icons.getValue(FoamIconRole.DELETE)
     val arrowForward: ImageVector get() = icons.getValue(FoamIconRole.ARROW_FORWARD)
     val chevronRight: ImageVector get() = icons.getValue(FoamIconRole.CHEVRON_RIGHT)
+    val chevronDown: ImageVector get() = icons.getValue(FoamIconRole.CHEVRON_DOWN)
     val shuffle: ImageVector get() = icons.getValue(FoamIconRole.SHUFFLE)
     val misc: ImageVector get() = icons.getValue(FoamIconRole.MISC)
+    val plugin: ImageVector get() = icons.getValue(FoamIconRole.PLUGIN)
     val ui: ImageVector get() = icons.getValue(FoamIconRole.UI)
     val info: ImageVector get() = icons.getValue(FoamIconRole.INFO)
     val repair: ImageVector get() = icons.getValue(FoamIconRole.REPAIR)
+    val heart: ImageVector get() = icons.getValue(FoamIconRole.HEART)
+    val heartEmpty: ImageVector get() = icons.getValue(FoamIconRole.HEART_EMPTY)
+    val heartBroken: ImageVector get() = icons.getValue(FoamIconRole.HEART_BROKEN)
+    val star: ImageVector get() = icons.getValue(FoamIconRole.STAR)
 
     /** The icon of [role]; the dynamic twin of the matching named accessor. */
     operator fun get(role: FoamIconRole): ImageVector = icons.getValue(role)
@@ -150,11 +162,17 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.DELETE to Icons.Filled.Delete,
         FoamIconRole.ARROW_FORWARD to Icons.AutoMirrored.Filled.ArrowForward,
         FoamIconRole.CHEVRON_RIGHT to Icons.Filled.ChevronRight,
+        FoamIconRole.CHEVRON_DOWN to Icons.Filled.ExpandMore,
         FoamIconRole.SHUFFLE to Icons.Filled.Shuffle,
-        FoamIconRole.MISC to Icons.Filled.Extension,
+        FoamIconRole.MISC to Icons.Filled.MoreHoriz,
+        FoamIconRole.PLUGIN to Icons.Filled.Extension,
         FoamIconRole.UI to Icons.Filled.Palette,
         FoamIconRole.INFO to Icons.Filled.Info,
-        FoamIconRole.REPAIR to Icons.Filled.Build
+        FoamIconRole.REPAIR to Icons.Filled.Build,
+        FoamIconRole.HEART to Icons.Filled.Favorite,
+        FoamIconRole.HEART_EMPTY to Icons.Filled.FavoriteBorder,
+        FoamIconRole.HEART_BROKEN to Icons.Filled.HeartBroken,
+        FoamIconRole.STAR to Icons.Filled.Star
     ),
     outline = FoamIconSet.of(
         FoamIconRole.PLAY to Icons.Outlined.PlayArrow,
@@ -180,11 +198,17 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.DELETE to Icons.Outlined.Delete,
         FoamIconRole.ARROW_FORWARD to Icons.AutoMirrored.Outlined.ArrowForward,
         FoamIconRole.CHEVRON_RIGHT to Icons.Outlined.ChevronRight,
+        FoamIconRole.CHEVRON_DOWN to Icons.Outlined.ExpandMore,
         FoamIconRole.SHUFFLE to Icons.Outlined.Shuffle,
-        FoamIconRole.MISC to Icons.Outlined.Extension,
+        FoamIconRole.MISC to Icons.Outlined.MoreHoriz,
+        FoamIconRole.PLUGIN to Icons.Outlined.Extension,
         FoamIconRole.UI to Icons.Outlined.Palette,
         FoamIconRole.INFO to Icons.Outlined.Info,
-        FoamIconRole.REPAIR to Icons.Outlined.Build
+        FoamIconRole.REPAIR to Icons.Outlined.Build,
+        FoamIconRole.HEART to Icons.Outlined.Favorite,
+        FoamIconRole.HEART_EMPTY to Icons.Outlined.FavoriteBorder,
+        FoamIconRole.HEART_BROKEN to Icons.Outlined.HeartBroken,
+        FoamIconRole.STAR to Icons.Outlined.StarBorder
     ),
     flat = FoamIconSet.of(
         FoamIconRole.PLAY to Icons.Rounded.PlayArrow,
@@ -210,11 +234,17 @@ val DefaultFoamIcons = FoamIcons(
         FoamIconRole.DELETE to Icons.Rounded.Delete,
         FoamIconRole.ARROW_FORWARD to Icons.AutoMirrored.Rounded.ArrowForward,
         FoamIconRole.CHEVRON_RIGHT to Icons.Rounded.ChevronRight,
+        FoamIconRole.CHEVRON_DOWN to Icons.Rounded.ExpandMore,
         FoamIconRole.SHUFFLE to Icons.Rounded.Shuffle,
-        FoamIconRole.MISC to Icons.Rounded.Extension,
+        FoamIconRole.MISC to Icons.Rounded.MoreHoriz,
+        FoamIconRole.PLUGIN to Icons.Rounded.Extension,
         FoamIconRole.UI to Icons.Rounded.Palette,
         FoamIconRole.INFO to Icons.Rounded.Info,
-        FoamIconRole.REPAIR to Icons.Rounded.Build
+        FoamIconRole.REPAIR to Icons.Rounded.Build,
+        FoamIconRole.HEART to Icons.Rounded.Favorite,
+        FoamIconRole.HEART_EMPTY to Icons.Rounded.FavoriteBorder,
+        FoamIconRole.HEART_BROKEN to Icons.Rounded.HeartBroken,
+        FoamIconRole.STAR to Icons.Rounded.StarBorder
     ),
     currentStyle = FoamIconStyle.FLAT
 )

@@ -7,7 +7,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
@@ -52,11 +54,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -73,10 +79,10 @@ import androidx.navigation.NavBackStackEntry
 import com.foamplayer.app.constants.NavBarItem
 import com.foamplayer.app.constants.NavigationBarMode
 import com.foamplayer.app.data.settings.FoamIconStyle
+import com.foamplayer.app.ui.theme.AccentTintState
 import com.foamplayer.app.ui.theme.FoamMotion
 import com.foamplayer.app.ui.theme.FoamTheme
 import com.foamplayer.app.ui.theme.LocalAccentTintState
-import com.foamplayer.app.ui.theme.SurfaceAccentTint
 import com.foamplayer.app.ui.theme.SurfaceVariantAccentTint
 import com.foamplayer.app.ui.utils.consumeTaps
 import com.foamplayer.app.ui.utils.pressShrink
@@ -85,6 +91,7 @@ import kotlin.math.exp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Elevation of both bars' drop shadow. */
 private val NavBarShadowElevation = 6.dp
@@ -102,7 +109,7 @@ private val NavBarSlotAnimation = tween<Float>(FoamMotion.Duration.STANDARD, eas
 /** [NavBarSlotAnimation] for Dp values. */
 private val NavBarSlotDpAnimation = tween<Dp>(FoamMotion.Duration.STANDARD, easing = FoamMotion.Easings.STANDARD)
 
-/** Alpha of the bubble mode's selection pill (semi-transparent textPrimary). */
+/** Alpha of the bubble mode's selection pill (semi-transparent accent color). */
 private const val NavBarBubbleAlpha = 0.15f
 
 /** Fade of the player-open lift: in on grab, out on a release that keeps the player open. */
@@ -115,8 +122,23 @@ private val NavBarBubbleLiftAnimation =
  */
 private const val DockedInsetScrimAlpha = 0.3f
 
+/** How long a finger must rest on the bar (without moving past the slop) before it grabs the bubble; shorter taps leave it alone. */
+private const val NavBarBubbleGrabDelayMs = 90L
+
+private const val GestureEnded = 1
+private const val GestureDragging = 2
+
 /** How much the bubble mode's selection pill grows while it is dragged. */
 private const val NavBarBubbleDragScale = 1.08f
+
+/** How much the floating/attached chrome shrinks while a finger presses or drags on the bar. */
+private const val NavBarShrinkScale = 0.98f
+
+/**
+ * Where the shrink pivot sits between the navbar's center and the bubble:
+ * 0 = navbar center, 1 = on the bubble, 0.5 = midway between the two.
+ */
+private const val NavBarShrinkPivotBubbleFraction = 0.7f
 
 /** Max extra width (fraction) the bubble gains when it moves horizontally at full speed. */
 private const val NavBarBubbleStretchX = 0.3f
@@ -132,6 +154,15 @@ private const val NavBarBubbleFullSpeedY = 7f
 private const val NavBarBubbleCatchUpTau = 0.11f
 private const val NavBarBubbleFollowTau = 0.045f
 private const val NavBarBubbleStretchTau = 0.06f
+
+/**
+ * Hover reach of the "more" toggle as a fraction of the nearest other slot's
+ * distance (biased nearest-center): the finger opens the extra row only when
+ * it is that much closer to "more" than to any other enabled slot. 1.0 is the
+ * plain nearest-center boundary (halfway between the two slots); lower values
+ * keep the trigger near the visible icon.
+ */
+private const val NavBarMoreHoverBias = 0.4f
 
 /** Slot width shared by the item rows and the bubble: slots spread over the enabled items when there's room. */
 private fun navSlotWidth(maxWidth: Dp, slotCount: Int, itemWidth: Dp, stretchBetweenItems: Boolean): Dp =
@@ -320,7 +351,7 @@ object NavBarDimens {
     /** Gap between the pill's bottom edge and the system nav bar inset. */
     val FloatingBarBottomMargin = 8.dp
 
-    /** Mini player artwork size, which the pill's corner radius follows. */
+    /** Mini player artwork size. */
     val MiniPlayerArtSize = 44.dp
 
     /** Vertical padding around the card; its visible edge sits this far inside its box. */
@@ -343,12 +374,6 @@ object NavBarDimens {
             MiniPlayerContentSpacing +
             MiniPlayerSliderHeight +
             MiniPlayerContainerPadding * 2
-
-    /**
-     * How much the pill's corner radius exceeds the artwork radius. Matches the
-     * card's container so the attached extension blends into its corners.
-     */
-    val FloatingCornerOverhang = MiniPlayerContainerPadding
 
     // ---- Shared item metrics ---------------------------------------------------
     val ItemIconSize = 28.dp
@@ -975,6 +1000,39 @@ private enum class BubbleRow { Main, Extra }
 private fun blendPx(from: Float, to: Float, fraction: Float): Float = from + (to - from) * fraction
 
 /**
+ * Shared shrink state of the floating bar and, in attached mode, the mini player
+ * card: while a finger presses or drags on the bar the whole bottom chrome shrinks
+ * toward the bubble and springs back on release, so the card follows the bar's
+ * edges (see [NavBarShrinkScale]).
+ *
+ * The pivot is the bubble's drawn position (see [NavBarBubbleController.shrinkOrigin]),
+ * resolved at draw time by the bar and published here in root coordinates for the
+ * attached card to mirror (see [pivotX]/[pivotY]).
+ */
+internal class NavBarShrinkState {
+    /** 1 = full size; shrinks to [NavBarShrinkScale] while a finger holds the bar. */
+    val scale = Animatable(1f)
+
+    /** Shrink pivot in root coordinates, resolved at draw time from the bubble's position. */
+    var pivotX by mutableFloatStateOf(0f)
+    var pivotY by mutableFloatStateOf(0f)
+
+    internal var job: Job? = null
+}
+
+/** Press on the bar: shrink (an ease-out press-in that settles gently on target). */
+internal fun NavBarShrinkState.press(scope: CoroutineScope) {
+    job?.cancel()
+    job = scope.launch { scale.animateTo(NavBarShrinkScale, FoamMotion.Spec.chromeShrinkIn) }
+}
+
+/** Release/cancel: instantly cancels the press-in and eases back out to full size. */
+internal fun NavBarShrinkState.release(scope: CoroutineScope) {
+    job?.cancel()
+    job = scope.launch { scale.animateTo(1f, FoamMotion.Spec.chromeShrinkReturn) }
+}
+
+/**
  * State of the bubble mode's selection pill, shared by the main and the extra row.
  *
  * The bubble sits on ONE row at a time. Its position is described by:
@@ -995,6 +1053,9 @@ private fun blendPx(from: Float, to: Float, fraction: Float): Float = from + (to
  * - With the player open (the bubble is otherwise hidden), the drag fades it in;
  *   on release it stays visible when the drop navigates (the player is closing)
  *   and fades back out otherwise.
+ * - While a finger presses or drags on it, the floating/attached chrome shrinks toward
+ *   the bubble (the pivot, resolved at draw time — see [shrinkOrigin]/[NavBarShrinkState]);
+ *   the bubble itself cancels the shrink and stays fixed (see [drawBubble]).
  */
 private class NavBarBubbleController(
     private val scope: CoroutineScope,
@@ -1005,6 +1066,30 @@ private class NavBarBubbleController(
     // ---- Geometry & callbacks, refreshed by rememberNavBarBubble on every recomposition ----
     var expandFraction: Float = 0f
     var playerClosedFraction: () -> Float = { 1f }
+
+    /** Resolved navbar shader look, or null for the default solid pill. */
+    var shaderState: NavBarShaderState? = null
+    var worlds: NavBarBackdropWorlds? = null
+
+    /** Records the bubble's backdrop crop, then draws it through the shader. */
+    var bubbleLayer: GraphicsLayer? = null
+
+    /** The bar's icons, recorded so the bubble shader can sample them. */
+    var iconsLayer: GraphicsLayer? = null
+
+    /** Holds the bubble's blurred backdrop, kept apart so the icons stay sharp. */
+    var backdropBlurLayer: GraphicsLayer? = null
+
+    /** The bar surface's layout position in root coordinates (the worlds are recorded there). */
+    var rootPosition: Offset = Offset.Zero
+
+    /** Live accent + raw surfaceVariant color, resolved at draw time. */
+    var accentTintState: AccentTintState? = null
+    var surfaceVariantColor: Color = Color.Unspecified
+
+    /** The recorded chrome composite's base: the theme background color. */
+    var compositeBaseColor: Color = Color.Unspecified
+
     var edgePx = 0f
     var itemHeightPx = 0f
     var minSlotPx = 0f
@@ -1064,6 +1149,13 @@ private class NavBarBubbleController(
     /** True while the finger holds the bubble; drives the scale-up. */
     var dragging by mutableStateOf(false)
 
+    /**
+     * Shared shrink state of the chrome (see [NavBarShrinkState]), wired by
+     * [FloatingNavigationBar]: the bar's gestures drive it, and the attached mini
+     * player card mirrors it. Null when the bar doesn't shrink (docked).
+     */
+    var shrinkState: NavBarShrinkState? = null
+
     // ---- Internal state ----
     private var columnWidthPx = 0f
     private var columnHeightPx = 0f
@@ -1101,6 +1193,25 @@ private class NavBarBubbleController(
         return (0 until count).minByOrNull { slot ->
             abs((slot + 0.5f) / count * rowW - x)
         } ?: 0
+    }
+
+    /**
+     * True when the finger counts as hovering the "more" toggle: a biased
+     * nearest-center test — the distance to "more"'s center must be
+     * [NavBarMoreHoverBias] times the distance to the nearest other enabled
+     * slot's center, so the trigger stays near the visible icon instead of
+     * claiming the whole gap between slots.
+     */
+    private fun isOverMore(x: Float): Boolean {
+        if (mainMoreIndex < 0) return false
+        val count = mainCount
+        if (count <= 1) return true
+        val rowW = rowWidthPx
+        val moreDist = abs(fractionOf(BubbleRow.Main, mainMoreIndex) * rowW - x)
+        val nearestOther = (0 until count)
+            .filter { it != mainMoreIndex }
+            .minOf { slot -> abs(fractionOf(BubbleRow.Main, slot) * rowW - x) }
+        return moreDist <= nearestOther * NavBarMoreHoverBias
     }
 
     private fun mainCenterY(height: Float) = height - mainRowHeightPx / 2
@@ -1223,9 +1334,8 @@ private class NavBarBubbleController(
         // Finger over the "more" item while the extra row is closed: open it.
         if (!autoOpened &&
             row == BubbleRow.Main &&
-            mainMoreIndex >= 0 &&
             expandFraction < 0.5f &&
-            closestIndex(targetX, BubbleRow.Main) == mainMoreIndex
+            isOverMore(targetX)
         ) {
             autoOpened = true
             onAutoOpen()
@@ -1309,6 +1419,37 @@ private class NavBarBubbleController(
         }
     }
 
+    // ---- Bar shrink: the chrome presses in toward the bubble ----
+
+    /** Press on the bar: shrink (pivot = the bubble's drawn position, see [shrinkOrigin]). */
+    fun onBarPress() {
+        shrinkState?.press(scope)
+    }
+
+    /** Release/cancel: spring back to full size (the icons' pressShrink down-up pop). */
+    fun onBarRelease() {
+        shrinkState?.release(scope)
+    }
+
+    /**
+     * The shrink pivot, in the bar surface's coordinates (px): a blend of the
+     * navbar's center and the bubble's drawn center, weighted by
+     * [NavBarShrinkPivotBubbleFraction]. The chrome presses in toward it while a
+     * finger holds the bar (see [NavBarShrinkState]), and [drawBubble] cancels the
+     * shrink on the bubble's own footprint so only the bar scales.
+     */
+    fun shrinkOrigin(size: Size): Offset {
+        val expand = expandFraction.coerceIn(0f, 1f)
+        val blend = drawnBlend()
+        val bubbleX = edgePx + if (dragging) dragCenterX else xFraction.value * rowWidthPx
+        val bubbleY = blendPx(mainCenterY(size.height), extraCenterY(expand), blend)
+        val fraction = NavBarShrinkPivotBubbleFraction.coerceIn(0f, 1f)
+        return Offset(
+            lerp(size.width / 2, bubbleX, fraction),
+            lerp(size.height / 2, bubbleY, fraction)
+        )
+    }
+
     /**
      * Drag detector for the whole bar (both rows), applied on the bar's surface —
      * an ancestor of every item clickable, so taps fall through to the icons and
@@ -1319,21 +1460,120 @@ private class NavBarBubbleController(
             columnWidthPx = it.width.toFloat()
             columnHeightPx = it.height.toFloat()
         }
+        .onGloballyPositioned { rootPosition = it.positionInRoot() }
         .pointerInput(Unit) {
-            detectDragGestures(
-                onDragStart = { offset -> onDragStart(offset) },
-                onDrag = { change, _ ->
-                    change.consume()
-                    followFinger(change.position)
-                },
-                onDragEnd = { finishDrag(navigate = true) },
-                onDragCancel = { finishDrag(navigate = false) }
-            )
+            val slop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var lastPos = down.position
+                var slopPassed = false
+                // Phase 1: a quick tap never grabs the bubble. It grabs once the finger
+                // has been down for NavBarBubbleGrabDelayMs or moves past the touch slop.
+                val ended = withTimeoutOrNull(NavBarBubbleGrabDelayMs) {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                            ?: return@withTimeoutOrNull true
+                        if (!change.pressed) return@withTimeoutOrNull true
+                        lastPos = change.position
+                        if ((change.position - down.position).getDistance() > slop) {
+                            slopPassed = true
+                            return@withTimeoutOrNull false
+                        }
+                    }
+                    @Suppress("UNREACHABLE_CODE")
+                    false
+                }
+                // Released (a tap, handled by the icon's click) or cancelled: nothing grabbed.
+                if (ended == true) return@awaitEachGesture
+
+                // Phase 2: the bubble is held by the finger.
+                onDragStart(lastPos)
+                try {
+                    if (!slopPassed) {
+                        // A still finger turns into a long press after the system timeout (the
+                        // icon's own long click fires then): the bubble lets go of the finger
+                        // and settles on the pressed item.
+                        val remaining = (viewConfiguration.longPressTimeoutMillis -
+                                NavBarBubbleGrabDelayMs).coerceAtLeast(0L)
+                        val result = withTimeoutOrNull(remaining) {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null || !change.pressed) {
+                                    // Released without moving: a tap, left to the icon's click
+                                    finishDrag(navigate = false)
+                                    return@withTimeoutOrNull GestureEnded
+                                }
+                                if ((change.position - down.position).getDistance() > slop) {
+                                    slopPassed = true
+                                    change.consume()
+                                    followFinger(change.position)
+                                    return@withTimeoutOrNull GestureDragging
+                                }
+                                followFinger(change.position)
+                            }
+                            @Suppress("UNREACHABLE_CODE")
+                            GestureEnded
+                        }
+                        if (result == null) {
+                            // Long press: stop following, then wait for the finger to lift.
+                            finishDrag(navigate = false)
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                if (event.changes.none { it.pressed }) break
+                            }
+                            return@awaitEachGesture
+                        }
+                        if (result == GestureEnded) return@awaitEachGesture
+                    }
+
+                    // Real drag: the finger moved past the slop.
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            finishDrag(navigate = false)
+                            break
+                        }
+                        if (!change.pressed) {
+                            finishDrag(navigate = true)
+                            break
+                        }
+                        change.consume()
+                        followFinger(change.position)
+                    }
+                } finally {
+                    finishDrag(navigate = false)
+                }
+            }
         }
 
     /**
-     * Draws the pill in the bar surface's coordinate space, behind the icons
-     * (call it from the surface's drawBehind, after the surface itself). The
+     * Passive press watcher for the bar surface (floating/attached bars): while any
+     * finger is down on the bar the chrome shrinks toward the bubble and springs back
+     * on release (see [onBarPress]/[onBarRelease]). It listens on the initial pass and
+     * never consumes, so taps still fall through to the icons and drags past the touch
+     * slop still grab the bubble (see [gestureModifier]).
+     */
+    fun barShrinkModifier(): Modifier = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            onBarPress()
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.none { it.pressed }) break
+                }
+            } finally {
+                onBarRelease()
+            }
+        }
+    }
+
+    /**
+     * Draws the pill in the bar surface's coordinate space, above the icons
+     * (call it from the bar's drawWithContent, after the content). The
      * footprint is the hit target's: slot width × [NavBarDimens.ItemHitTargetSize].
      */
     fun DrawScope.drawBubble(color: Color) {
@@ -1350,11 +1590,23 @@ private class NavBarBubbleController(
 
         val rowW = size.width - 2 * edgePx
         val width = blendPx(slotWidthPx(mainCount, rowW), slotWidthPx(extraCount, rowW), blend)
-        val centerX = edgePx + if (dragging) dragCenterX else xFraction.value * rowW
-        val centerY = blendPx(mainCenterY(size.height), extraCenterY(expand), blend)
+        var centerX = edgePx + if (dragging) dragCenterX else xFraction.value * rowW
+        var centerY = blendPx(mainCenterY(size.height), extraCenterY(expand), blend)
         val scale = scaleAnim.value * presence
-        val baseW = width * scale
-        val baseH = itemHeightPx * scale
+        var baseW = width * scale
+        var baseH = itemHeightPx * scale
+
+        // Only the bar scales: the chrome shrinks toward this bubble (the pivot), so
+        // the bubble's own footprint cancels the shrink around it and stays fixed.
+        val barShrink = shrinkState?.scale?.value ?: 1f
+        if (barShrink < 0.999f) {
+            val pivot = shrinkOrigin(size)
+            centerX = pivot.x + (centerX - pivot.x) / barShrink
+            centerY = pivot.y + (centerY - pivot.y) / barShrink
+            baseW /= barShrink
+            baseH /= barShrink
+        }
+
         val extraW = baseW * stretchX
         val extraH = baseH * stretchY
 
@@ -1367,12 +1619,47 @@ private class NavBarBubbleController(
         val top = centerY - baseH / 2 - extraH * maxOf(stretchDirY, 0f)
         val bottom = centerY + baseH / 2 + extraH * maxOf(-stretchDirY, 0f)
         val h = bottom - top
+        val w = right - left
+
+        // Plugin look: the shader masks the pill itself via its `radius`
+        // uniform and composites what's behind it. The backdrop carries the
+        // bar's blur, the icons stay sharp. The pill's presence alpha
+        // (player dim, extra-row fade) rides on the layer's alpha.
+        val state = shaderState
+        val backdropWorlds = worlds
+        val layer = bubbleLayer
+        val blurLayer = backdropBlurLayer
+        if (state != null && backdropWorlds != null && layer != null && blurLayer != null) {
+            drawShaderBubble(
+                worlds = backdropWorlds,
+                shaderState = state,
+                bubbleLayer = layer,
+                localLeft = left,
+                localTop = top,
+                width = w,
+                height = h,
+                radiusPx = minOf(h, w) / 2f,
+                blurPx = state.pipelineBlurPx(state.bubbleShader),
+                alpha = alpha,
+                rootCropOffset = rootPosition + Offset(left, top),
+                accentColor = accentTintState?.color ?: Color.Unspecified,
+                surfaceColor = surfaceVariantColor,
+                compositeBaseColor = compositeBaseColor,
+                backdropBlurLayer = blurLayer,
+                foregroundLayer = iconsLayer,
+                foregroundOffset = Offset(left, top),
+                // The bar's layer scales this bubble too; its backdrop must not follow.
+                shrinkScale = barShrink,
+                shrinkPivot = if (barShrink < 0.999f) shrinkOrigin(size) else Offset.Zero
+            )
+            return
+        }
 
         drawRoundRect(
             color = color.copy(alpha = color.alpha * alpha),
             topLeft = Offset(left, top),
-            size = Size(right - left, h),
-            cornerRadius = CornerRadius(minOf(h, right - left) / 2)
+            size = Size(w, h),
+            cornerRadius = CornerRadius(minOf(h, w) / 2)
         )
     }
 }
@@ -1401,6 +1688,10 @@ private fun rememberNavBarBubble(
 
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    // The bubble's own recorded layer when a navbar shader plugin is active.
+    val bubbleLayer = rememberGraphicsLayer()
+    val iconsLayer = rememberGraphicsLayer()
+    val backdropBlurLayer = rememberGraphicsLayer()
 
     // Same slot layout as FoamNavigationItems / FoamNavExtraRow.
     val effectivePrimaryEnabled =
@@ -1431,6 +1722,14 @@ private fun rememberNavBarBubble(
         )
     }
 
+    controller.bubbleLayer = bubbleLayer
+    controller.iconsLayer = iconsLayer
+    controller.backdropBlurLayer = backdropBlurLayer
+    controller.shaderState = LocalNavBarShader.current
+    controller.worlds = LocalNavBarBackdrop.current
+    controller.accentTintState = LocalAccentTintState.current
+    controller.surfaceVariantColor = FoamTheme.colors.surfaceVariant
+    controller.compositeBaseColor = FoamTheme.colors.background
     with(density) {
         controller.expandFraction = expandFraction
         controller.playerClosedFraction = playerClosedFraction
@@ -1515,16 +1814,12 @@ fun FoamNavigationBar(
     onToggleExpand: () -> Unit = {},
     bubbleMode: Boolean = false
 ) {
-    // Tint is resolved at draw time to keep accent frames draw-only
-    val surfaceColor = FoamTheme.colors.surface
-    // Base of the inset darkening strip: FoamTheme.tintedBackground read in
-    // composition, then scaled down at draw time by [DockedInsetScrimAlpha].
+    val surfaceColor = FoamTheme.colors.surfaceVariant
+    val shaderSurfaceColor = FoamTheme.colors.surfaceVariant
     val scrimBase = FoamTheme.tintedBackground
     val accentTint = LocalAccentTintState.current
     val density = LocalDensity.current
     val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(density)
-    // The items' selection tint fades for as long as the screen transition
-    // that caused the route change
     val tintTiming = rememberSwitchTintTiming(currentRoute)
 
     // One bubble for both rows (null when bubble mode is off)
@@ -1542,6 +1837,15 @@ fun FoamNavigationBar(
         onToggleExpand = onToggleExpand
     )
     val bubbleColor = FoamTheme.accentColor.copy(alpha = NavBarBubbleAlpha)
+
+    // Navbar shader look: when a navbar plugin is selected, the surface (and
+    // the selection bubble) render through the plugin's shader instead.
+    val shaderState = LocalNavBarShader.current
+    val shaderWorlds = LocalNavBarBackdrop.current
+    val surfaceLayer = rememberGraphicsLayer()
+    var surfaceRootPosition by remember { mutableStateOf(Offset.Zero) }
+    // The recorded chrome composite's base: the plain theme background.
+    val compositeBase = FoamTheme.colors.background
 
     // Fixed footprint: the extra row expands upwards as an overlay
     Box(
@@ -1562,24 +1866,58 @@ fun FoamNavigationBar(
                 // Bubble drag covers both rows
                 .then(bubble?.gestureModifier() ?: Modifier)
                 // clip stays off so the surface drawn below the bounds survives
-                .shadow(elevation = 6.dp, shape = RectangleShape, clip = false)
-                .drawBehind {
+                // The shader surface is translucent: an elevation shadow would
+                // ring through it, so the plugin look renders without one.
+                .then(
+                    if (shaderState == null) {
+                        Modifier.shadow(elevation = 6.dp, shape = RectangleShape, clip = false)
+                    } else Modifier
+                )
+                .onGloballyPositioned { surfaceRootPosition = it.positionInRoot() }
+                .drawWithContent {
                     // Surface runs down through the bottom margin and system inset
                     val surfaceBottom = size.height +
                             navBarBottomInsetPx +
                             NavBarDimens.DockedBarBottomMargin.toPx()
-                    drawRect(
-                        color = accentTint.resolve(surfaceColor, SurfaceAccentTint),
-                        size = Size(width = size.width, height = surfaceBottom)
-                    )
-                    if (navBarBottomInsetPx > 0) {
-                        drawRect(
-                            color = scrimBase.copy(alpha = scrimBase.alpha * DockedInsetScrimAlpha),
-                            topLeft = Offset(0f, surfaceBottom - navBarBottomInsetPx),
-                            size = Size(width = size.width, height = navBarBottomInsetPx.toFloat())
+                    if (shaderState != null && shaderWorlds != null) {
+                        // Plugin look: the shader composites what's behind the
+                        // bar and replaces the solid surface entirely — the
+                        // inset strip included (size covers it). The elevation
+                        // shadow above is replaced by the shader surface; a
+                        // shadow would ring through the translucent output.
+                        drawShaderSurface(
+                            worlds = shaderWorlds,
+                            shaderState = shaderState,
+                            surfaceLayer = surfaceLayer,
+                            localLeft = 0f,
+                            localTop = 0f,
+                            width = size.width,
+                            height = surfaceBottom,
+                            radiusPx = 0f,
+                            blurPx = shaderState.pipelineBlurPx(shaderState.surfaceShader),
+                            alpha = 1f,
+                            rootCropOffset = surfaceRootPosition,
+                            accentColor = accentTint.color,
+                            surfaceColor = shaderSurfaceColor,
+                            compositeBaseColor = compositeBase
                         )
+                    } else {
+                        drawRect(
+                            color = accentTint.resolve(surfaceColor, SurfaceVariantAccentTint),
+                            size = Size(width = size.width, height = surfaceBottom)
+                        )
+                        if (navBarBottomInsetPx > 0) {
+                            drawRect(
+                                color = scrimBase.copy(alpha = scrimBase.alpha * DockedInsetScrimAlpha),
+                                topLeft = Offset(0f, surfaceBottom - navBarBottomInsetPx),
+                                size = Size(width = size.width, height = navBarBottomInsetPx.toFloat())
+                            )
+                        }
                     }
-                    // Selection bubble: above the surface, behind the icons
+                    drawContentCaptured(
+                        bubble?.iconsLayer,
+                        shaderState != null && shaderWorlds != null && bubble != null
+                    )
                     bubble?.let { with(it) { drawBubble(bubbleColor) } }
                 },
             // Expansion grows the gap between the two rows
@@ -1662,14 +2000,22 @@ internal fun FloatingNavigationBar(
     navBarTransparentWhenPlayerOpen: Boolean = false,
     expandFraction: Float = 0f,
     onToggleExpand: () -> Unit = {},
-    bubbleMode: Boolean = false
+    bubbleMode: Boolean = false,
+    /**
+     * Shared shrink state of the bottom chrome (see [NavBarShrinkState]): this bar's
+     * gestures drive it, and in attached mode the mini player card mirrors it. Null
+     * when there is nothing to mirror.
+     */
+    shrinkState: NavBarShrinkState? = null
 ) {
-    val miniImageRadius = (NavBarDimens.MiniPlayerArtSize / 2) * FoamTheme.shapes.miniPlayerRounding
-    // Attached: match the card's radius. Standalone: fully round ends.
+    // Attached: the user's corner radius (0% square, 100% fully round — the
+    // selection bubble's radius plus the padding between the bubble and the
+    // bar's edges). Standalone: fully round ends.
+    val fullRoundRadius = NavBarDimens.ItemHitTargetSize / 2 + NavBarDimens.RowEdgePadding
     val containerRadius = if (attachedToMiniPlayer) {
-        miniImageRadius + NavBarDimens.FloatingCornerOverhang
+        fullRoundRadius * FoamTheme.shapes.navBarRounding
     } else {
-        NavBarDimens.ItemHitTargetSize / 2 + NavBarDimens.RowEdgePadding
+        fullRoundRadius
     }
 
     // Tint is resolved at draw time to keep accent frames draw-only. The base
@@ -1697,8 +2043,20 @@ internal fun FloatingNavigationBar(
     )
     val bubbleColor = FoamTheme.accentColor.copy(alpha = NavBarBubbleAlpha)
 
+    // The bar's gestures drive the shared shrink; the pivot is published at draw time.
+    bubble?.shrinkState = shrinkState
+
     // Measured top of the pill, used with the card's top to size the attached extension
     var pillTopPx by remember { mutableStateOf(Float.NaN) }
+
+    // Navbar shader look: when a navbar plugin is selected, the pill surface
+    // (and the selection bubble) render through the plugin's shader instead.
+    val shaderState = LocalNavBarShader.current
+    val shaderWorlds = LocalNavBarBackdrop.current
+    val surfaceLayer = rememberGraphicsLayer()
+    var surfaceRootPosition by remember { mutableStateOf(Offset.Zero) }
+    // The recorded chrome composite's base: the plain theme background.
+    val compositeBase = FoamTheme.colors.background
 
     // Fixed footprint: the pill expands upwards as an overlay
     BoxWithConstraints(
@@ -1753,29 +2111,65 @@ internal fun FloatingNavigationBar(
                             (NavBarDimens.ExtraRowHeight + NavBarDimens.ExtraRowExpandedSpacing) * expandFraction
                 )
                 .consumeTaps()
-                // Bubble drag covers both rows
+                // Bubble drag covers both rows; any press shrinks the chrome toward the bubble
                 .then(bubble?.gestureModifier() ?: Modifier)
+                .then(bubble?.barShrinkModifier() ?: Modifier)
+                // Measured OUTSIDE the shrink layer below: positionInRoot() of a node
+                // inside a scaled layer is the scaled position, which made the shader's
+                // backdrop crop (and the published pivot) drift while the bar is pressed.
+                .onGloballyPositioned { surfaceRootPosition = it.positionInRoot() }
                 // clip stays off so the attached extension drawn outside the bounds survives
                 .graphicsLayer {
                     shape = RoundedCornerShape(containerRadius)
-                    shadowElevation = if (navBarTransparentWhenPlayerOpen) {
+                    shadowElevation = if (navBarTransparentWhenPlayerOpen || shaderState != null) {
                         0f
                     } else {
                         NavBarShadowElevation.toPx()
+                    }
+                    // While a finger presses or drags on the bar, the chrome shrinks toward
+                    // the bubble (the pivot, resolved at draw time and published in root
+                    // coordinates), springing back on release. State is read inside the
+                    // block, so press frames are draw-only (see pressShrink).
+                    val shrink = bubble?.shrinkState
+                    if (shrink != null) {
+                        val scale = shrink.scale.value
+                        scaleX = scale
+                        scaleY = scale
+                        if (scale != 1f) {
+                            transformOrigin = TransformOrigin(
+                                pivotFractionX = (shrink.pivotX - surfaceRootPosition.x) /
+                                        size.width.coerceAtLeast(1f),
+                                pivotFractionY = (shrink.pivotY - surfaceRootPosition.y) /
+                                        size.height.coerceAtLeast(1f)
+                            )
+                        }
                     }
                 }
                 // Translucent mode: drawn shadow instead of elevation. Its alpha follows
                 // the surface fade, so there is no pop when switching.
                 .then(
-                    if (navBarTransparentWhenPlayerOpen) {
+                    if (navBarTransparentWhenPlayerOpen && shaderState == null) {
                         Modifier.dropShadow(shape = RoundedCornerShape(containerRadius)) {
                             radius = NavBarShadowRadius.toPx()
                             alpha = NavBarShadowStrength * playerClosedFraction()
                         }
                     } else Modifier
                 )
-                .onGloballyPositioned { pillTopPx = it.positionInRoot().y }
-                .drawBehind {
+                .onGloballyPositioned {
+                    pillTopPx = it.positionInRoot().y
+                }
+                .drawWithContent {
+                    // Publish the shrink pivot — the bubble's drawn position, in root
+                    // coordinates — for this chrome's transform origins (the bar's and
+                    // the attached card's). Published every frame, so it is fresh when
+                    // a press starts (the layer reads the previous frame's pivot).
+                    bubble?.let { b ->
+                        b.shrinkState?.let { shrink ->
+                            val origin = with(b) { shrinkOrigin(size) }
+                            shrink.pivotX = surfaceRootPosition.x + origin.x
+                            shrink.pivotY = surfaceRootPosition.y + origin.y
+                        }
+                    }
                     val radiusPx = containerRadius.toPx()
                     val greyAlpha = if (navBarTransparentWhenPlayerOpen) {
                         playerClosedFraction()
@@ -1796,14 +2190,48 @@ internal fun FloatingNavigationBar(
                         }
                     } else 0f
 
-                    drawRoundRect(
-                        color = accentTint.resolve(surfaceVariantColor, SurfaceVariantAccentTint),
-                        topLeft = Offset(0f, -extensionPx),
-                        size = Size(size.width, size.height + extensionPx),
-                        cornerRadius = CornerRadius(radiusPx),
-                        alpha = greyAlpha
+                    if (shaderState != null && shaderWorlds != null) {
+                        // Plugin look: the shader composites what's behind the
+                        // pill and its attached extension and replaces the
+                        // solid surface entirely.
+                        drawShaderSurface(
+                            worlds = shaderWorlds,
+                            shaderState = shaderState,
+                            surfaceLayer = surfaceLayer,
+                            localLeft = 0f,
+                            localTop = -extensionPx,
+                            width = size.width,
+                            height = size.height + extensionPx,
+                            radiusPx = radiusPx,
+                            blurPx = shaderState.pipelineBlurPx(shaderState.surfaceShader),
+                            alpha = greyAlpha,
+                            rootCropOffset = surfaceRootPosition + Offset(0f, -extensionPx),
+                            accentColor = accentTint.color,
+                            surfaceColor = surfaceVariantColor,
+                            compositeBaseColor = compositeBase,
+                            // The graphicsLayer above scales this whole draw about the
+                            // pivot; the backdrop is counter-transformed to stay put.
+                            shrinkScale = bubble?.shrinkState?.scale?.value ?: 1f,
+                            shrinkPivot = bubble?.shrinkState?.let {
+                                Offset(
+                                    it.pivotX - surfaceRootPosition.x,
+                                    it.pivotY - surfaceRootPosition.y
+                                )
+                            } ?: Offset.Zero
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = accentTint.resolve(surfaceVariantColor, SurfaceVariantAccentTint),
+                            topLeft = Offset(0f, -extensionPx),
+                            size = Size(size.width, size.height + extensionPx),
+                            cornerRadius = CornerRadius(radiusPx),
+                            alpha = greyAlpha
+                        )
+                    }
+                    drawContentCaptured(
+                        bubble?.iconsLayer,
+                        shaderState != null && shaderWorlds != null && bubble != null
                     )
-                    // Selection bubble: above the surface, behind the icons
                     bubble?.let { with(it) { drawBubble(bubbleColor) } }
                 },
             // Expansion grows the gap between the two rows

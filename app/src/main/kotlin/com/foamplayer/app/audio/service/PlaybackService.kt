@@ -31,7 +31,7 @@ import com.foamplayer.app.data.repository.SettingsRepository
 import com.foamplayer.app.data.repository.TrackRepository
 import com.foamplayer.app.data.settings.NotificationExtraButton
 import com.foamplayer.app.discord.DiscordPresenceController
-import com.foamplayer.app.lastfm.LastFmScrobbler
+import com.foamplayer.app.scrobble.ScrobbleManager
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -105,7 +105,7 @@ class PlaybackService : MediaSessionService() {
     lateinit var discordPresenceController: DiscordPresenceController
 
     @Inject
-    lateinit var lastFmScrobbler: LastFmScrobbler
+    lateinit var scrobbleManager: ScrobbleManager
 
     @Inject
     lateinit var settingsRepository: SettingsRepository
@@ -140,6 +140,9 @@ class PlaybackService : MediaSessionService() {
     @Volatile
     private var currentTrackScore = 0
 
+    /** Track id the DB-score fallback was resolved for (the read runs per transition, not per emission). */
+    private var scoredTrackId: Long = -1L
+
     /** Cached "display on lock screen" setting, read on the screen-state events. */
     @Volatile
     private var displayOnLockScreenEnabled = false
@@ -153,7 +156,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         discordPresenceController.start()
-        lastFmScrobbler.start()
+        scrobbleManager.start()
         registerScreenStateReceiver()
         observeLockScreenSetting()
         observeNotificationButtons()
@@ -424,9 +427,15 @@ class PlaybackService : MediaSessionService() {
         serviceScope.launch {
             audioEngine.playbackState.collect { state ->
                 val track = state.currentTrack ?: return@collect
-                currentTrackScore = trackRepository.scoreOverrides.value[track.id]
-                    ?: trackRepository.getTrackById(track.id)?.score
-                    ?: track.score
+                val override = trackRepository.scoreOverrides.value[track.id]
+                if (override != null) {
+                    currentTrackScore = override
+                } else if (scoredTrackId != track.id) {
+                    // Resolve from the DB once per track transition, not per play/pause
+                    // emission; score changes still arrive through the overlay below.
+                    currentTrackScore = trackRepository.getTrackById(track.id)?.score ?: track.score
+                }
+                scoredTrackId = track.id
             }
         }
         // Scores written ANYWHERE (the in-app heart, this service's toggle) flow
@@ -494,9 +503,13 @@ class PlaybackService : MediaSessionService() {
         val live = audioEngine.playbackState.value
         val liveIndex = live.queueIndex
         if (live.currentTrack != null && liveIndex in live.queue.indices) {
+            // Windowed timeline: the engine's player only holds the window around the current
+            // index (loadWindowAndPlay/adjustWindow), so the resumption state mirrors that
+            // instead of materializing the whole live queue. Mapping runs off the main thread.
+            val window = audioEngine.playerWindowFor(live.queue, liveIndex)
             return MediaSession.MediaItemsWithStartPosition(
-                audioEngine.mediaItemsFor(live.queue),
-                liveIndex,
+                window.items,
+                window.centerInWindow,
                 audioEngine.positionMs.value.coerceAtLeast(0L)
             )
         }
@@ -507,7 +520,9 @@ class PlaybackService : MediaSessionService() {
         if (queue.isEmpty() || saved.currentIndex !in queue.indices) return null
 
         val positionMs = saved.positionMs.coerceAtLeast(0L)
-        audioEngine.restoreQueue(
+        // Reuse the engine's windowed mapping: restoreQueue loads only the window around the
+        // saved index off the main thread and returns it, so no second mapping pass is needed.
+        val restored = audioEngine.restoreQueue(
             tracks = queue,
             startIndex = saved.currentIndex,
             positionMs = positionMs,
@@ -517,9 +532,11 @@ class PlaybackService : MediaSessionService() {
             repeatMode = saved.repeatMode
         )
 
+        // The index is window-relative: Media3 sets these items back on the player, so it must
+        // point at the restored track within the windowed list, not the full queue.
         return MediaSession.MediaItemsWithStartPosition(
-            audioEngine.mediaItemsFor(queue),
-            saved.currentIndex,
+            restored.items,
+            restored.centerInWindow,
             positionMs
         )
     }

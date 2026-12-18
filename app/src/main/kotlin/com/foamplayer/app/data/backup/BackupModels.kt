@@ -13,7 +13,8 @@ enum class BackupFeature(val key: String) {
     EQUALIZER_PRESETS("equalizer_presets"),
     PLAYLISTS("playlists"),
     SONG_STATISTICS("song_stats"),
-    SEARCH_HISTORY("search_history");
+    SEARCH_HISTORY("search_history"),
+    MIXES("mixes");
 
     companion object {
         fun fromKey(key: String): BackupFeature? = entries.firstOrNull { it.key == key }

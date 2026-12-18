@@ -2,6 +2,7 @@ package com.foamplayer.app.ui.screens.queue
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.Icon
 import androidx.compose.material.icons.Icons
@@ -47,22 +49,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.foamplayer.app.R
 import com.foamplayer.app.audio.engine.RepeatMode
+import com.foamplayer.app.data.db.entities.TrackEntity
+import com.foamplayer.app.data.mix.MixPresets
 import com.foamplayer.app.ui.components.TrackListItem
 import com.foamplayer.app.ui.screens.player.PlayerViewModel
 import com.foamplayer.app.ui.theme.FoamDimens
 import com.foamplayer.app.ui.theme.FoamTheme
-import com.foamplayer.app.ui.utils.TimeUtils
 
 /**
  * The queue subview. In repeat-all mode it lists the whole main queue — played
@@ -74,14 +80,16 @@ import com.foamplayer.app.ui.utils.TimeUtils
  * whole upcoming list: reshuffle it (auxiliary slots included are swapped for
  * fresh random tracks) or clear it (the auxiliary pool refills itself right
  * away). The repeat and shuffle toggles open their mode pickers on long press:
- * a small modal scaled in from the pressed button listing every mode.
+ * a small modal scaled in from the pressed button listing every mode. Tapping
+ * the title container opens the mix picker: the same scaled modal listing
+ * every preset and custom mix; picking one selects it for the auxiliary queue
+ * and the engine regenerates the suggestions right away.
  *
  * Row gestures: tap plays the entry now; swiping right locks at the max
  * travel and on release springs back and plays the track next (auxiliary rows
  * are promoted into the main queue); swiping left flies the row off-screen and
  * removes it. The drag handle reorders with drag-and-drop.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun QueueScreen(
     modifier: Modifier = Modifier,
@@ -89,23 +97,35 @@ fun QueueScreen(
     backgroundColor: Color = FoamTheme.colors.background
 ) {
     val state by viewModel.playbackState.collectAsState()
+    val scoreOverrides by viewModel.scoreOverrides.collectAsState()
+    val settings by viewModel.settings.collectAsState()
     val lazyListState = rememberLazyListState()
 
-    // Repeat-all lists the whole main queue (auxiliary tracks hidden) instead
-    // of just the upcoming tracks; every other mode keeps the upcoming view.
     val repeatAll = state.repeatMode == RepeatMode.ALL
 
-    // Display items of the queue: upcoming tracks (current excluded), or the
-    // whole main queue in repeat-all. In repeat-all the auxiliary tracks are
-    // hidden; elsewhere they render dimmed.
-    val upcomingItems = remember(state.queue, state.queueIndex, state.queueEntryIds, state.auxiliaryFlags, repeatAll) {
+    // The header's "i/n, mix name" line: the playing entry's 1-based position among the main queue's
+    // entries and the main queue's size — the mix's auxiliary suggestions excluded,
+    // the same counting the header has always used.
+    val queuePosition = remember(state.queue, state.queueIndex, state.auxiliaryFlags) {
+        (0..state.queueIndex).count { state.auxiliaryFlags.getOrNull(it) != true }
+    }
+    val queueSize = remember(state.queue, state.auxiliaryFlags) {
+        state.queue.indices.count { state.auxiliaryFlags.getOrNull(it) != true }
+    }
+
+    // The mix that generates the auxiliary suggestions: the selected preset or
+    // custom mix, resolved like the mixes settings screen does.
+    val activeMix = MixPresets.resolve(settings.selectedMixId, settings.customMixes)
+    val mixName = activeMix.nameRes?.let { stringResource(it) } ?: activeMix.name
+
+    val upcomingItems = remember(state.queue, state.queueIndex, state.queueEntryIds, state.auxiliaryFlags, repeatAll, scoreOverrides) {
         if (repeatAll) {
             state.queue.mapIndexed { abs, track ->
                 QueueItem(
                     // Put negative artificial id if the id is invalid
                     entryId = state.queueEntryIds.getOrNull(abs) ?: -(abs + 1).toLong(),
                     absoluteIndex = abs,
-                    track = track,
+                    track = track.withScoreOverride(scoreOverrides),
                     isAuxiliary = state.auxiliaryFlags.getOrNull(abs) == true,
                     isFreshFromRefill = false,
                     isPlaying = abs == state.queueIndex
@@ -119,7 +139,7 @@ fun QueueScreen(
                 QueueItem(
                     entryId = state.queueEntryIds.getOrNull(abs) ?: -(abs + 1).toLong(),
                     absoluteIndex = abs,
-                    track = track,
+                    track = track.withScoreOverride(scoreOverrides),
                     isAuxiliary = state.auxiliaryFlags.getOrNull(abs) == true,
                     isFreshFromRefill = i >= previousUpcomingSize,
                     isPlaying = false
@@ -195,6 +215,10 @@ fun QueueScreen(
     // center (in the window's root coordinates) so the modal scales in from the button.
     var modeModalRequest by remember { mutableStateOf<QueueModeModalRequest?>(null) }
 
+    // The header's mix-picker modal: the clicked title container's center (in the
+    // window's root coordinates) so the modal scales in from the container.
+    var mixModalRequest by remember { mutableStateOf<QueueMixModalRequest?>(null) }
+
     // Options of the open mode picker: repeat (off/all/one) or shuffle (off/on). Built
     // here so the overlay stays presentation-only; a handful of rows, rebuilt per
     // recomposition is fine.
@@ -254,16 +278,21 @@ fun QueueScreen(
         modifier = modifier
             .fillMaxSize()
             .background(backgroundColor)
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = FoamDimens.paddingMedium)
     ) {
         QueueHeaderRow(
-            tracks = displayedItems,
+            queuePosition = queuePosition,
+            queueSize = queueSize,
+            mixName = mixName,
             repeatMode = state.repeatMode,
             isShuffle = state.isShuffle,
             onToggleShuffle = viewModel::toggleShuffle,
             onToggleRepeat = viewModel::toggleRepeat,
             onOpenModeModal = { type, anchor ->
                 modeModalRequest = QueueModeModalRequest(type, anchor)
+            },
+            onOpenMixModal = { anchor ->
+                mixModalRequest = QueueMixModalRequest(anchor)
             },
             onRandomize = viewModel::shuffleUpcoming,
             onClear = viewModel::clearUpcoming,
@@ -272,8 +301,8 @@ fun QueueScreen(
 
         // The top fade is kept short and its padding minimal so the first row sits close
         // to the header; the bottom keeps the longer fade (no header above it to crowd).
-        val topFadeHeight = 8.dp
-        val bottomFadeHeight = 24.dp
+        val topFadeHeight = FoamDimens.spacingSmall
+        val bottomFadeHeight = FoamDimens.spacingLarge
 
         LazyColumn(
             state = lazyListState,
@@ -379,7 +408,7 @@ fun QueueScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FoamDimens.spacingStandard))
 
         // Rendered in its own window, so composition placement doesn't matter. The
         // dialog window is full-screen and edge-to-edge like the activity, so the
@@ -392,48 +421,131 @@ fun QueueScreen(
             rootSize = IntSize(LocalView.current.width, LocalView.current.height),
             onDismiss = { modeModalRequest = null }
         )
+
+        // The mix picker: same anchored-dialog choreography as the mode pickers.
+        QueueMixModalOverlay(
+            request = mixModalRequest,
+            mixes = MixPresets.all() + settings.customMixes,
+            selectedId = settings.selectedMixId,
+            rootSize = IntSize(LocalView.current.width, LocalView.current.height),
+            onSelect = viewModel::selectMix,
+            onDismiss = { mixModalRequest = null }
+        )
     }
 }
 
 /**
- * Header row of the queue subview: "Queue" with the main queue's stats under it
- * (track count and total duration on one line, auxiliary entries excluded) on
- * the left; on the right the repeat and shuffle mode toggles — long press opens
- * their mode pickers, reported with the pressed button's center — the randomize
- * (dice) button that reshuffles the upcoming list once, and the clear button.
+ * Overlays the shared score map on a queue entity. The queue's in-memory
+ * entities are snapshots that go stale the moment a score is written to the
+ * DB — the map (owned by the track repository, updated before the write) is
+ * the live value.
+ */
+private fun TrackEntity.withScoreOverride(scoreOverrides: Map<Long, Int>): TrackEntity =
+    scoreOverrides[id]?.let { score -> copy(score = score) } ?: this
+
+// Visual padding between the mix picker's texts/chevron and its ripple edge.
+private val pickerRipplePaddingHorizontal = 8.dp
+private val pickerRipplePaddingVertical = 4.dp
+
+/**
+ * Lets the padding applied by the modifiers after this one extend outside the
+ * layout bounds: the child is measured with the padding added, but this node
+ * reports the size minus that padding and places the child shifted back by it.
+ * The padded area is thus drawn (e.g. a ripple) without taking any layout space,
+ * and the content inside it stays exactly where it would be without the padding.
+ * [horizontal] and [vertical] must match the padding applied after this modifier.
+ */
+private fun Modifier.bleed(horizontal: Dp, vertical: Dp): Modifier = this.layout { measurable, constraints ->
+    val h = horizontal.roundToPx()
+    val v = vertical.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = 2 * h, vertical = 2 * v))
+    val width = (placeable.width - 2 * h).coerceAtLeast(0)
+    val height = (placeable.height - 2 * v).coerceAtLeast(0)
+    layout(width, height) {
+        placeable.place(-h, -v)
+    }
+}
+
+/**
+ * Header row of the queue subview. On the left the mix picker: the "Queue"
+ * title with a description line under it: the playing entry's position in the
+ * queue over its main size (auxiliary suggestions excluded), then the mix
+ * generating those suggestions ("i/n, mix name") — inside a clickable container with a chevron
+ * pointing down right of the text; a tap opens the mix picker, reported with
+ * the container's center so the modal can scale in from it. On the right the repeat and
+ * shuffle mode toggles — long press opens their mode pickers, reported with
+ * the pressed button's center — the randomize (dice) button that reshuffles
+ * the upcoming list once, and the clear button.
  */
 @Composable
 private fun QueueHeaderRow(
-    tracks: List<QueueItem>,
+    queuePosition: Int,
+    queueSize: Int,
+    mixName: String,
     repeatMode: RepeatMode,
     isShuffle: Boolean,
     onToggleShuffle: () -> Unit,
     onToggleRepeat: () -> Unit,
     onOpenModeModal: (QueueModeModalType, Offset) -> Unit,
+    onOpenMixModal: (Offset) -> Unit,
     onRandomize: () -> Unit, // Unused but can be used to randomize the queue
     onClear: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val counted = tracks.filterNot { it.isAuxiliary }
-    val trackCount = counted.size
-    val durationMs = counted.sumOf { it.track.duration }
-    val durationText = remember(durationMs) { TimeUtils.formatDurationLong(durationMs) }
+    val pickerInteractions = remember { MutableInteractionSource() }
+    // Center of the title container in the window's root coordinates; read when the
+    // tap fires (the mix picker's scale-in origin).
+    var pickerCenter by remember { mutableStateOf(Offset.Zero) }
 
     Row(
-        modifier = modifier.padding(top = FoamDimens.spacingTiny, bottom = FoamDimens.spacingTiny),
+        modifier = modifier.padding(bottom = FoamDimens.spacingTiny),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            BasicText(
-                text = stringResource(R.string.queue),
-                style = FoamTheme.typography.titleMedium
-            )
-            BasicText(
-                text = stringResource(R.string.track_count_duration, trackCount, durationText),
-                style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
-                maxLines = 1
+        // Transparent clickable container around the title block. It has padding
+        // around the texts so the ripple doesn't hug them, but that padding is
+        // purely visual: the outer `bleed` modifier reports the content's own size
+        // to the layout and places the padded container shifted back by the
+        // padding, so the texts keep their exact positions and nothing around
+        // them moves. The ripple is bounded by the rounded clip. The container
+        // wraps its content and ends right after the chevron; the spacer below
+        // keeps the action buttons on the row's right edge.
+        Row(
+            modifier = Modifier
+                .bleed(horizontal = pickerRipplePaddingHorizontal, vertical = pickerRipplePaddingVertical)
+                .clip(RoundedCornerShape(FoamDimens.buttonRounding))
+                .onGloballyPositioned { pickerCenter = it.boundsInRoot().center }
+                .clickable(
+                    interactionSource = pickerInteractions,
+                    indication = ripple(color = FoamTheme.colors.textPrimary),
+                    onClick = { onOpenMixModal(pickerCenter) }
+                )
+                .padding(horizontal = pickerRipplePaddingHorizontal, vertical = pickerRipplePaddingVertical),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                BasicText(
+                    text = stringResource(R.string.queue),
+                    style = FoamTheme.typography.titleMedium
+                )
+                BasicText(
+                    text = "$queuePosition/$queueSize - $mixName",
+                    style = FoamTheme.typography.caption.copy(color = FoamTheme.colors.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Icon(
+                imageVector = FoamTheme.icons.current.chevronDown,
+                contentDescription = stringResource(R.string.queue_mix_picker),
+                tint = FoamTheme.colors.textPrimary,
+                modifier = Modifier
+                    .padding(start = FoamDimens.spacingSmall)
+                    .size(FoamDimens.iconMedium)
             )
         }
+
+        Spacer(modifier = Modifier.weight(1f))
 
         QueueHeaderButton(
             icon = when (repeatMode) {

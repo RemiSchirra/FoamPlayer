@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pads the full-bleed square splash art into the Android 12+ icon circle:
+     the system masks the splash icon to the central 2/3 circle of its 240dp
+     tile. The 20% inset drawable renders at ~144dp of the 240dp tile; the
+     25% inset here shrinks the rendered icon to ~120dp so its size matches
+     the loading veil's icon without clipping. -->
+<inset
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/foam_splash_icon"
+    android:insetLeft="25%"
+    android:insetTop="25%"
+    android:insetRight="25%"
+    android:insetBottom="25%" />
